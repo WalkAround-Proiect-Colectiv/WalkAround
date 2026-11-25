@@ -1,8 +1,8 @@
 spring:
   servlet:
     multipart:
-      max-file-size: ${PROFILE_PICTURE_MAX_BYTES:5242880}B
-      max-request-size: ${PROFILE_PICTURE_REQUEST_MAX_BYTES:6291456}B
+      max-file-size: ${GLOBAL_UPLOAD_MAX_BYTES:25165824}B
+      max-request-size: ${GLOBAL_UPLOAD_REQUEST_MAX_BYTES:26214400}B
   application:
     name: application-api
 
@@ -97,6 +97,8 @@ app:
     image-max-bytes: ${GROUP_CHAT_IMAGE_MAX_BYTES:5242880}
     image-max-pixels: ${GROUP_CHAT_IMAGE_MAX_PIXELS:16000000}
     image-output-size: ${GROUP_CHAT_IMAGE_OUTPUT_SIZE:1600}
+    video-max-bytes: ${GROUP_CHAT_VIDEO_MAX_BYTES:20971520}
+    video-max-duration-seconds: ${GROUP_CHAT_VIDEO_MAX_DURATION:180}
     imagekit:
       private-key: ${IMAGEKIT_PRIVATE_KEY:}
       url-endpoint: ${IMAGEKIT_URL_ENDPOINT:}

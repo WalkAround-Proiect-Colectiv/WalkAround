@@ -3,12 +3,7 @@ package services.applicationapi.tripplan.service.groupchat;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;
-import services.applicationapi.tripplan.dto.GroupChatImageResponse;
-import services.applicationapi.tripplan.dto.GroupChatMessageRequest;
-import services.applicationapi.tripplan.dto.GroupChatMessageResponse;
-import services.applicationapi.tripplan.dto.GroupChatEventResponse;
-import services.applicationapi.tripplan.dto.GroupChatPollVoteRequest;
-import services.applicationapi.tripplan.dto.GroupChatSocketTicket;
+import services.applicationapi.tripplan.dto.*;
 
 public interface GroupChatService {
 
@@ -18,6 +13,10 @@ public interface GroupChatService {
                                        String caption, MultipartFile image);
 
     GroupChatImageResponse imageUrl(UUID groupId, UUID userId, UUID messageId);
+
+    GroupChatMessageResponse sendVideo(UUID groupId, UUID userId, UUID messageId, String caption, MultipartFile video);
+
+    GroupChatVideoResponse videoUrl(UUID groupId, UUID userId, UUID messageId);
 
     GroupChatMessageResponse vote(UUID groupId, UUID userId, UUID messageId, GroupChatPollVoteRequest request);
 

@@ -14,12 +14,13 @@ public record GroupChatMessageResponse(
         Instant createdAt,
         String messageType,
         GroupChatPollResponse poll,
-        GroupChatImageResponse image
+        GroupChatImageResponse image,
+        GroupChatVideoResponse video
 ) {
     public static GroupChatMessageResponse from(GroupChatMessage message, GroupChatPollResponse poll,
-                                                GroupChatImageResponse image) {
+                                                GroupChatImageResponse image, GroupChatVideoResponse video) {
         return new GroupChatMessageResponse(
                 message.id(), message.conversationId(), message.sequence(), message.senderId(),
-                message.senderName(), message.body(), message.createdAt(), message.messageType(), poll, image);
+                message.senderName(), message.body(), message.createdAt(), message.messageType(), poll, image, video);
     }
 }
