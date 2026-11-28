@@ -2,16 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { LogIn } from 'lucide-react-native';
 import AuthLayout, { authColors, authStyles as styles } from '../../auth/components/AuthLayout';
-import { Link, useRouter } from 'expo-router';
+import { type Href, Link, useLocalSearchParams, useRouter } from 'expo-router';
 import GoogleAuthButton from '../../auth/components/GoogleAuthButton';
 import { environment } from '../../config/environment';
 import { signIn } from '../api/session';
+import { sanitizeRedirectPath } from '../api/redirect';
 import { useSession } from '../components/SessionProvider';
 import { readPendingGroupInvite } from '../../tripplan/api/pendingGroupInvite';
 
 export default function LoginScreen() {
   const { session, ready } = useSession();
   const router = useRouter();
+  const { redirect } = useLocalSearchParams<{ redirect?: string | string[] }>();
+  const safeRedirect = sanitizeRedirectPath(redirect);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
@@ -20,15 +23,16 @@ export default function LoginScreen() {
   useEffect(() => {
     if (!ready || !session) return;
     let active = true;
+    const fallback = (safeRedirect ?? '/map') as Href;
     void readPendingGroupInvite()
       .then((token) => {
-        if (active) router.replace(token ? '/trip-group-invite' : '/map');
+        if (active) router.replace(token ? '/trip-group-invite' : fallback);
       })
       .catch(() => {
-        if (active) router.replace('/map');
+        if (active) router.replace(fallback);
       });
     return () => { active = false; };
-  }, [ready, session, router]);
+  }, [ready, session, router, safeRedirect]);
 
   async function login(idToken: string) {
     if (pending.current) return;
@@ -55,7 +59,7 @@ export default function LoginScreen() {
       {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
       <View style={styles.footer}>
         <Text style={styles.description}>New to WalkAround?</Text>
-        <Link href="/register" replace style={styles.link}>Create an account</Link>
+        <Link href={safeRedirect ? { pathname: '/register', params: { redirect: safeRedirect } } : '/register'} replace style={styles.link}>Create an account</Link>
       </View>
     </AuthLayout>
   );
