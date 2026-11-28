@@ -4,6 +4,9 @@ import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -34,12 +37,18 @@ public class RouteProxyController {
     }
 
     @PostMapping("/pedestrian")
-    public ResponseEntity<?> getPedestrianRoute(@Valid @RequestBody RouteRequestDto request)
+    public ResponseEntity<?> getPedestrianRoute(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authHeader,
+            @Valid @RequestBody RouteRequestDto request)
     {
         String url = routingServiceUrl + "/api/v1/routes/pedestrian";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set(HttpHeaders.AUTHORIZATION, authHeader);
+        HttpEntity<RouteRequestDto> entity = new HttpEntity<>(request, headers);
         try
         {
-            ResponseEntity<String> response = restTemplate.postForEntity(url, request, String.class);
+            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
             return ResponseEntity.status(response.getStatusCode())
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(response.getBody());
@@ -48,6 +57,12 @@ public class RouteProxyController {
         {
             int status = exception.getStatusCode().value();
             String body = exception.getResponseBodyAsString();
+
+            if (status == HttpStatus.UNAUTHORIZED.value())
+            {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Authentication required"));
+            }
 
             if (status == 422 || status == 400)
             {
