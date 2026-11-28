@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Check, ChevronRight, LogOut, Pencil, SlidersHorizontal, UserRound, X } from 'lucide-react-native';
@@ -20,10 +20,8 @@ const fields = [
 const profileFields = (user: RegisteredUser): ProfileFields => ({ username: user.username ?? '', firstName: user.firstName ?? '', lastName: user.lastName ?? '', description: user.description ?? '' });
 
 export default function ProfileScreen() {
-  const { session, ready } = useSession();
-  if (!ready) return <View style={styles.center}><ActivityIndicator color={colors.primary} accessibilityLabel="Loading account" /></View>;
-  if (!session) return <Redirect href="/login" />;
-  return <ProfileContent key={session.user.id} />;
+  const { session } = useSession();
+  return <ProfileContent key={session?.user.id} />;
 }
 
 function ProfileContent() {

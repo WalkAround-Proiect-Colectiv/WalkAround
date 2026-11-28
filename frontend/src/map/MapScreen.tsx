@@ -917,10 +917,6 @@ export default function MapScreen() {
 
   function handleReportPress() {
     setPoliceOpen(false);
-    if (!session) {
-      router.push('/login');
-      return;
-    }
     setSelectedPoi(null);
     setSelectedZoneInfo(null);
     mapEvents.clearSelection();
@@ -1120,19 +1116,8 @@ export default function MapScreen() {
           </View>
       )}
 
-      {isNavigating && !session && !policeOpen && (
-          <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Sign in to hear audio directions"
-              style={[styles.audioSignInHint, { top: Math.max(insets.top, 12) + 68 }]}
-              onPress={() => router.push('/login')}>
-            <VolumeX size={15} color="#0065EB" />
-            <Text style={styles.audioSignInHintText}>Sign in to hear audio directions</Text>
-          </Pressable>
-      )}
-
         <View style={[styles.leftControlsOverlay, { bottom: searchPanelOffset }]}>
-            {isNavigating && session && (
+            {isNavigating && (
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={
@@ -1177,7 +1162,7 @@ export default function MapScreen() {
             </Pressable>
         </View>
 
-      <PoiFilters visible={filtersOpen} poiFilter={poiFilter} eventType={eventType} signedIn={Boolean(session)}
+      <PoiFilters visible={filtersOpen} poiFilter={poiFilter} eventType={eventType}
         onClose={() => setFiltersOpen(false)} onChange={(poi, type) => {
           setPoiFilter(poi); setEventType(type); setSelectedPoi(null); mapEvents.clearSelection();
         }} />
@@ -1209,13 +1194,13 @@ export default function MapScreen() {
             <Route size={20} color="#0065EB" /><Text style={styles.menuItemText}>Plan a trip</Text>
           </Pressable>
           <Pressable accessibilityRole="button"
-            accessibilityLabel={session && unreadCount !== null
+            accessibilityLabel={unreadCount !== null
               ? `Inbox, ${unreadCount} unread notifications` : 'Inbox'}
-            onPress={() => { setMenuOpen(false); router.push(session ? '/notifications' : '/login'); }}
+            onPress={() => { setMenuOpen(false); router.push('/notifications'); }}
             style={styles.menuItem}>
             <Bell size={20} color="#0065EB" />
             <Text style={[styles.menuItemText, styles.inboxMenuText]}>Inbox</Text>
-            {session && unreadCount !== null && <View style={[styles.inboxCountBadge,
+            {unreadCount !== null && <View style={[styles.inboxCountBadge,
               unreadCount === 0 && styles.inboxCountBadgeZero]}>
               <Text style={[styles.inboxCountText, unreadCount === 0 && styles.inboxCountTextZero]}>
                 {unreadCount > 99 ? '99+' : unreadCount}
@@ -1243,14 +1228,12 @@ export default function MapScreen() {
           }} style={styles.menuItem}>
             <MapIcon size={20} color="#0065EB" /><Text style={styles.menuItemText}>Route Search</Text>
           </Pressable>
-          {session && (
-              <Pressable accessibilityRole="button" onPress={() => {
-                setMenuOpen(false);
-                setShowSavedRoutes(true);
-              }} style={styles.menuItem}>
-                <Route size={20} color="#0065EB" /><Text style={styles.menuItemText}>My Routes</Text>
-              </Pressable>
-          )}
+          <Pressable accessibilityRole="button" onPress={() => {
+            setMenuOpen(false);
+            setShowSavedRoutes(true);
+          }} style={styles.menuItem}>
+            <Route size={20} color="#0065EB" /><Text style={styles.menuItemText}>My Routes</Text>
+          </Pressable>
           <Pressable accessibilityRole="button" onPress={() => {
             setMenuOpen(false);
             // The map centre is the fallback position when location access is unavailable.
@@ -1258,15 +1241,15 @@ export default function MapScreen() {
           }} style={styles.menuItem}>
             <CalendarDays size={20} color="#0065EB" /><Text style={styles.menuItemText}>Upcoming events</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={session ? 'Account' : 'Sign in'}
-                     onPress={() => { setMenuOpen(false); router.push(session ? '/account' : '/login'); }} style={styles.menuItem}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Account"
+                     onPress={() => { setMenuOpen(false); router.push('/account'); }} style={styles.menuItem}>
             <UserRound size={20} color="#0065EB" />
-            <Text style={styles.menuItemText}>{session ? 'Account' : 'Sign in'}</Text>
+            <Text style={styles.menuItemText}>Account</Text>
           </Pressable>
         </View>}
       </View>
 
-      {session && showPopup && unreadCount !== null && unreadCount > 0
+      {showPopup && unreadCount !== null && unreadCount > 0
         && !menuOpen && !routeMode && !isNavigating && (
         <MapInboxNotice
           count={unreadCount}
@@ -1537,13 +1520,11 @@ export default function MapScreen() {
         {locating && <ActivityIndicator size="small" color="#0065EB" accessibilityLabel="Finding your location" />}
       </View>
     )}
-    {session && (
-        <SavedRoutesModal
-            visible={showSavedRoutes}
-            onClose={() => setShowSavedRoutes(false)}
-            onSelectRoute={handleResumeSavedRoute}
-        />
-    )}
+    <SavedRoutesModal
+        visible={showSavedRoutes}
+        onClose={() => setShowSavedRoutes(false)}
+        onSelectRoute={handleResumeSavedRoute}
+    />
   </View>;
 }
 

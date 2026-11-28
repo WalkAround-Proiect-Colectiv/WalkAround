@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { Flag, Pencil, Send, Trash2, X, type LucideIcon } from 'lucide-react-native';
 import { authenticatedRequest } from '../login/api/session';
 import { useSession } from '../login/components/SessionProvider';
@@ -28,7 +27,6 @@ export default function PoiCommentsSheet({ poi, onClose }: { poi: MapPoi; onClos
 
 function CommentsBody({ poi, onClose }: { poi: MapPoi; onClose(): void }) {
   const { session } = useSession();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const generation = useRef(0);
   const [items, setItems] = useState<PoiComment[]>([]);
@@ -59,11 +57,6 @@ function CommentsBody({ poi, onClose }: { poi: MapPoi; onClose(): void }) {
     });
     return () => { generation.current += 1; };
   }, [poi.id, attempt]);
-
-  function signIn() {
-    onClose();
-    router.push('/login');
-  }
 
   async function perform(action: () => Promise<void>) {
     if (pending) return;
@@ -112,7 +105,6 @@ function CommentsBody({ poi, onClose }: { poi: MapPoi; onClose(): void }) {
             setDeleting(item.id); setEditing(null); setReporting(null);
           }} />
         </> : <Action label="Report comment" icon={Flag} disabled={pending} onPress={() => {
-          if (!session) { signIn(); return; }
           setReporting(item.id); setReason(''); setEditing(null); setDeleting(null);
         }} />}
       </View>
@@ -186,7 +178,7 @@ function CommentsBody({ poi, onClose }: { poi: MapPoi; onClose(): void }) {
       {!!error && <Text accessibilityRole="alert" style={styles.feedback}>{error}</Text>}
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.feedback}>{notice}</Text>}
       {pending && <ActivityIndicator size="small" color="#0065EB" accessibilityLabel="Updating comments" />}
-      {session ? <View style={styles.composer}>
+      <View style={styles.composer}>
         <TextInput accessibilityLabel="Add a comment" placeholder="Share a tip about this place" value={draft} onChangeText={setDraft}
           multiline maxLength={2000} editable={!pending && !loading && !loadError} style={styles.input} />
         <View style={styles.row}>
@@ -196,7 +188,7 @@ function CommentsBody({ poi, onClose }: { poi: MapPoi; onClose(): void }) {
             <Send size={16} color="#fff" /><Text style={styles.primaryText}>Post</Text>
           </Pressable>
         </View>
-      </View> : <Pressable accessibilityRole="button" onPress={signIn} style={styles.signIn}><Text style={styles.link}>Sign in to comment</Text></Pressable>}
+      </View>
     </View>
   </KeyboardAvoidingView>;
 }

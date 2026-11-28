@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Check, SlidersHorizontal, X } from 'lucide-react-native';
@@ -11,10 +11,8 @@ import { getPreferences, savePreferences, type Preferences } from '../api/prefer
 const ordered = (ids: string[]) => [...ids].sort();
 
 export default function PreferencesScreen() {
-  const { session, ready } = useSession();
-  if (!ready) return <View style={styles.center}><ActivityIndicator color={colors.primary} accessibilityLabel="Restoring session" /></View>;
-  if (!session) return <Redirect href="/login" />;
-  return <PreferencesContent key={session.user.id} />;
+  const { session } = useSession();
+  return <PreferencesContent key={session?.user.id} />;
 }
 
 function PreferencesContent() {
