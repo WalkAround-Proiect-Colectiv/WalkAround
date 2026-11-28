@@ -4,12 +4,11 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { useRouter } from 'expo-router';
 import { Flag, Pencil, Send, Trash2, X, type LucideIcon } from 'lucide-react-native';
 import { authenticatedRequest } from '../login/api/session';
-import { request } from '../login/api/http';
 import { useSession } from '../login/components/SessionProvider';
 import type { MapPoi } from '../map/poi';
 import { commentError, createCommentsApi, mergeComments, type PoiComment } from './api';
 
-const api = createCommentsApi(request, authenticatedRequest);
+const api = createCommentsApi(authenticatedRequest, authenticatedRequest);
 
 function Action({ label, icon: Icon, onPress, disabled = false }: { label: string; icon: LucideIcon; onPress(): void; disabled?: boolean }) {
   const [hovered, setHovered] = useState(false);

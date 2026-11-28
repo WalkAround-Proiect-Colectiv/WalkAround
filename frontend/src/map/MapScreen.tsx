@@ -26,7 +26,7 @@ import DangerousZoneModal from '../dangerous-zone/components/DangerousZoneModal'
 import { cellToBoundary } from 'h3-js';
 import { fetchDangerousZonesHeatmap } from '../dangerous-zone/api/dangerousZoneApi';
 import { environment } from '../config/environment';
-import { authenticatedRequest } from '../login/api/session';
+import { authenticatedFetch, authenticatedRequest, refreshSession } from '../login/api/session';
 import { jsonPost } from '../login/api/http';
 import SavedRoutesModal from '../saved-routes/components/SavedRoutesModal';
 import type { RouteInstruction } from '../audio-directions/phrases';
@@ -54,7 +54,7 @@ async function lookupPlaces(query: string, camera: { center: [number, number]; z
     lon: String(camera.center[0]),
     zoom: String(Math.round(camera.zoom)),
   });
-  const response = await fetch(`${environment.apiBaseUrl}/api/places/search?${params.toString()}`, { signal });
+  const response = await authenticatedFetch(`${environment.apiBaseUrl}/api/places/search?${params.toString()}`, { signal });
   if (!response.ok) throw new Error('Place search unavailable');
   const result = await response.json();
   return (result as { name: string; detail: string; latitude: number; longitude: number }[])
@@ -578,70 +578,96 @@ export default function MapScreen() {
     loadZones();
   }, [session, style]);
 
+  const accessToken = session?.accessToken ?? null;
+  const expiresAt = session?.expiresAt ?? null;
+
   useEffect(() => {
     const wsBaseUrl = process.env.EXPO_PUBLIC_WS_URL?.trim();
     if (!wsBaseUrl) {
       console.warn("EXPO_PUBLIC_WS_URL is not defined in .env");
       return;
     }
-    const wsUrl = `${wsBaseUrl.replace(/\/+$/, '').replace(/\/ws\/dangerous-zones$/, '')}/ws/dangerous-zones`;
-    const ws = new WebSocket(wsUrl);
-    ws.onopen = () => {
-      console.log('Connected to real-time service');
-    };
-    ws.onmessage = (event) => {
-      try {
-        const newZoneEvent = JSON.parse(event.data);
-        setDangerousZonesData((prevData: any) => {
-          const currentFeatures = prevData?.features ? [...prevData.features] : [];
-          const existingFeatureIndex = currentFeatures.findIndex(
-              (f: any) => f.properties.h3Index === newZoneEvent.h3Index
-          );
+    if (!accessToken || !expiresAt) {
+      return;
+    }
+    const wsBase = wsBaseUrl.replace(/\/+$/, '').replace(/\/ws\/dangerous-zones$/, '');
+    const wsEndpoint = `${wsBase}/ws/dangerous-zones`;
+    const wsUrl = `${wsEndpoint}?token=${encodeURIComponent(accessToken)}`;
+    let ws: WebSocket | null = null;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    let closed = false;
 
-          if (existingFeatureIndex !== -1) {
-            const existingFeature = { ...currentFeatures[existingFeatureIndex] };
-            existingFeature.properties = { ...existingFeature.properties };
-            existingFeature.properties.intensity += 1;
-
-            if (newZoneEvent.topCategories && newZoneEvent.topCategories.length > 0) {
-              const newCategories = newZoneEvent.topCategories[0];
-              if (!existingFeature.properties.topCategories.includes(newCategories)) {
-                existingFeature.properties.topCategories.push(newCategories);
-              }
-            }
-            currentFeatures[existingFeatureIndex] = existingFeature;
-          } else {
-            const boundary = cellToBoundary(newZoneEvent.h3Index, true);
-            const newFeature = {
-              type: 'Feature',
-              geometry: { type: 'Polygon', coordinates: [boundary] },
-              properties: {
-                h3Index: newZoneEvent.h3Index,
-                intensity: newZoneEvent.intensity || 1,
-                topCategories: newZoneEvent.topCategories
-              }
-            };
-            currentFeatures.push(newFeature);
-          }
-          return {
-            type: 'FeatureCollection',
-            features: currentFeatures
-          };
-        });
-      } catch (e) {
-        console.error("Error when processing realtime event", e);
+    const connect = () => {
+      if (Date.parse(expiresAt) <= Date.now() + 30_000) {
+        refreshSession().catch(() => { if (!closed) retry = setTimeout(connect, 5000); });
+        return;
       }
+      ws = new WebSocket(wsUrl);
+      ws.onopen = () => {
+        console.log('Connected to real-time service');
+      };
+      ws.onmessage = (event) => {
+        try {
+          const newZoneEvent = JSON.parse(event.data);
+          setDangerousZonesData((prevData: any) => {
+            const currentFeatures = prevData?.features ? [...prevData.features] : [];
+            const existingFeatureIndex = currentFeatures.findIndex(
+                (f: any) => f.properties.h3Index === newZoneEvent.h3Index
+            );
+
+            if (existingFeatureIndex !== -1) {
+              const existingFeature = { ...currentFeatures[existingFeatureIndex] };
+              existingFeature.properties = { ...existingFeature.properties };
+              existingFeature.properties.intensity += 1;
+
+              if (newZoneEvent.topCategories && newZoneEvent.topCategories.length > 0) {
+                const newCategories = newZoneEvent.topCategories[0];
+                if (!existingFeature.properties.topCategories.includes(newCategories)) {
+                  existingFeature.properties.topCategories.push(newCategories);
+                }
+              }
+              currentFeatures[existingFeatureIndex] = existingFeature;
+            } else {
+              const boundary = cellToBoundary(newZoneEvent.h3Index, true);
+              const newFeature = {
+                type: 'Feature',
+                geometry: { type: 'Polygon', coordinates: [boundary] },
+                properties: {
+                  h3Index: newZoneEvent.h3Index,
+                  intensity: newZoneEvent.intensity || 1,
+                  topCategories: newZoneEvent.topCategories
+                }
+              };
+              currentFeatures.push(newFeature);
+            }
+            return {
+              type: 'FeatureCollection',
+              features: currentFeatures
+            };
+          });
+        } catch (e) {
+          console.error("Error when processing realtime event", e);
+        }
+      };
+
+      ws.onerror = () => {
+        // The realtime feed is optional; avoid console.error, which shows a red error toast in development.
+        console.warn(`Realtime danger-zone updates are unavailable (could not reach ${wsEndpoint}).`);
+      };
+
+      ws.onclose = () => {
+        if (!closed) retry = setTimeout(connect, 5000);
+      };
     };
 
-    ws.onerror = () => {
-      // The realtime feed is optional; avoid console.error, which shows a red error toast in development.
-      console.warn(`Realtime danger-zone updates are unavailable (could not reach ${wsUrl}).`);
-    };
+    connect();
 
     return () => {
-      ws.close();
+      closed = true;
+      if (retry) clearTimeout(retry);
+      ws?.close();
     };
-  }, []);
+  }, [accessToken, expiresAt]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -674,7 +700,7 @@ export default function MapScreen() {
 
     const calculateRoute = async () => {
       try {
-        const res = await fetch(`${baseUrl}/api/v1/routes/pedestrian`, {
+        const res = await authenticatedFetch(`${baseUrl}/api/v1/routes/pedestrian`, {
           method: 'POST',
           signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
