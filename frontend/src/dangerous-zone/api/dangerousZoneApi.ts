@@ -1,7 +1,6 @@
 import { authenticatedFetch } from '../../login/api/session';
 import { environment } from '../../config/environment';
-import type { DangerousZoneRequestPayload } from '../dangerousZone.types';
-import type { DangerousZoneHeatmapResponse } from '../dangerousZone.types';
+import type { DangerousZoneHeatmapResponse, DangerousZoneRequestPayload } from '../dangerousZone.types';
 import { requestDangerousZonesHeatmap } from './dangerousZoneHeatmap';
 
 function requireApiBaseUrl(): string {

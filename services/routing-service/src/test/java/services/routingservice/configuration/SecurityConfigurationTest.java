@@ -142,7 +142,7 @@ class SecurityConfigurationTest {
     void featureEndpointsRequireValidAccessToken() throws Exception {
         String validToken = mintToken(ISSUER, AUDIENCE, "access");
         String groupChatToken = mintToken(ISSUER, AUDIENCE, "group_chat");
-        String routeBody = "{\"start\":{\"lat\":46.77,\"lng\":23.59},\"end\":{\"lat\":46.78,\"lng\":23.60}}";
+        String routeBody = "{\"start\":{\"lat\":46.77,\"lng\":23.59},\"end\":{\"lat\":46.78,\"lng\":23.60},\"avoidDanger\":false}";
 
         mvc.perform(get("/api/v1/dangerous-zones")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/routes/pedestrian")
