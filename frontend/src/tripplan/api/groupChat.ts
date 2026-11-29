@@ -11,15 +11,21 @@ export interface GroupChatMessage {
   senderName: string;
   body: string;
   createdAt: string;
-  messageType: 'TEXT' | 'POLL' | 'IMAGE';
+  messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'VIDEO';
   poll: GroupChatPoll | null;
   image: GroupChatImage | null;
+  video: GroupChatVideo | null;
 }
 
 export interface GroupChatImage {
   url: string;
   width: number;
   height: number;
+}
+
+export interface GroupChatVideo {
+  url: string;
+  durationSeconds: number;
 }
 
 export interface GroupChatPoll {
@@ -98,8 +104,30 @@ export function sendGroupChatImage(groupId: string, messageId: string,
   return chatRequest(`${chatPath(groupId)}/messages/images`, { method: 'POST', body }, IMAGE_UPLOAD_TIMEOUT_MS);
 }
 
+export function sendGroupChatVideo(groupId: string, messageId: string,
+                                   caption: string, video: ImagePickerAsset): Promise<GroupChatMessage> {
+  const body = new FormData();
+  body.append('messageId', messageId);
+  body.append('caption', caption);
+  if (Platform.OS === 'web') {
+    if (!video.file) throw new Error('Could not read the selected video. Choose it again.');
+    body.append('video', video.file, video.fileName ?? 'chat.mp4');
+  } else {
+    body.append('video', {
+      uri: video.uri,
+      name: video.fileName ?? 'chat.mp4',
+      type: video.mimeType ?? 'video/mp4',
+    } as unknown as Blob);
+  }
+  return chatRequest(`${chatPath(groupId)}/messages/videos`, { method: 'POST', body }, 60000);
+}
+
 export function getGroupChatImageUrl(groupId: string, messageId: string): Promise<GroupChatImage> {
   return chatRequest(`${chatPath(groupId)}/messages/${encodeURIComponent(messageId)}/image-url`);
+}
+
+export function getGroupChatVideoUrl(groupId: string, messageId: string): Promise<GroupChatVideo> {
+  return chatRequest(`${chatPath(groupId)}/messages/${encodeURIComponent(messageId)}/video-url`);
 }
 
 export function voteInGroupChatPoll(groupId: string, messageId: string,

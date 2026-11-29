@@ -46,6 +46,7 @@ public class GroupChatServiceImpl implements GroupChatService {
     private final GroupChatImageRepository images;
     private final GroupChatVideoRepository videos;
     private final GroupChatImageStorage imageStorage;
+    private final GroupChatVideoStorage videoStorage;
     private final GroupChatImageNormalizer imageNormalizer;
     private final GroupChatVideoNormalizer videoNormalizer;
     private final TransactionTemplate transactions;
@@ -56,7 +57,7 @@ public class GroupChatServiceImpl implements GroupChatService {
     private final ObjectMapper mapper;
 
     public GroupChatServiceImpl(GroupChatRepository messages, GroupChatPollRepository polls,
-                                GroupChatImageRepository images, GroupChatVideoRepository videos, GroupChatImageStorage imageStorage,
+                                GroupChatImageRepository images, GroupChatVideoRepository videos, GroupChatImageStorage imageStorage, GroupChatVideoStorage videoStorage,
                                 GroupChatImageNormalizer imageNormalizer,
                                 GroupChatVideoNormalizer videoNormalizer,
                                 PlatformTransactionManager transactionManager,
@@ -69,6 +70,7 @@ public class GroupChatServiceImpl implements GroupChatService {
         this.images = images;
         this.videos=videos;
         this.imageStorage = imageStorage;
+        this.videoStorage = videoStorage;
         this.imageNormalizer = imageNormalizer;
         this.videoNormalizer=videoNormalizer;
         this.transactions = new TransactionTemplate(transactionManager);
@@ -161,7 +163,7 @@ public class GroupChatServiceImpl implements GroupChatService {
         {
             return sameVideo(existing.get(), groupId, userId, body, normalized.sha256());
         }
-        var uploaded = imageStorage.upload(groupId, messageId, normalized.bytes());
+        var uploaded = videoStorage.upload(groupId, messageId, normalized.bytes());
         try
         {
             VideoSendResult result = transactions.execute(status -> {
@@ -186,13 +188,13 @@ public class GroupChatServiceImpl implements GroupChatService {
                 return new VideoSendResult(response, true);
             });
             if (result == null) throw new IllegalStateException("Video message transaction failed");
-            if (!result.usedUpload()) imageStorage.delete(uploaded.fileId());
+            if (!result.usedUpload()) videoStorage.delete(uploaded.fileId());
             log.info("Saved group chat video message {} in conversation {}", messageId, groupId);
             return result.response();
         }
         catch (RuntimeException exception)
         {
-            imageStorage.delete(uploaded.fileId());
+            videoStorage.delete(uploaded.fileId());
             log.warn("Could not save group chat video message {}: {}", messageId,
                     exception.getClass().getSimpleName());
             throw exception;
@@ -430,7 +432,7 @@ public class GroupChatServiceImpl implements GroupChatService {
 
     private GroupChatVideoResponse videoResponse(GroupChatVideo video)
     {
-        return new GroupChatVideoResponse(imageStorage.signedUrl(video.imagekitFilePath()),
+        return new GroupChatVideoResponse(videoStorage.signedUrl(video.imagekitFilePath()),
                 video.durationSeconds());
     }
 
