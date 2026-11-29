@@ -1,5 +1,6 @@
 package services.applicationapi.tripplan.controllers;
 
+import services.applicationapi.tripplan.dto.GroupChatMediaPage;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -116,6 +117,14 @@ public class GroupChatController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(chat.events(groupId, userId(jwt), afterEventSequence, limit));
+    }
+
+    @GetMapping("/media")
+    public ResponseEntity<GroupChatMediaPage> media(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID groupId, @RequestParam String type,
+            @RequestParam(required = false) Long beforeSequence, @RequestParam(required = false) Integer limit) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(chat.media(groupId, userId(jwt), type, beforeSequence, limit));
     }
 
     @GetMapping("/socket-ticket")

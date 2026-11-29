@@ -1,5 +1,6 @@
 package services.applicationapi.tripplan.service.groupchat;
 
+import services.applicationapi.tripplan.dto.GroupChatMediaPage;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;
@@ -34,6 +35,8 @@ public interface GroupChatService {
 
     List<GroupChatMessageResponse> messages(UUID groupId, UUID userId, Long afterSequence,
                                             Long beforeSequence, Integer limit);
+
+    GroupChatMediaPage media(UUID groupId, UUID userId, String type, Long beforeSequence, Integer limit);
 
     GroupChatSocketTicket socketTicket(UUID groupId, UUID userId);
 }

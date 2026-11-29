@@ -105,6 +105,20 @@ public class JdbcGroupChatRepository implements GroupChatRepository {
     }
 
     @Override
+    public List<GroupChatMessage> media(UUID conversationId, String messageType, Long beforeSequence, int limit) {
+        if (beforeSequence == null) {
+            return jdbc.query(MESSAGE_SELECT + """
+                WHERE m.conversation_id = ? AND m.message_type = ?
+                ORDER BY m.sequence DESC LIMIT ?
+                """, MESSAGE_MAPPER, conversationId, messageType, limit);
+        }
+        return jdbc.query(MESSAGE_SELECT + """
+            WHERE m.conversation_id = ? AND m.message_type = ? AND m.sequence < ?
+            ORDER BY m.sequence DESC LIMIT ?
+            """, MESSAGE_MAPPER, conversationId, messageType, beforeSequence, limit);
+    }
+
+    @Override
     public long eventCursor(UUID conversationId) {
         Long current = jdbc.queryForObject("""
                 SELECT COALESCE(MAX(event_sequence), 0) FROM trip_group_chat_outbox
