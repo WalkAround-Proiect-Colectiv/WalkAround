@@ -9,12 +9,23 @@ public interface GroupChatService {
 
     GroupChatMessageResponse send(UUID groupId, UUID userId, GroupChatMessageRequest request);
 
+    default GroupChatMessageResponse sendImage(UUID groupId, UUID userId, UUID messageId,
+                                               String caption, MultipartFile image) {
+        return sendImage(groupId, userId, messageId, caption, image, null);
+    }
+
     GroupChatMessageResponse sendImage(UUID groupId, UUID userId, UUID messageId,
-                                       String caption, MultipartFile image);
+                                       String caption, MultipartFile image, UUID replyToMessageId);
 
     GroupChatImageResponse imageUrl(UUID groupId, UUID userId, UUID messageId);
 
-    GroupChatMessageResponse sendVideo(UUID groupId, UUID userId, UUID messageId, String caption, MultipartFile video);
+    default GroupChatMessageResponse sendVideo(UUID groupId, UUID userId, UUID messageId,
+                                               String caption, MultipartFile video) {
+        return sendVideo(groupId, userId, messageId, caption, video, null);
+    }
+
+    GroupChatMessageResponse sendVideo(UUID groupId, UUID userId, UUID messageId,
+                                       String caption, MultipartFile video, UUID replyToMessageId);
 
     GroupChatVideoResponse videoUrl(UUID groupId, UUID userId, UUID messageId);
 

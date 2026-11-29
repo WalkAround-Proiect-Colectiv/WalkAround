@@ -1,7 +1,10 @@
 import { Platform } from 'react-native';
 import type { ImagePickerAsset } from 'expo-image-picker';
+import type { DocumentPickerAsset } from 'expo-document-picker';
 import { ApiError } from '../../login/api/http';
 import { authenticatedRequest } from '../../login/api/session';
+import type { GroupChatReply } from './chatReplies';
+import { replyRequest } from './chatReplies';
 
 export interface GroupChatMessage {
   id: string;
@@ -11,10 +14,12 @@ export interface GroupChatMessage {
   senderName: string;
   body: string;
   createdAt: string;
-  messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'VIDEO';
+  messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'DOCUMENT' | 'VIDEO';
+  document?: { fileName: string; contentType: string; sizeBytes: number } | null;
   poll: GroupChatPoll | null;
   image: GroupChatImage | null;
   video: GroupChatVideo | null;
+  replyTo?: GroupChatReply | null;
 }
 
 export interface GroupChatImage {
@@ -78,19 +83,21 @@ export function getGroupChatMessages(groupId: string, options: {
 
 export function sendGroupChatMessage(groupId: string, messageId: string,
                                      body: string, messageType: 'TEXT' | 'POLL' = 'TEXT',
-                                     options?: string[]): Promise<GroupChatMessage> {
+                                     options?: string[], replyTo?: GroupChatReply | null): Promise<GroupChatMessage> {
   return chatRequest(`${chatPath(groupId)}/messages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messageId, body, messageType, options }),
+    body: JSON.stringify({ messageId, body, messageType, options, ...replyRequest(replyTo) }),
   });
 }
 
 export function sendGroupChatImage(groupId: string, messageId: string,
-                                   caption: string, image: ImagePickerAsset): Promise<GroupChatMessage> {
+                                   caption: string, image: ImagePickerAsset,
+                                   replyTo?: GroupChatReply | null): Promise<GroupChatMessage> {
   const body = new FormData();
   body.append('messageId', messageId);
   body.append('caption', caption);
+  if (replyTo) body.append('replyToMessageId', replyTo.messageId);
   if (Platform.OS === 'web') {
     if (!image.file) throw new Error('Could not read the selected image. Choose it again.');
     body.append('image', image.file, image.fileName ?? 'chat.jpg');
@@ -128,6 +135,26 @@ export function getGroupChatImageUrl(groupId: string, messageId: string): Promis
 
 export function getGroupChatVideoUrl(groupId: string, messageId: string): Promise<GroupChatVideo> {
   return chatRequest(`${chatPath(groupId)}/messages/${encodeURIComponent(messageId)}/video-url`);
+}
+
+export function sendGroupChatDocument(groupId: string, messageId: string, caption: string,
+                                     document: DocumentPickerAsset, replyTo?: GroupChatReply | null): Promise<GroupChatMessage> {
+  const body = new FormData();
+  body.append('messageId', messageId);
+  body.append('caption', caption);
+  if (replyTo) body.append('replyToMessageId', replyTo.messageId);
+  if (Platform.OS === 'web') {
+    if (!document.file) throw new Error('Could not read the document. Choose it again.');
+    body.append('document', document.file, document.name);
+  } else {
+    body.append('document', { uri: document.uri, name: document.name,
+      type: document.mimeType ?? 'application/octet-stream' } as unknown as Blob);
+  }
+  return chatRequest(`${chatPath(groupId)}/messages/documents`, { method: 'POST', body }, 60000);
+}
+
+export function getGroupChatDocumentUrl(groupId: string, messageId: string): Promise<{ url: string }> {
+  return chatRequest(`${chatPath(groupId)}/messages/${encodeURIComponent(messageId)}/document-url`);
 }
 
 export function voteInGroupChatPoll(groupId: string, messageId: string,

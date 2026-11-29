@@ -1,9 +1,11 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, ImagePlus, ListChecks, MessageCircle, Plus, Send, Smile, X, Video } from 'lucide-react-native';
+import { ArrowLeft, FileText, ImagePlus, ListChecks, MessageCircle, Plus, Reply, Send, Smile, X, Video } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
+import * as DocumentPicker from 'expo-document-picker';
+import GroupChatDocumentCard, { documentSize } from '../components/GroupChatDocumentCard';
 import * as ImagePicker from 'expo-image-picker';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { useSession } from '../../login/components/SessionProvider';
@@ -16,20 +18,24 @@ import GroupChatImagePreview from '../components/GroupChatImagePreview';
 import GroupChatVideoPreview from '../components/GroupChatVideoPreview';
 import type { PreviewVideo } from '../components/GroupChatVideoPreview';
 import type { PreviewImage } from '../components/GroupChatImagePreview';
+import GroupChatQuote from '../components/GroupChatQuote';
+import { loadReplyHistory, quoteMessage, readChatReply, type GroupChatReply } from '../api/chatReplies';
 import {
   closeGroupChatPoll, getGroupChatEventCursor, getGroupChatEvents,
-  getGroupChatMessages, getGroupChatTicket, sendGroupChatImage, sendGroupChatMessage, voteInGroupChatPoll,
-  type GroupChatMessage, sendGroupChatVideo
+  getGroupChatMessages, getGroupChatTicket, sendGroupChatDocument, sendGroupChatImage, sendGroupChatMessage,
+  sendGroupChatVideo, voteInGroupChatPoll, type GroupChatMessage
 } from '../api/groupChat';
 import type { CreatedTripGroup } from '../api/tripGroups';
 
 const BLUE = '#0065EB';
+const DOCUMENT_CONTENT_TYPES = ['application/pdf', 'text/plain',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/csv'];
 const PAGE_SIZE = 50;
 const RECONNECT_DELAY_MS = 3000;
 const CATCH_UP_INTERVAL_MS = 3000;
 
-type PendingMessage = { id: string; body: string; messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'VIDEO';
-  options?: string[]; image?: ImagePickerAsset; video?: ImagePickerAsset; };
+type PendingMessage = { id: string; body: string; messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'VIDEO' | 'DOCUMENT';
+  options?: string[]; image?: ImagePickerAsset; video?: ImagePickerAsset; document?: DocumentPicker.DocumentPickerAsset; replyTo?: GroupChatReply | null };
 type SocketEvent = { type: 'SUBSCRIBED'; conversationId: string }
   | ({ type: 'GROUP_CHAT_MESSAGE'; eventSequence: number } & GroupChatMessage);
 
@@ -78,6 +84,10 @@ function parseSocketEvent(data: unknown): SocketEvent | null {
     const video = event.messageType === 'VIDEO' ? event.video : null;
     if (event.messageType === 'VIDEO' && (!video || typeof video.url !== 'string'
         || !Number.isSafeInteger(video.durationSeconds) || video.durationSeconds < 1)) return null;
+    const document = event.messageType === 'DOCUMENT' ? event.document : null;
+    if (event.messageType === 'DOCUMENT' && (!document || typeof document.fileName !== 'string'
+        || !DOCUMENT_CONTENT_TYPES.includes(document.contentType)
+        || !Number.isSafeInteger(document.sizeBytes) || document.sizeBytes < 1)) return null;
     return {
       type: 'GROUP_CHAT_MESSAGE',
       eventSequence: event.eventSequence,
@@ -88,11 +98,13 @@ function parseSocketEvent(data: unknown): SocketEvent | null {
       senderName: event.senderName,
       body: event.body,
       createdAt: event.createdAt,
-      messageType: event.messageType === 'POLL' || event.messageType === 'IMAGE' || event.messageType === 'VIDEO'
+      messageType: event.messageType === 'POLL' || event.messageType === 'IMAGE' || event.messageType === 'VIDEO' || event.messageType === 'DOCUMENT'
         ? event.messageType : 'TEXT',
       poll,
       image,
-      video
+      video,
+      document,
+      replyTo: readChatReply(event.replyTo),
     };
   } catch {
     return null;
@@ -108,10 +120,13 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { session } = useSession();
+  const signedInUserId = session?.user.id;
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [replyTarget, setReplyTarget] = useState<GroupChatReply | null>(null);
   const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
   const [videoAsset, setVideoAsset] = useState<ImagePickerAsset | null>(null);
+  const [documentAsset, setDocumentAsset] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [previewImage, setPreviewImage] = useState<PreviewImage | null>(null);
   const [previewVideo, setPreviewVideo] = useState<PreviewVideo | null>(null);
   const [pollOpen, setPollOpen] = useState(false);
@@ -128,19 +143,30 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [replyNavigationId, setReplyNavigationId] = useState<string | null>(null);
+  const [replyNavigationError, setReplyNavigationError] = useState<string | null>(null);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const syncedEventSequence = useRef(0);
   const historyLoaded = useRef(false);
   const pendingRef = useRef<PendingMessage | null>(null);
-  const listRef = useRef<ScrollView>(null);
+  const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const composerRef = useRef<ComponentRef<typeof TextInput>>(null);
   const loadingOlderRef = useRef(false);
   const scrollOnNextChange = useRef(true);
+  const followLatest = useRef(true);
+  const messagesRef = useRef<GroupChatMessage[]>([]);
+  const messagePositions = useRef(new Map<string, number>());
+  const replyNavigation = useRef<{ messageId: string; ready: boolean } | null>(null);
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function acceptMessages(incoming: GroupChatMessage[]) {
-    setMessages((current) => {
-      const merged = mergeMessages(current, incoming);
-      if (merged.at(-1)?.id !== current.at(-1)?.id) scrollOnNextChange.current = true;
-      return merged;
-    });
+    const current = messagesRef.current;
+    const merged = mergeMessages(current, incoming);
+    if (merged.at(-1)?.id !== current.at(-1)?.id && followLatest.current && !replyNavigation.current) {
+      scrollOnNextChange.current = true;
+    }
+    messagesRef.current = merged;
+    setMessages(merged);
     if (pendingRef.current && incoming.some((message) => message.id === pendingRef.current?.id)) {
       pendingRef.current = null;
       setPending(null);
@@ -149,7 +175,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   }
 
   useEffect(() => {
-    if (!session) return;
+    if (!signedInUserId) return;
     let active = true;
     let generation = 0;
     let socket: WebSocket | null = null;
@@ -243,9 +269,11 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       if (retry) clearTimeout(retry);
       if (expiry) clearTimeout(expiry);
       if (catchUpTimer) clearInterval(catchUpTimer);
+      replyNavigation.current = null;
+      if (highlightTimer.current) clearTimeout(highlightTimer.current);
       socket?.close();
     };
-  }, [group.id, session?.user.id]);
+  }, [group.id, signedInUserId]);
 
   async function send(item: PendingMessage) {
     setSending(true);
@@ -253,10 +281,12 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
     try {
       const saved = item.video
           ? await sendGroupChatVideo(group.id, item.id, item.body, item.video)
-          : item.image
-              ? await sendGroupChatImage(group.id, item.id, item.body, item.image)
-              : await sendGroupChatMessage(group.id, item.id, item.body,
-                  item.messageType as 'TEXT' | 'POLL', item.options);
+          : item.document
+              ? await sendGroupChatDocument(group.id, item.id, item.body, item.document, item.replyTo)
+              : item.image
+                  ? await sendGroupChatImage(group.id, item.id, item.body, item.image, item.replyTo)
+                  : await sendGroupChatMessage(group.id, item.id, item.body,
+                      item.messageType as 'TEXT' | 'POLL', item.options, item.replyTo);
       acceptMessages([saved]);
       if (pendingRef.current?.id === item.id) {
         pendingRef.current = null;
@@ -274,23 +304,29 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   function submit() {
     if (sending || pendingRef.current) return;
     const body = draft.trim();
-    if ((!body && !imageAsset && !videoAsset) || body.length > 2000) {
-      setSendError('Enter a message of up to 2,000 characters, or choose media.');
+    if ((!body && !imageAsset && !videoAsset && !documentAsset) || body.length > 2000) {
+      setSendError('Enter a message of up to 2,000 characters, or choose an attachment.');
       return;
     }
     const item: PendingMessage = {
       id: Crypto.randomUUID(),
       body,
-      messageType: videoAsset ? 'VIDEO' : (imageAsset ? 'IMAGE' : 'TEXT'),
+      messageType: videoAsset ? 'VIDEO' : documentAsset ? 'DOCUMENT' : imageAsset ? 'IMAGE' : 'TEXT',
       image: imageAsset ?? undefined,
-      video: videoAsset ?? undefined
+      video: videoAsset ?? undefined,
+      document: documentAsset ?? undefined,
+      replyTo: replyTarget,
     };
     pendingRef.current = item;
     setPending(item);
+    cancelReplyNavigation();
+    followLatest.current = true;
     scrollOnNextChange.current = true;
     setDraft('');
+    setReplyTarget(null);
     setImageAsset(null);
     setVideoAsset(null);
+    setDocumentAsset(null);
     setSelection({ start: 0, end: 0 });
     setShowEmojis(false);
     void send(item);
@@ -310,6 +346,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
         return;
       }
       setImageAsset(chosen);
+      setDocumentAsset(null);
       setSendError(null);
       setShowEmojis(false);
       setPollOpen(false);
@@ -343,6 +380,33 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
     }
   }
 
+  async function chooseDocument() {
+    if (sending || pendingRef.current) return;
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: DOCUMENT_CONTENT_TYPES, multiple: false, copyToCacheDirectory: true,
+      });
+      if (result.canceled) return;
+      const chosen = result.assets[0];
+      if (!/\.(pdf|txt|docx|csv)$/i.test(chosen.name)) {
+        setSendError('Choose a PDF, TXT, DOCX, or CSV document.');
+        return;
+      }
+      const size = chosen.file?.size ?? chosen.size;
+      if (size !== undefined && (size === 0 || size > 5 * 1024 * 1024)) {
+        setSendError('Choose a nonempty document up to 5 MB.');
+        return;
+      }
+      setDocumentAsset(chosen);
+      setImageAsset(null);
+      setSendError(null);
+      setShowEmojis(false);
+      setPollOpen(false);
+    } catch {
+      setSendError('Could not open your documents. Please try again.');
+    }
+  }
+
   function createPoll() {
     if (sending || pendingRef.current) return;
     const question = pollQuestion.trim();
@@ -354,11 +418,14 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       return;
     }
     const item: PendingMessage = { id: Crypto.randomUUID(), body: question,
-      messageType: 'POLL', options };
+      messageType: 'POLL', options, replyTo: replyTarget };
     pendingRef.current = item;
     setPending(item);
+    cancelReplyNavigation();
+    followLatest.current = true;
     scrollOnNextChange.current = true;
     setPollOpen(false);
+    setReplyTarget(null);
     setPollQuestion('');
     setPollOptions(['', '']);
     setSendError(null);
@@ -406,8 +473,8 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   }
 
   async function loadOlder() {
-    const first = messages[0];
-    if (!first || loadingOlder) return;
+    const first = messagesRef.current[0];
+    if (!first || loadingOlderRef.current || replyNavigation.current) return;
     loadingOlderRef.current = true;
     scrollOnNextChange.current = false;
     setLoadingOlder(true);
@@ -422,6 +489,63 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       loadingOlderRef.current = false;
     }
   }
+
+  function cancelReplyNavigation() {
+    replyNavigation.current = null;
+    setReplyNavigationId(null);
+  }
+
+  function scrollToReply() {
+    const navigation = replyNavigation.current;
+    if (!navigation?.ready || !listRef.current) return;
+    const y = messagePositions.current.get(navigation.messageId);
+    if (y === undefined) return;
+    listRef.current.scrollTo({ y: Math.max(0, y - 16), animated: true });
+    setHighlightedMessageId(navigation.messageId);
+    if (highlightTimer.current) clearTimeout(highlightTimer.current);
+    highlightTimer.current = setTimeout(() => {
+      setHighlightedMessageId(null);
+      highlightTimer.current = null;
+    }, 2500);
+    cancelReplyNavigation();
+  }
+
+  async function navigateToReply(messageId: string) {
+    if (loading || loadingOlderRef.current || replyNavigation.current) return;
+    const navigation = { messageId, ready: false };
+    replyNavigation.current = navigation;
+    setReplyNavigationId(messageId);
+    setReplyNavigationError(null);
+    setHighlightedMessageId(null);
+    if (highlightTimer.current) clearTimeout(highlightTimer.current);
+    followLatest.current = false;
+    scrollOnNextChange.current = false;
+    Keyboard.dismiss();
+    try {
+      const found = await loadReplyHistory(messageId, {
+        messages: messagesRef.current, hasOlder, pageSize: PAGE_SIZE,
+        isActive: () => replyNavigation.current === navigation,
+        loadEarlier: async (beforeSequence) => {
+          const page = await getGroupChatMessages(group.id, { beforeSequence, limit: PAGE_SIZE });
+          if (replyNavigation.current === navigation) {
+            acceptMessages(page);
+            setHasOlder(page.length === PAGE_SIZE);
+          }
+          return page;
+        },
+      });
+      if (!found || replyNavigation.current !== navigation) return;
+      navigation.ready = true;
+      scrollToReply();
+    } catch (reason) {
+      if (replyNavigation.current !== navigation) return;
+      setReplyNavigationError(reason instanceof Error ? reason.message : 'Could not find the original message.');
+      cancelReplyNavigation();
+    }
+  }
+
+  const replyNavigationDisabled = loading || loadingOlder || replyNavigationId !== null;
+  const onNavigateReply = (messageId: string) => { void navigateToReply(messageId); };
 
   return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     style={[styles.screen, { paddingBottom: Math.max(insets.bottom, 12) }]}>
@@ -451,14 +575,31 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
     </View>
 
     {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+    {replyNavigationError && <Text accessibilityRole="alert" style={styles.error}>{replyNavigationError}</Text>}
+    {replyNavigationId && <View style={styles.replyNavigation}>
+      <ActivityIndicator size="small" color={BLUE} />
+      <Text accessibilityLiveRegion="polite" style={styles.replyNavigationText}>Finding original message…</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Cancel finding original message"
+        onPress={cancelReplyNavigation} style={styles.cancelReply}>
+        <X size={20} color="#65758B" />
+      </Pressable>
+    </View>}
     <ScrollView ref={listRef} style={styles.messages} contentContainerStyle={styles.messageContent}
+      keyboardShouldPersistTaps="handled" scrollEventThrottle={16}
+      onScroll={({ nativeEvent }) => {
+        const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+        if (!replyNavigation.current) {
+          followLatest.current = contentSize.height - contentOffset.y - layoutMeasurement.height < 80;
+        }
+      }}
       onContentSizeChange={() => {
-        if (!loadingOlderRef.current && scrollOnNextChange.current) {
+        scrollToReply();
+        if (!replyNavigation.current && !loadingOlderRef.current && scrollOnNextChange.current) {
           listRef.current?.scrollToEnd({ animated: true });
           scrollOnNextChange.current = false;
         }
       }}>
-      {hasOlder && <Pressable accessibilityRole="button" disabled={loadingOlder} onPress={() => { void loadOlder(); }}
+      {hasOlder && <Pressable accessibilityRole="button" disabled={replyNavigationDisabled} onPress={() => { void loadOlder(); }}
         style={styles.older}><Text style={styles.olderText}>{loadingOlder ? 'Loading…' : 'Load earlier messages'}</Text></Pressable>}
       {loading && <ActivityIndicator color={BLUE} />}
       {!loading && messages.length === 0 && <View style={styles.emptyCard}>
@@ -478,26 +619,50 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
             </Text>
             <View style={styles.dayLine} />
           </View>}
+          <View testID={`chat-message-${message.id}`}
+            onLayout={({ nativeEvent }) => {
+              messagePositions.current.set(message.id, nativeEvent.layout.y);
+              if (replyNavigation.current?.messageId === message.id) scrollToReply();
+            }}
+            style={[styles.messageEntry, highlightedMessageId === message.id && styles.highlightedMessage]}>
           {message.messageType === 'POLL' && message.poll
             ? <GroupChatPollCard message={message} own={own} busy={busyPollId === message.id}
+              onNavigateReply={onNavigateReply} replyNavigationDisabled={replyNavigationDisabled}
               onVote={(optionId) => { void vote(message.id, optionId); }}
               onClose={() => { void closePoll(message.id); }} />
+            : message.messageType === 'DOCUMENT' && message.document
+            ? <GroupChatDocumentCard groupId={group.id} message={message} own={own} />
             : message.messageType === 'IMAGE' && message.image
             ? <GroupChatImageCard groupId={group.id} message={message} own={own}
+              onNavigateReply={onNavigateReply} replyNavigationDisabled={replyNavigationDisabled}
               onPreview={setPreviewImage} />
             : message.messageType === 'VIDEO' && message.video
             ? <GroupChatVideoCard groupId={group.id} message={message} own={own} onPreview={setPreviewVideo} />
             : <View style={[styles.bubble, own ? styles.ownBubble : styles.otherBubble]}>
               {!own && <Text style={styles.sender}>{message.senderName}</Text>}
+              <GroupChatQuote reply={message.replyTo} onNavigate={onNavigateReply} disabled={replyNavigationDisabled} />
               <Text style={own ? styles.ownText : styles.messageText}>{message.body}</Text>
               <Text style={own ? styles.ownTime : styles.time}>
                 {new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </Text>
             </View>}
+          <Pressable accessibilityRole="button" accessibilityLabel={`Reply to ${message.senderName}`}
+            disabled={sending || Boolean(pending)} style={[styles.replyAction, own && styles.ownReplyAction,
+              message.messageType === 'POLL' && styles.pollReplyAction]}
+            onPress={() => {
+              setReplyTarget(quoteMessage(message));
+              setSendError(null);
+              composerRef.current?.focus();
+            }}>
+            <Reply size={15} color={BLUE} /><Text style={styles.replyActionText}>Reply</Text>
+          </Pressable>
+          </View>
         </Fragment>;
       })}
       {pending && <View style={[styles.bubble, styles.ownBubble]}>
+        <GroupChatQuote reply={pending.replyTo} onNavigate={onNavigateReply} disabled={replyNavigationDisabled} />
         {pending.messageType === 'POLL' && <Text style={styles.pendingType}>POLL · {pending.options?.length} choices</Text>}
+        {pending.document && <Text style={styles.ownText}>{pending.document.name}</Text>}
         {pending.image && <Pressable accessibilityRole="button"
           accessibilityLabel="Preview pending image" onPress={() => setPreviewImage(pending.image ?? null)}>
           <Image source={{ uri: pending.image.uri }} style={styles.pendingImage} />
@@ -507,6 +672,14 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       </View>}
     </ScrollView>
 
+    {replyTarget && <View style={styles.replyComposer}>
+      <View style={styles.replyComposerPreview}>
+        <GroupChatQuote reply={replyTarget} onNavigate={onNavigateReply} disabled={replyNavigationDisabled} />
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply" style={styles.cancelReply} onPress={() => setReplyTarget(null)}>
+        <X size={20} color="#65758B" />
+      </Pressable>
+    </View>}
     {pollOpen && <View style={styles.pollComposer}>
       <View style={styles.pollHeading}><ListChecks size={19} color={BLUE} />
         <Text style={styles.pollHeadingText}>Create a poll</Text>
@@ -562,6 +735,15 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       <Pressable accessibilityRole="button" accessibilityLabel="Remove selected video"
                  onPress={() => setVideoAsset(null)}><X size={19} color="#65758B" /></Pressable>
     </View>}
+    {documentAsset && <View style={styles.imagePreview}>
+      <FileText size={24} color={BLUE} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={2} style={styles.previewText}>{documentAsset.name}</Text>
+        <Text style={styles.time}>{documentAsset.size !== undefined ? documentSize(documentAsset.size) : 'PDF, TXT, DOCX, or CSV'} ? Up to 5 MB</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Remove selected document"
+                 style={styles.cancelReply} onPress={() => setDocumentAsset(null)}><X size={19} color="#65758B" /></Pressable>
+    </View>}
     <GroupChatImagePreview key={previewImage?.messageId ?? (previewImage ? 'local-img' : 'none-img')}
       image={previewImage} onClose={() => setPreviewImage(null)} />
     <GroupChatVideoPreview key={previewVideo?.messageId ?? (previewVideo ? 'local-vid' : 'none-vid')}
@@ -578,6 +760,10 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       }}><Text style={styles.discardText}>Discard</Text></Pressable>
     </View>}
     <View style={styles.toolsRow}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Attach document"
+        disabled={sending || Boolean(pending)} onPress={() => { void chooseDocument(); }} style={styles.toolButton}>
+        <FileText size={17} color={BLUE} /><Text style={styles.toolText}>Document</Text>
+      </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Attach image"
         disabled={sending || Boolean(pending)} onPress={() => { void chooseImage(); }}
         style={styles.toolButton}>
@@ -592,7 +778,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
         onPress={() => {
           Keyboard.dismiss();
           setShowEmojis(false);
-          if (!pollOpen) setImageAsset(null);
+          if (!pollOpen) { setImageAsset(null); setDocumentAsset(null); }
           setPollOpen((open) => !open);
         }}
         style={[styles.toolButton, pollOpen && styles.toolButtonActive]}>
@@ -608,14 +794,14 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
         }} style={[styles.emojiToggle, showEmojis && styles.emojiToggleActive]}>
         <Smile size={21} color={showEmojis ? BLUE : '#7D8B9E'} />
       </Pressable>
-      <TextInput accessibilityLabel={imageAsset ? 'Image caption' : 'Group message'} multiline maxLength={2000}
-        placeholder={imageAsset ? 'Add a caption (optional)' : 'Message your group'} placeholderTextColor="#8A96A6"
+      <TextInput ref={composerRef} accessibilityLabel={documentAsset ? 'Document caption' : imageAsset ? 'Image caption' : 'Group message'} multiline maxLength={2000}
+        placeholder={imageAsset || documentAsset ? 'Add a caption (optional)' : 'Message your group'} placeholderTextColor="#8A96A6"
         style={styles.input} value={draft} onChangeText={setDraft} selection={selection}
         onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
         onFocus={() => setShowEmojis(false)} />
       <Pressable accessibilityRole="button" accessibilityLabel="Send message"
-        disabled={sending || Boolean(pending) || (!draft.trim() && !imageAsset)} onPress={submit}
-        style={[styles.sendButton, (sending || Boolean(pending) || (!draft.trim() && !imageAsset)) && styles.disabled]}>
+        disabled={sending || Boolean(pending) || (!draft.trim() && !imageAsset && !documentAsset)} onPress={submit}
+        style={[styles.sendButton, (sending || Boolean(pending) || (!draft.trim() && !imageAsset && !documentAsset)) && styles.disabled]}>
         <Send size={19} color="#fff" />
       </Pressable>
     </View>
@@ -623,6 +809,17 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
 }
 
 const styles = StyleSheet.create({
+  messageEntry: { gap: 10, borderRadius: 20 },
+  highlightedMessage: { backgroundColor: '#DDEBFF' },
+  replyNavigation: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 16 },
+  replyNavigationText: { flex: 1, color: '#46566D', fontSize: 12 },
+  replyAction: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingHorizontal: 8 },
+  ownReplyAction: { alignSelf: 'flex-end' },
+  pollReplyAction: { alignSelf: 'center', width: '100%', maxWidth: 450 },
+  replyActionText: { color: BLUE, fontSize: 12, fontWeight: '600' },
+  replyComposer: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8 },
+  replyComposerPreview: { flex: 1, minWidth: 0 },
+  cancelReply: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   screen: { flex: 1, backgroundColor: '#F6F8FC' },
   header: { paddingHorizontal: 16, paddingBottom: 15, backgroundColor: '#fff', gap: 15,
     borderBottomWidth: 1, borderBottomColor: '#E5EAF2' },
@@ -676,7 +873,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#E3EAF3',
     shadowColor: '#253043', shadowOpacity: 0.08, shadowRadius: 12,
     shadowOffset: { width: 0, height: 3 }, elevation: 3 },
-  toolsRow: { flexDirection: 'row', gap: 7, marginHorizontal: 14, marginBottom: 7 },
+  toolsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginHorizontal: 14, marginBottom: 7 },
   toolButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5,
     paddingHorizontal: 10, borderRadius: 11, backgroundColor: '#EAF3FF' },
   toolButtonActive: { backgroundColor: '#D7E9FF' },

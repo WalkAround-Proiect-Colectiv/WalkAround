@@ -21,7 +21,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import services.applicationapi.tripplan.configurations.ImageKitProperties;
-import services.applicationapi.tripplan.service.exceptions.GroupChatImageStorageException;
+import services.applicationapi.tripplan.service.exceptions.GroupChatVideoStorageException;
 import services.applicationapi.tripplan.service.groupchat.GroupChatImageStorage.UploadedImage;
 import tools.jackson.databind.JsonNode;
 
@@ -86,7 +86,7 @@ public class ImageKitGroupChatVideoStorage implements GroupChatVideoStorage
 
                 if (fileId.matches("[A-Za-z0-9_-]{1,200}")) delete(fileId);
                 log.warn("ImageKit returned incomplete video metadata for message {}", messageId);
-                throw new GroupChatImageStorageException("Video upload could not be completed");
+                throw new GroupChatVideoStorageException("Video upload could not be completed");
             }
             log.info("Uploaded group chat video for message {} in group {}", messageId, groupId);
             return new UploadedImage(fileId, expectedPath);
@@ -96,11 +96,11 @@ public class ImageKitGroupChatVideoStorage implements GroupChatVideoStorage
                     : exception.getResponseHeaders().getFirst("x-ik-requestId");
             log.warn("ImageKit upload returned HTTP {} for message {} (request ID {})",
                     exception.getStatusCode().value(), messageId, requestId);
-            throw new GroupChatImageStorageException("Media service is temporarily unavailable", exception);
+            throw new GroupChatVideoStorageException("Media service is temporarily unavailable", exception);
         } catch (RestClientException exception) {
             log.warn("ImageKit upload failed for message {}: {}", messageId,
                     exception.getClass().getSimpleName());
-            throw new GroupChatImageStorageException("Media service is temporarily unavailable", exception);
+            throw new GroupChatVideoStorageException("Media service is temporarily unavailable", exception);
         }
     }
 
@@ -108,7 +108,7 @@ public class ImageKitGroupChatVideoStorage implements GroupChatVideoStorage
     public String signedUrl(String filePath) {
         requireConfigured();
         if (!filePath.startsWith("/walkaround/group-chats/")) {
-            throw new GroupChatImageStorageException("Video path is invalid");
+            throw new GroupChatVideoStorageException("Video path is invalid");
         }
         String expiry = String.valueOf(Instant.now().plus(properties.signedUrlTtl()).getEpochSecond());
         String path = filePath.substring(1);
@@ -120,7 +120,7 @@ public class ImageKitGroupChatVideoStorage implements GroupChatVideoStorage
             return properties.urlEndpoint().replaceAll("/+$", "") + filePath
                     + "?ik-t=" + expiry + "&ik-s=" + signature;
         } catch (GeneralSecurityException exception) {
-            throw new GroupChatImageStorageException("Media access is temporarily unavailable", exception);
+            throw new GroupChatVideoStorageException("Media access is temporarily unavailable", exception);
         }
     }
 
@@ -142,7 +142,7 @@ public class ImageKitGroupChatVideoStorage implements GroupChatVideoStorage
 
     private void requireConfigured() {
         if (properties.privateKey().isBlank() || properties.urlEndpoint().isBlank()) {
-            throw new GroupChatImageStorageException("Media uploads are not configured");
+            throw new GroupChatVideoStorageException("Media uploads are not configured");
         }
     }
 
