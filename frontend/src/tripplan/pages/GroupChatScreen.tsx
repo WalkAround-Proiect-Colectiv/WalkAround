@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ComponentRef } from 'react'
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, FileText, ImagePlus, ListChecks, MessageCircle, Plus, Reply, Send, Smile, X } from 'lucide-react-native';
+import { ArrowLeft, FolderOpen, FileText, ImagePlus, ListChecks, MessageCircle, Plus, Reply, Send, Smile, X } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import GroupChatDocumentCard, { documentSize } from '../components/GroupChatDocumentCard';
@@ -13,6 +13,7 @@ import GroupPicture from '../components/GroupPicture';
 import EmojiPicker from '../components/EmojiPicker';
 import GroupChatPollCard from '../components/GroupChatPollCard';
 import GroupChatImageCard from '../components/GroupChatImageCard';
+import GroupChatMediaSection from '../components/GroupChatMediaSection';
 import GroupChatImagePreview from '../components/GroupChatImagePreview';
 import type { PreviewImage } from '../components/GroupChatImagePreview';
 import GroupChatQuote from '../components/GroupChatQuote';
@@ -114,6 +115,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   const signedInUserId = session?.user.id;
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [mediaOpen, setMediaOpen] = useState(false);
   const [replyTarget, setReplyTarget] = useState<GroupChatReply | null>(null);
   const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
   const [documentAsset, setDocumentAsset] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
@@ -509,8 +511,10 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
           onPress={() => router.replace({ pathname: '/trip-groups', params: { groupId: group.id } })}
           style={styles.back}><ArrowLeft size={20} color="#202632" /></Pressable>
         <Text style={styles.pageTitle}>Messages</Text>
-        <View style={styles.headerBadge}><MessageCircle size={14} color="#23012C" />
-          <Text style={styles.headerBadgeText}>GROUP</Text></View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Open shared media"
+          onPress={() => { Keyboard.dismiss(); setMediaOpen(true); }} style={styles.mediaButton}>
+          <FolderOpen size={19} color={BLUE} /><Text style={styles.mediaButtonText}>Media</Text>
+        </Pressable>
       </View>
       <View style={styles.groupBanner}>
         {group.pictureUrl ? <GroupPicture groupId={group.id} size={46} />
@@ -685,6 +689,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       <Pressable accessibilityRole="button" accessibilityLabel="Remove selected document"
         style={styles.cancelReply} onPress={() => setDocumentAsset(null)}><X size={19} color="#65758B" /></Pressable>
     </View>}
+    {mediaOpen && <GroupChatMediaSection groupId={group.id} groupName={group.name} onClose={() => setMediaOpen(false)} />}
     <GroupChatImagePreview key={previewImage?.messageId ?? (previewImage ? 'local' : 'none')}
       image={previewImage} onClose={() => setPreviewImage(null)} />
     {sendError && <Text accessibilityRole="alert" style={styles.error}>{sendError}</Text>}
@@ -743,6 +748,8 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
 }
 
 const styles = StyleSheet.create({
+  mediaButton: { minHeight: 44, paddingHorizontal: 10, borderRadius: 12, backgroundColor: '#EAF3FF', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  mediaButtonText: { color: BLUE, fontSize: 12, fontWeight: '700' },
   messageEntry: { gap: 10, borderRadius: 20 },
   highlightedMessage: { backgroundColor: '#DDEBFF' },
   replyNavigation: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 16 },
