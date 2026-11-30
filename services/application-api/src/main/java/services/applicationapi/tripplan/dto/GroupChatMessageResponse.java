@@ -17,30 +17,38 @@ public record GroupChatMessageResponse(
         GroupChatPollResponse poll,
         GroupChatImageResponse image,
         GroupChatVideoResponse video,
+        GroupChatLocationResponse location,
         GroupChatReplyResponse replyTo,
         GroupChatDocumentMetadata document
 ) {
     public static GroupChatMessageResponse from(GroupChatMessage message, GroupChatPollResponse poll,
                                                 GroupChatImageResponse image) {
-        return from(message, poll, image, null, null);
+        return from(message, poll, image, null, null, null);
     }
 
     public static GroupChatMessageResponse from(GroupChatMessage message, GroupChatPollResponse poll,
                                                 GroupChatImageResponse image, GroupChatVideoResponse video) {
-        return from(message, poll, image, video, null);
+        return from(message, poll, image, video, null, null);
     }
 
     public static GroupChatMessageResponse from(GroupChatMessage message, GroupChatPollResponse poll,
                                                 GroupChatImageResponse image, GroupChatReplyResponse replyTo) {
-        return from(message, poll, image, null, replyTo);
+        return from(message, poll, image, null, null, replyTo);
     }
 
     public static GroupChatMessageResponse from(GroupChatMessage message, GroupChatPollResponse poll,
                                                 GroupChatImageResponse image, GroupChatVideoResponse video,
                                                 GroupChatReplyResponse replyTo) {
+        return from(message, poll, image, video, null, replyTo);
+    }
+
+    public static GroupChatMessageResponse from(GroupChatMessage message, GroupChatPollResponse poll,
+                                                GroupChatImageResponse image, GroupChatVideoResponse video,
+                                                GroupChatLocationResponse location,
+                                                GroupChatReplyResponse replyTo) {
         return new GroupChatMessageResponse(
                 message.id(), message.conversationId(), message.sequence(), message.senderId(),
                 message.senderName(), message.body(), message.createdAt(), message.messageType(),
-                poll, image, video, replyTo, message.document());
+                poll, image, video, location, replyTo, message.document());
     }
 }
