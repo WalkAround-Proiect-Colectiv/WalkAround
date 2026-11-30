@@ -38,6 +38,9 @@ Example request body:
 The map and routing integration keeps coordinate values in `lat`/`lng` fields. A selected POI or manually entered coordinate can provide display names, but those names are presentation metadata only; route requests and saved-route payloads continue to use latitude/longitude rather than names or address text.
 `stops` may be an empty array for a direct route. If `departureTime` is omitted, the service falls back to the local system time (Europe/Bucharest) to determine active danger zones.
 
+**3. Public Transport**
+*   Finds bus, tram, metro and train journeys for signed-in users via `POST /api/v1/transit/routes`. See the [transit package](src/main/java/services/routingservice/transit/README.md).
+
 ## Local Environment & Valhalla Setup
 
 To avoid cross-OS file permission issues and I/O bottlenecks, Valhalla uses a managed Docker volume `valhalla-data` to store its massive routing graphs natively inside the Linux environment.

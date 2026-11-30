@@ -33,6 +33,10 @@ import type { RouteInstruction } from '../audio-directions/phrases';
 import { useAudioDirections } from '../hooks/useAudioDirections';
 import { reversePlaceName } from './placeName';
 import NearbyPolicePanel from './NearbyPolicePanel';
+import TransitPanel from '../transit/components/TransitPanel';
+import TravelModeSwitch from '../transit/components/TravelModeSwitch';
+import { useTransitRoutes } from '../transit/useTransitRoutes';
+import type { TravelMode } from '../transit/types';
 import { policeDistance, policePins, policePoi, type PoliceSearchResult } from './nearbyPolice';
 
 type LatLng = { lat: number; lng: number; name?: string };
@@ -251,6 +255,7 @@ export default function MapScreen() {
   const [routeMode, setRouteMode] = useState(false);
   const [routeStart, setRouteStart] = useState<LatLng | null>(null);
   const [routeEnd, setRouteEnd] = useState<LatLng | null>(null);
+  const [travelMode, setTravelMode] = useState<TravelMode>('walk');
   const [avoidDanger, setAvoidDanger] = useState(false);
   const [routeError, setRouteError] = useState<RouteError | null>(null);
   const [activeRouteField, setActiveRouteField] = useState<string | null>(null);
@@ -528,6 +533,8 @@ export default function MapScreen() {
       .filter(zone => typeof zone.h3Index === 'string'),
     [dangerousZonesData]
   );
+  const transitDangerCells = useMemo(() => audioDangerZones.map(zone => zone.h3Index), [audioDangerZones]);
+  const transit = useTransitRoutes(routeStart, routeEnd, transitDangerCells);
   const audioRouteCoordinates = useMemo<[number, number][]>(
     () => (routeGeoJSON?.geometry?.coordinates ?? []) as [number, number][],
     [routeGeoJSON]
@@ -668,7 +675,7 @@ export default function MapScreen() {
   }, [style, loading]);
 
   useEffect(() => {
-    if (!routeStart || !routeEnd) return;
+    if (travelMode !== 'walk' || !routeStart || !routeEnd) return;
     const controller = new AbortController();
     const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
 
@@ -739,7 +746,7 @@ export default function MapScreen() {
 
     void calculateRoute();
     return () => controller.abort();
-  }, [routeStart, routeEnd, routeStops, avoidDanger]);
+  }, [travelMode, routeStart, routeEnd, routeStops, avoidDanger]);
 
   useEffect(() => {
     if (isNavigating && userLocation && routeEnd) {
@@ -938,7 +945,7 @@ export default function MapScreen() {
               searchedLocation={searchedLocation}
               zoomLevel={camera.zoom}
               dangerousZonesData={dangerousZonesData}
-              routeData={routeGeoJSON}
+              routeData={travelMode === 'transit' ? transit.routeData : routeGeoJSON}
               routePointsData={routePointsData}
               eventPinsData={mapEvents.geoJSON}
               policePinsData={policePinsData}
@@ -993,6 +1000,7 @@ export default function MapScreen() {
       {routeMode && !isNavigating && !policeOpen && (
           <View style={[styles.routeOverlay, { top: Math.max(insets.top, 12) + 64 }]}>
             <Text style={styles.routeOverlayTitle}>Plan your route</Text>
+            <TravelModeSwitch value={travelMode} onChange={setTravelMode} />
 
             <Pressable onPress={() => setActiveRouteField('start')} style={[styles.routeInput, activeRouteField === 'start' && styles.routeInputActive]}>
               <View style={[styles.routeDot, { backgroundColor: '#0065EB' }]} />
@@ -1019,17 +1027,28 @@ export default function MapScreen() {
                 </View>
             ))}
 
-            <Pressable accessibilityRole="button" accessibilityLabel="Add stop" onPress={addStop} style={styles.addStopBtn}>
+            {travelMode === 'walk' && <Pressable accessibilityRole="button" accessibilityLabel="Add stop" onPress={addStop} style={styles.addStopBtn}>
               <Plus size={16} color="#0065EB" />
               <Text style={styles.addStopText}>Add stop</Text>
-            </Pressable>
+            </Pressable>}
 
             <Pressable onPress={() => setActiveRouteField('end')} style={[styles.routeInput, activeRouteField === 'end' && styles.routeInputActive]}>
               <View style={[styles.routeDot, { backgroundColor: '#d93838' }]} />
               <Text style={styles.routeInputText}>{routeEnd ? `Dest: ${routeEnd.name || 'Selected destination'}` : 'Tap map to select destination'}</Text>
             </Pressable>
 
-            <View style={styles.avoidDangerRow}>
+            {travelMode === 'transit' && (
+              <TransitPanel
+                transit={transit}
+                signedIn={Boolean(session)}
+                hasStops={routeStops.length > 0}
+                maxHeight={Math.max(160, windowHeight - 510 - routeStops.length * 56)}
+                onSignIn={() => router.push('/login')}
+                onWalk={() => setTravelMode('walk')}
+              />
+            )}
+
+            {travelMode === 'walk' && <View style={styles.avoidDangerRow}>
               <ShieldAlert size={18} color="#d93838" />
               <Text style={styles.avoidDangerText}>Avoid dangerous zones</Text>
               <Switch
@@ -1039,9 +1058,9 @@ export default function MapScreen() {
                 trackColor={{ false: '#dce2e9', true: '#9b59b6' }}
                 thumbColor="#ffffff"
               />
-            </View>
+            </View>}
 
-            {routeError && (
+            {travelMode === 'walk' && routeError && (
               <View accessibilityRole="alert" style={styles.routeError}>
                 <Text style={styles.routeErrorTitle}>{routeError.title}</Text>
                 <Text style={styles.routeErrorText}>{routeError.message}</Text>
@@ -1054,7 +1073,7 @@ export default function MapScreen() {
                 <Text style={styles.routeCloseText}>Cancel</Text>
               </Pressable>
 
-              {routeGeoJSON && (
+              {travelMode === 'walk' && routeGeoJSON && (
                   <Pressable style={styles.routeStartBtn} onPress={() => {
                     if (!routeEnd) return;
                     let startPoint = routeStart;

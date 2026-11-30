@@ -56,3 +56,10 @@ app:
     h3-resolution: ${H3_RESOLUTION:11}
     danger-zones-size-limit: ${DANGER_ZONES_LIMIT:50}
     extra-radius: ${EXTRA_RADIUS:0.02}
+  transit:
+    base-url: ${TRANSIT_BASE_URL:https://api.transitous.org}
+    user-agent: ${TRANSIT_USER_AGENT:WalkAround/1.0 (https://github.com/WalkAround-Proiect-Colectiv/WalkAround)}
+    timeout: ${TRANSIT_TIMEOUT:PT8S}
+    cache-ttl: ${TRANSIT_CACHE_TTL:PT1M}
+    daily-limit: ${TRANSIT_DAILY_LIMIT:700}
+    extra-holidays: ${TRANSIT_EXTRA_HOLIDAYS:}
