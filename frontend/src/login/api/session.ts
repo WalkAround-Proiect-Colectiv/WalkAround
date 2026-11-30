@@ -44,6 +44,22 @@ export async function signOut() {
   publish(null);
 }
 
+export async function authenticatedFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  let session = current;
+  if (!session || Date.parse(session.expiresAt) <= Date.now() + 30000) session = await refreshSession();
+  if (!session) throw new ApiError(401, 'Please sign in again.');
+  const send = (token: string) => {
+    const headers = new Headers(init.headers);
+    headers.set('Authorization', 'Bearer ' + token);
+    return fetch(input, { ...init, headers });
+  };
+  const response = await send(session.accessToken);
+  if (response.status !== 401) return response;
+  const replacement = await refreshSession();
+  if (!replacement) return response;
+  return send(replacement.accessToken);
+}
+
 // Future feature API clients can use this helper; requests are retried only once.
 export async function authenticatedRequest<T>(path: string, options: RequestInit = {},
                                               responseType: 'json' | 'blob' = 'json',

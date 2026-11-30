@@ -1,6 +1,9 @@
 import type { DangerousZoneHeatmapResponse } from '../dangerousZone.types';
 
-export async function requestDangerousZonesHeatmap(apiBaseUrl: string, fetcher: typeof fetch = fetch): Promise<DangerousZoneHeatmapResponse[]> {
+export async function requestDangerousZonesHeatmap(
+    apiBaseUrl: string,
+    fetcher: (input: string, init?: RequestInit) => Promise<Response> = fetch,
+): Promise<DangerousZoneHeatmapResponse[]> {
     if (!apiBaseUrl) return [];
 
     const url = `${apiBaseUrl.replace(/\/$/, '')}/api/v1/dangerous-zones`;

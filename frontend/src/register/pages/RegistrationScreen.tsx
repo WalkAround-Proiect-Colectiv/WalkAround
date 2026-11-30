@@ -3,11 +3,14 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { Check, UserRoundPlus } from 'lucide-react-native';
 import AuthLayout, { authColors, authStyles as styles } from '../../auth/components/AuthLayout';
 import GoogleAuthButton from '../../auth/components/GoogleAuthButton';
-import { Link } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { registerWithGoogle, type RegisteredUser } from '../api/registration';
 import { environment } from '../../config/environment';
+import { sanitizeRedirectPath } from '../../login/api/redirect';
 
 export default function RegistrationScreen() {
+  const { redirect } = useLocalSearchParams<{ redirect?: string | string[] }>();
+  const safeRedirect = sanitizeRedirectPath(redirect);
   const [user, setUser] = useState<RegisteredUser | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -70,7 +73,7 @@ export default function RegistrationScreen() {
       )}
       <View style={styles.footer}>
         {!user && <Text style={styles.description}>Already have an account?</Text>}
-        <Link href="/login" replace style={user ? styles.primaryLink : styles.link}>
+        <Link href={safeRedirect ? { pathname: '/login', params: { redirect: safeRedirect } } : '/login'} replace style={user ? styles.primaryLink : styles.link}>
           {user ? 'Continue to sign in' : 'Sign in'}
         </Link>
       </View>

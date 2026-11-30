@@ -18,8 +18,25 @@ async function save(result: MobileSession): Promise<Session> {
   }
 }
 
+function mapLoginError(error: unknown): never {
+  if (error instanceof ApiError) {
+    const messages: Record<number, string> = {
+      400: 'Please try signing in again.',
+      403: 'Sign-in is not available from this address.',
+      404: 'No account found. Please create your WalkAround account first.',
+      503: 'Sign-in is currently unavailable. Please try again later.',
+    };
+    if (messages[error.status]) throw new ApiError(error.status, messages[error.status], error.detail);
+  }
+  throw error;
+}
+
 export async function login(idToken: string): Promise<Session> {
-  return save(await request<MobileSession>(path + '/google', jsonPost({ idToken })));
+  try {
+    return await save(await request<MobileSession>(path + '/google', jsonPost({ idToken })));
+  } catch (error) {
+    mapLoginError(error);
+  }
 }
 
 export async function refresh(): Promise<Session | null> {

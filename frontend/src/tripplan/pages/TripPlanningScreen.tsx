@@ -2,13 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeft, ArrowRight, BedDouble, BookmarkCheck, BookmarkPlus, CalendarDays, Check, Compass, ExternalLink, MapPin,
   BusFront, Plane, Search, Sparkles, Ticket, TrainFront, UsersRound, Wallet,
 } from 'lucide-react-native';
-import { useSession } from '../../login/components/SessionProvider';
 import { type CreatedTripGroup } from '../api/tripGroups';
 import CalendarPicker from '../components/CalendarPicker';
 import GroupPicture from '../components/GroupPicture';
@@ -343,7 +342,6 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { session, ready } = useSession();
   const airportRequestId = useRef(0);
   const flightRequestId = useRef(0);
   const accommodationRequestId = useRef(0);
@@ -1033,9 +1031,6 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
       setSearchBusy(false);
     }
   }
-
-  if (!ready) return <View style={styles.center}><ActivityIndicator color={BLUE} /></View>;
-  if (!session) return <Redirect href="/login" />;
 
   return <View style={styles.screen}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll, { paddingTop: Math.max(insets.top, 16), paddingBottom: Math.max(insets.bottom, 24) + 28 }]}>
