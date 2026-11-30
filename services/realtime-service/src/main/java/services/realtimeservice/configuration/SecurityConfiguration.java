@@ -21,6 +21,7 @@ public class SecurityConfiguration {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
+                        // WebSocket endpoints are permitted at the HTTP filter layer; authentication is enforced by per-endpoint HandshakeInterceptors.
                         .requestMatchers("/ws/**").permitAll()
                         .requestMatchers(HttpMethod.GET,"/actuator/**").permitAll()
                         .anyRequest().authenticated()
