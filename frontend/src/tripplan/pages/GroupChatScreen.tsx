@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ComponentRef } from 'react'
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, FileText, ImagePlus, ListChecks, MessageCircle, Plus, Reply, Send, Smile, X } from 'lucide-react-native';
+import { ArrowLeft, FileText, ImagePlus, ListChecks, MessageCircle, Plus, Reply, Send, Smile, X, Video } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import GroupChatDocumentCard, { documentSize } from '../components/GroupChatDocumentCard';
@@ -13,13 +13,18 @@ import GroupPicture from '../components/GroupPicture';
 import EmojiPicker from '../components/EmojiPicker';
 import GroupChatPollCard from '../components/GroupChatPollCard';
 import GroupChatImageCard from '../components/GroupChatImageCard';
+import GroupChatVideoCard from '../components/GroupChatVideoCard';
 import GroupChatImagePreview from '../components/GroupChatImagePreview';
+import GroupChatVideoPreview from '../components/GroupChatVideoPreview';
+import type { PreviewVideo } from '../components/GroupChatVideoPreview';
 import type { PreviewImage } from '../components/GroupChatImagePreview';
 import GroupChatQuote from '../components/GroupChatQuote';
 import { loadReplyHistory, quoteMessage, readChatReply, type GroupChatReply } from '../api/chatReplies';
-import { closeGroupChatPoll, getGroupChatEventCursor, getGroupChatEvents,
-  getGroupChatMessages, getGroupChatTicket, sendGroupChatDocument, sendGroupChatImage, sendGroupChatMessage, voteInGroupChatPoll,
-  type GroupChatMessage } from '../api/groupChat';
+import {
+  closeGroupChatPoll, getGroupChatEventCursor, getGroupChatEvents,
+  getGroupChatMessages, getGroupChatTicket, sendGroupChatDocument, sendGroupChatImage, sendGroupChatMessage,
+  sendGroupChatVideo, voteInGroupChatPoll, type GroupChatMessage
+} from '../api/groupChat';
 import type { CreatedTripGroup } from '../api/tripGroups';
 
 const BLUE = '#0065EB';
@@ -29,8 +34,14 @@ const PAGE_SIZE = 50;
 const RECONNECT_DELAY_MS = 3000;
 const CATCH_UP_INTERVAL_MS = 3000;
 
-type PendingMessage = { id: string; body: string; messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'DOCUMENT';
-  options?: string[]; image?: ImagePickerAsset; document?: DocumentPicker.DocumentPickerAsset; replyTo?: GroupChatReply | null };
+const MAX_UPLOAD_BYTES = process.env.EXPO_PUBLIC_UPLOAD_MAX_BYTES
+    ? parseInt(process.env.EXPO_PUBLIC_UPLOAD_MAX_BYTES, 10)
+    : 25165824;
+
+const MAX_UPLOAD_MB = Math.round(MAX_UPLOAD_BYTES / (1024 * 1024));
+
+type PendingMessage = { id: string; body: string; messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'VIDEO' | 'DOCUMENT';
+  options?: string[]; image?: ImagePickerAsset; video?: ImagePickerAsset; document?: DocumentPicker.DocumentPickerAsset; replyTo?: GroupChatReply | null };
 type SocketEvent = { type: 'SUBSCRIBED'; conversationId: string }
   | ({ type: 'GROUP_CHAT_MESSAGE'; eventSequence: number } & GroupChatMessage);
 
@@ -76,6 +87,9 @@ function parseSocketEvent(data: unknown): SocketEvent | null {
     if (event.messageType === 'IMAGE' && (!image || typeof image.url !== 'string'
         || !Number.isSafeInteger(image.width) || image.width < 1
         || !Number.isSafeInteger(image.height) || image.height < 1)) return null;
+    const video = event.messageType === 'VIDEO' ? event.video : null;
+    if (event.messageType === 'VIDEO' && (!video || typeof video.url !== 'string'
+        || !Number.isSafeInteger(video.durationSeconds) || video.durationSeconds < 1)) return null;
     const document = event.messageType === 'DOCUMENT' ? event.document : null;
     if (event.messageType === 'DOCUMENT' && (!document || typeof document.fileName !== 'string'
         || !DOCUMENT_CONTENT_TYPES.includes(document.contentType)
@@ -90,10 +104,11 @@ function parseSocketEvent(data: unknown): SocketEvent | null {
       senderName: event.senderName,
       body: event.body,
       createdAt: event.createdAt,
-      messageType: event.messageType === 'POLL' || event.messageType === 'IMAGE' || event.messageType === 'DOCUMENT'
+      messageType: event.messageType === 'POLL' || event.messageType === 'IMAGE' || event.messageType === 'VIDEO' || event.messageType === 'DOCUMENT'
         ? event.messageType : 'TEXT',
       poll,
       image,
+      video,
       document,
       replyTo: readChatReply(event.replyTo),
     };
@@ -116,8 +131,10 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   const [draft, setDraft] = useState('');
   const [replyTarget, setReplyTarget] = useState<GroupChatReply | null>(null);
   const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
+  const [videoAsset, setVideoAsset] = useState<ImagePickerAsset | null>(null);
   const [documentAsset, setDocumentAsset] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [previewImage, setPreviewImage] = useState<PreviewImage | null>(null);
+  const [previewVideo, setPreviewVideo] = useState<PreviewVideo | null>(null);
   const [pollOpen, setPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState(['', '']);
@@ -147,6 +164,16 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   const messagePositions = useRef(new Map<string, number>());
   const replyNavigation = useRef<{ messageId: string; ready: boolean } | null>(null);
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function showTemporaryError(message: string) {
+    setSendError(message);
+    if (errorTimer.current) clearTimeout(errorTimer.current);
+    errorTimer.current = setTimeout(() => {
+      setSendError(null);
+      errorTimer.current = null;
+    }, 3000);
+  }
 
   function acceptMessages(incoming: GroupChatMessage[]) {
     const current = messagesRef.current;
@@ -260,6 +287,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       if (catchUpTimer) clearInterval(catchUpTimer);
       replyNavigation.current = null;
       if (highlightTimer.current) clearTimeout(highlightTimer.current);
+      if (errorTimer.current) clearTimeout(errorTimer.current);
       socket?.close();
     };
   }, [group.id, signedInUserId]);
@@ -267,13 +295,19 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   async function send(item: PendingMessage) {
     setSending(true);
     setSendError(null);
+    if (errorTimer.current) {
+      clearTimeout(errorTimer.current);
+      errorTimer.current = null;
+    }
     try {
-      const saved = item.document
-        ? await sendGroupChatDocument(group.id, item.id, item.body, item.document, item.replyTo)
-        : item.image
-        ? await sendGroupChatImage(group.id, item.id, item.body, item.image, item.replyTo)
-        : await sendGroupChatMessage(group.id, item.id, item.body,
-          item.messageType as 'TEXT' | 'POLL', item.options, item.replyTo);
+      const saved = item.video
+          ? await sendGroupChatVideo(group.id, item.id, item.body, item.video)
+          : item.document
+              ? await sendGroupChatDocument(group.id, item.id, item.body, item.document, item.replyTo)
+              : item.image
+                  ? await sendGroupChatImage(group.id, item.id, item.body, item.image, item.replyTo)
+                  : await sendGroupChatMessage(group.id, item.id, item.body,
+                      item.messageType as 'TEXT' | 'POLL', item.options, item.replyTo);
       acceptMessages([saved]);
       if (pendingRef.current?.id === item.id) {
         pendingRef.current = null;
@@ -291,12 +325,24 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   function submit() {
     if (sending || pendingRef.current) return;
     const body = draft.trim();
-    if ((!body && !imageAsset && !documentAsset) || body.length > 2000) {
+    if ((!body && !imageAsset && !videoAsset && !documentAsset) || body.length > 2000) {
       setSendError('Enter a message of up to 2,000 characters, or choose an attachment.');
       return;
     }
-    const item: PendingMessage = { id: Crypto.randomUUID(), body,
-      messageType: documentAsset ? 'DOCUMENT' : imageAsset ? 'IMAGE' : 'TEXT', document: documentAsset ?? undefined, image: imageAsset ?? undefined, replyTo: replyTarget };
+    setSendError(null);
+    if (errorTimer.current) {
+      clearTimeout(errorTimer.current);
+      errorTimer.current = null;
+    }
+    const item: PendingMessage = {
+      id: Crypto.randomUUID(),
+      body,
+      messageType: videoAsset ? 'VIDEO' : documentAsset ? 'DOCUMENT' : imageAsset ? 'IMAGE' : 'TEXT',
+      image: imageAsset ?? undefined,
+      video: videoAsset ?? undefined,
+      document: documentAsset ?? undefined,
+      replyTo: replyTarget,
+    };
     pendingRef.current = item;
     setPending(item);
     cancelReplyNavigation();
@@ -305,6 +351,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
     setDraft('');
     setReplyTarget(null);
     setImageAsset(null);
+    setVideoAsset(null);
     setDocumentAsset(null);
     setSelection({ start: 0, end: 0 });
     setShowEmojis(false);
@@ -331,6 +378,38 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       setPollOpen(false);
     } catch {
       setSendError('Could not open your photos. Please try again.');
+    }
+  }
+
+  async function chooseVideo() {
+    if (sending || pendingRef.current) return;
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['videos'],
+        quality: 0.85,
+      });
+      if (result.canceled) return;
+      const chosen = result.assets[0];
+      const mimeType = chosen.file?.type || chosen.mimeType;
+
+      if (mimeType && mimeType !== 'video/mp4') {
+        setSendError('Choose an MP4 video.');
+        return;
+      }
+
+      const size = chosen.file?.size ?? chosen.fileSize;
+      if (size !== undefined && size > MAX_UPLOAD_BYTES) {
+        showTemporaryError(`Choose a video up to ${MAX_UPLOAD_MB} MB.`);
+        return;
+      }
+
+      setVideoAsset(chosen);
+      setImageAsset(null);
+      setSendError(null);
+      setShowEmojis(false);
+      setPollOpen(false);
+    } catch {
+      setSendError('Could not open your videos. Please try again.');
     }
   }
 
@@ -590,6 +669,8 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
             ? <GroupChatImageCard groupId={group.id} message={message} own={own}
               onNavigateReply={onNavigateReply} replyNavigationDisabled={replyNavigationDisabled}
               onPreview={setPreviewImage} />
+            : message.messageType === 'VIDEO' && message.video
+            ? <GroupChatVideoCard groupId={group.id} message={message} own={own} onPreview={setPreviewVideo} />
             : <View style={[styles.bubble, own ? styles.ownBubble : styles.otherBubble]}>
               {!own && <Text style={styles.sender}>{message.senderName}</Text>}
               <GroupChatQuote reply={message.replyTo} onNavigate={onNavigateReply} disabled={replyNavigationDisabled} />
@@ -676,6 +757,17 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       <Pressable accessibilityRole="button" accessibilityLabel="Remove selected image"
         onPress={() => setImageAsset(null)}><X size={19} color="#65758B" /></Pressable>
     </View>}
+    {videoAsset && <View style={styles.imagePreview}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Preview selected video"
+                 style={styles.previewOpen}>
+        <View style={[styles.previewImage, { backgroundColor: '#0065EB', alignItems: 'center', justifyContent: 'center' }]}>
+          <Video size={20} color="#fff" />
+        </View>
+        <Text style={styles.previewText}>Video ready to send</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Remove selected video"
+                 onPress={() => setVideoAsset(null)}><X size={19} color="#65758B" /></Pressable>
+    </View>}
     {documentAsset && <View style={styles.imagePreview}>
       <FileText size={24} color={BLUE} />
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -683,10 +775,12 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
         <Text style={styles.time}>{documentAsset.size !== undefined ? documentSize(documentAsset.size) : 'PDF, TXT, DOCX, or CSV'} ? Up to 5 MB</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Remove selected document"
-        style={styles.cancelReply} onPress={() => setDocumentAsset(null)}><X size={19} color="#65758B" /></Pressable>
+                 style={styles.cancelReply} onPress={() => setDocumentAsset(null)}><X size={19} color="#65758B" /></Pressable>
     </View>}
-    <GroupChatImagePreview key={previewImage?.messageId ?? (previewImage ? 'local' : 'none')}
+    <GroupChatImagePreview key={previewImage?.messageId ?? (previewImage ? 'local-img' : 'none-img')}
       image={previewImage} onClose={() => setPreviewImage(null)} />
+    <GroupChatVideoPreview key={previewVideo?.messageId ?? (previewVideo ? 'local-vid' : 'none-vid')}
+      video={previewVideo} onClose={() => setPreviewVideo(null)} />
     {sendError && <Text accessibilityRole="alert" style={styles.error}>{sendError}</Text>}
     {pending && !sending && <View style={styles.retryRow}>
       <Pressable accessibilityRole="button" onPress={() => { void send(pending); }}>
@@ -707,6 +801,11 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
         disabled={sending || Boolean(pending)} onPress={() => { void chooseImage(); }}
         style={styles.toolButton}>
         <ImagePlus size={17} color={BLUE} /><Text style={styles.toolText}>Photo</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Attach video"
+                 disabled={sending || Boolean(pending)} onPress={() => { void chooseVideo(); }}
+                 style={styles.toolButton}>
+        <Video size={17} color={BLUE} /><Text style={styles.toolText}>Video</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={pollOpen ? 'Hide poll form' : 'Create poll'}
         onPress={() => {
@@ -734,8 +833,8 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
         onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
         onFocus={() => setShowEmojis(false)} />
       <Pressable accessibilityRole="button" accessibilityLabel="Send message"
-        disabled={sending || Boolean(pending) || (!draft.trim() && !imageAsset && !documentAsset)} onPress={submit}
-        style={[styles.sendButton, (sending || Boolean(pending) || (!draft.trim() && !imageAsset && !documentAsset)) && styles.disabled]}>
+        disabled={sending || Boolean(pending) || (!draft.trim() && !imageAsset && !videoAsset && !documentAsset)} onPress={submit}
+        style={[styles.sendButton, (sending || Boolean(pending) || (!draft.trim() && !imageAsset && !videoAsset && !documentAsset)) && styles.disabled]}>
         <Send size={19} color="#fff" />
       </Pressable>
     </View>

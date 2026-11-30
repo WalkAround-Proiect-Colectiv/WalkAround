@@ -26,6 +26,8 @@ import services.applicationapi.tripplan.service.exceptions.GroupChatImageNotFoun
 import services.applicationapi.tripplan.service.exceptions.GroupChatPollNotFoundException;
 import services.applicationapi.tripplan.service.exceptions.TripGroupNotFoundException;
 import services.applicationapi.tripplan.service.exceptions.TripPlanAuthenticationException;
+import services.applicationapi.tripplan.service.exceptions.GroupChatVideoStorageException;
+import services.applicationapi.tripplan.service.exceptions.GroupChatVideoNotFoundException;
 
 @RestControllerAdvice(assignableTypes = {GroupChatController.class, GroupChatDocumentController.class})
 public class GroupChatExceptionHandler {
@@ -60,6 +62,12 @@ public class GroupChatExceptionHandler {
         return problem(HttpStatus.BAD_GATEWAY, "Image service is temporarily unavailable");
     }
 
+    @ExceptionHandler(GroupChatVideoStorageException.class)
+    ResponseEntity<ProblemDetail> videoStorage(GroupChatVideoStorageException exception) {
+        log.warn("Group chat video storage is unavailable: {}", exception.getClass().getSimpleName());
+        return problem(HttpStatus.BAD_GATEWAY, "Video service is temporarily unavailable");
+    }
+
     @ExceptionHandler(GroupChatConflictException.class)
     ResponseEntity<ProblemDetail> conflict(GroupChatConflictException exception) {
         return problem(HttpStatus.CONFLICT, exception.getMessage());
@@ -92,6 +100,11 @@ public class GroupChatExceptionHandler {
 
     @ExceptionHandler(GroupChatImageNotFoundException.class)
     ResponseEntity<ProblemDetail> imageNotFound(GroupChatImageNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler(GroupChatVideoNotFoundException.class)
+    ResponseEntity<ProblemDetail> videoNotFound(GroupChatVideoNotFoundException exception) {
         return problem(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 

@@ -58,7 +58,6 @@ public class JdbcGroupChatRepository implements GroupChatRepository {
         long next = counters.getFirst()[0];
         long eventSequence = counters.getFirst()[1];
 
-        // The conversation lock serializes sequence allocation and duplicate retries.
         Optional<GroupChatMessage> existing = findById(messageId);
         if (existing.isPresent()) return existing.get();
 

@@ -15,6 +15,8 @@ public record GroupChatProperties(
         @DefaultValue("5242880") long imageMaxBytes,
         @DefaultValue("16000000") long imageMaxPixels,
         @DefaultValue("1600") int imageOutputSize,
+        @DefaultValue("20971520") long videoMaxBytes,
+        @DefaultValue("180") int videoMaxDurationSeconds,
         @DefaultValue("PT5M") Duration socketTokenTtl,
         @DefaultValue("1000") long outboxPollMs,
         @DefaultValue("50") int outboxBatchSize,
@@ -29,6 +31,8 @@ public record GroupChatProperties(
                 || imageMaxBytes < 1 || imageMaxBytes > 5242880
                 || imageMaxPixels < 1 || imageMaxPixels > 40000000
                 || imageOutputSize < 1 || imageOutputSize > 4096
+                || videoMaxBytes < 1 || videoMaxBytes > 52428800
+                || videoMaxDurationSeconds < 1 || videoMaxDurationSeconds > 300
                 || socketTokenTtl.isNegative() || socketTokenTtl.isZero()
                 || socketTokenTtl.compareTo(Duration.ofMinutes(15)) > 0
                 || outboxPollMs < 100 || outboxBatchSize < 1 || outboxBatchSize > 200
