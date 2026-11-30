@@ -34,6 +34,12 @@ const PAGE_SIZE = 50;
 const RECONNECT_DELAY_MS = 3000;
 const CATCH_UP_INTERVAL_MS = 3000;
 
+const MAX_UPLOAD_BYTES = process.env.EXPO_PUBLIC_UPLOAD_MAX_BYTES
+    ? parseInt(process.env.EXPO_PUBLIC_UPLOAD_MAX_BYTES, 10)
+    : 25165824;
+
+const MAX_UPLOAD_MB = Math.round(MAX_UPLOAD_BYTES / (1024 * 1024));
+
 type PendingMessage = { id: string; body: string; messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'VIDEO' | 'DOCUMENT';
   options?: string[]; image?: ImagePickerAsset; video?: ImagePickerAsset; document?: DocumentPicker.DocumentPickerAsset; replyTo?: GroupChatReply | null };
 type SocketEvent = { type: 'SUBSCRIBED'; conversationId: string }
@@ -158,6 +164,16 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   const messagePositions = useRef(new Map<string, number>());
   const replyNavigation = useRef<{ messageId: string; ready: boolean } | null>(null);
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function showTemporaryError(message: string) {
+    setSendError(message);
+    if (errorTimer.current) clearTimeout(errorTimer.current);
+    errorTimer.current = setTimeout(() => {
+      setSendError(null);
+      errorTimer.current = null;
+    }, 3000);
+  }
 
   function acceptMessages(incoming: GroupChatMessage[]) {
     const current = messagesRef.current;
@@ -271,6 +287,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       if (catchUpTimer) clearInterval(catchUpTimer);
       replyNavigation.current = null;
       if (highlightTimer.current) clearTimeout(highlightTimer.current);
+      if (errorTimer.current) clearTimeout(errorTimer.current);
       socket?.close();
     };
   }, [group.id, signedInUserId]);
@@ -278,6 +295,10 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   async function send(item: PendingMessage) {
     setSending(true);
     setSendError(null);
+    if (errorTimer.current) {
+      clearTimeout(errorTimer.current);
+      errorTimer.current = null;
+    }
     try {
       const saved = item.video
           ? await sendGroupChatVideo(group.id, item.id, item.body, item.video)
@@ -307,6 +328,11 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
     if ((!body && !imageAsset && !videoAsset && !documentAsset) || body.length > 2000) {
       setSendError('Enter a message of up to 2,000 characters, or choose an attachment.');
       return;
+    }
+    setSendError(null);
+    if (errorTimer.current) {
+      clearTimeout(errorTimer.current);
+      errorTimer.current = null;
     }
     const item: PendingMessage = {
       id: Crypto.randomUUID(),
@@ -370,6 +396,13 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
         setSendError('Choose an MP4 video.');
         return;
       }
+
+      const size = chosen.file?.size ?? chosen.fileSize;
+      if (size !== undefined && size > MAX_UPLOAD_BYTES) {
+        showTemporaryError(`Choose a video up to ${MAX_UPLOAD_MB} MB.`);
+        return;
+      }
+
       setVideoAsset(chosen);
       setImageAsset(null);
       setSendError(null);
@@ -800,8 +833,8 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
         onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
         onFocus={() => setShowEmojis(false)} />
       <Pressable accessibilityRole="button" accessibilityLabel="Send message"
-        disabled={sending || Boolean(pending) || (!draft.trim() && !imageAsset && !documentAsset)} onPress={submit}
-        style={[styles.sendButton, (sending || Boolean(pending) || (!draft.trim() && !imageAsset && !documentAsset)) && styles.disabled]}>
+        disabled={sending || Boolean(pending) || (!draft.trim() && !imageAsset && !videoAsset && !documentAsset)} onPress={submit}
+        style={[styles.sendButton, (sending || Boolean(pending) || (!draft.trim() && !imageAsset && !videoAsset && !documentAsset)) && styles.disabled]}>
         <Send size={19} color="#fff" />
       </Pressable>
     </View>
