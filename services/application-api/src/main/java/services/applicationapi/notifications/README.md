@@ -16,6 +16,8 @@ The stored target is a route **key** and string parameter map, never an absolute
 
 ## API and storage
 
+`GET /api/notifications/{id}` returns one active item to its owner. It returns 404 for an unknown, deleted, or other user's item, and lets the client fetch notification content for an arrival popup without placing that content on the WebSocket signal.
+
 `GET /api/notifications?before=<notification UUID>&limit=20` returns newest first with `items` and `nextCursor`. Limit must be 1–50. `GET /api/notifications/unread-count` returns `{ "count": n }`. `PUT /api/notifications/{id}/read` is idempotent and returns 204; a missing or other user's notification returns 404. `DELETE /api/notifications/{id}` hides one of the user's notifications and returns 204, including when the ID is already deleted or does not belong to the user. All requests require the application's JWT; every SQL read and update is scoped to its subject user ID. Responses are not cached. Errors use client-safe `ProblemDetail` bodies.
 
 An item has the following response shape (the IDs and times are illustrative):
@@ -43,6 +45,8 @@ Flyway V21 creates `notification_inbox`, its user foreign key, deduplication con
 Flyway V23 adds `deleted_at` and indexes for active rows. Deletion is a soft delete: list and unread count exclude deleted rows, while the unique `(recipient_user_id, source, source_event_id)` key remains. This prevents a retried feature event from recreating a notification that the user removed. The pagination cursor can still point to a deleted row, so loading the next page continues correctly after an item is removed.
 
 ## Live inbox updates
+
+On a new live signal, the frontend fetches that exact notification by ID and shows a temporary global popup. A socket reconnect only refreshes inbox data; it does not turn older items into new arrival popups.
 
 Flyway V22 creates `notification_inbox_outbox`. When the writer inserts a new inbox row, it inserts an outbox row in the same transaction. Duplicate feature retries create neither a second inbox row nor another signal. `KafkaNotificationInboxOutboxRelay` polls unpublished rows, locks them with `FOR UPDATE SKIP LOCKED`, publishes a small `INBOX_CHANGED` Kafka message keyed by recipient user ID, waits for broker acknowledgement, and marks the outbox row published. Failed sends are retried with bounded backoff. This is at-least-once signal delivery: a crash between Kafka acknowledgement and the database commit can replay the signal, and clients simply refresh the authoritative HTTP inbox. The signal carries only `type`, `userId`, and `notificationId`, not notification text or target data.
 

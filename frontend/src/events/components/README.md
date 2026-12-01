@@ -1,0 +1,3 @@
+# Event presentation components
+
+`ReminderBanner` is mounted once in the application root. It owns the authenticated notification WebSocket and queues event reminders, group-plan messages, and newly arrived inbox notifications. For inbox arrivals, the socket carries only a notification ID; the banner fetches that item over authenticated HTTP, deduplicates replayed IDs, and shows its title and body for the configured display duration. Opening an inbox item marks it read and uses the notification target registry; dismissing it leaves the inbox item unread. Reconnects refresh inbox data without showing old arrivals again.
