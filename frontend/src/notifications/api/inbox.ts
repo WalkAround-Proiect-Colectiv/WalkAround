@@ -25,6 +25,10 @@ export function listNotifications(before?: string): Promise<NotificationPage> {
   return authenticatedRequest<NotificationPage>(`/api/notifications${query}`);
 }
 
+export function getNotification(id: string): Promise<InboxNotification> {
+  return authenticatedRequest<InboxNotification>(`/api/notifications/${encodeURIComponent(id)}`);
+}
+
 export function getUnreadCount(): Promise<number> {
   return authenticatedRequest<{ count: number }>('/api/notifications/unread-count')
     .then(result => result.count);

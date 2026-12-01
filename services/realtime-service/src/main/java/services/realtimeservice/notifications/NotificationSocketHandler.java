@@ -133,6 +133,32 @@ public class NotificationSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    @KafkaListener(topics = "${app.calendar.topic}",
+            groupId = "#{__listener.inboxConsumerGroupId}",
+            properties = "auto.offset.reset=latest")
+    public void consumeCalendarChanged(String message) {
+        try {
+            JsonNode node = objectMapper.readTree(message);
+            if (node == null || !node.isObject()
+                    || !"CALENDAR_CHANGED".equals(node.path("type").asString())) {
+                log.warn("Ignoring invalid calendar change signal");
+                return;
+            }
+            String userId = node.path("userId").asString(null);
+            String changeId = node.path("changeId").asString(null);
+            if (userId == null || changeId == null
+                    || !UUID.fromString(userId).toString().equalsIgnoreCase(userId)
+                    || !UUID.fromString(changeId).toString().equalsIgnoreCase(changeId)) {
+                log.warn("Ignoring invalid calendar change identifier");
+                return;
+            }
+            int delivered = deliver(userId, message);
+            log.debug("Delivered calendar change {} to {} connections", changeId, delivered);
+        } catch (JacksonException | IllegalArgumentException exception) {
+            log.warn("Ignoring malformed calendar change signal");
+        }
+    }
+
     /** Sends a message to every open connection of one user. Returns the number of connections reached. */
     int deliver(String userId, String message) {
         Set<WebSocketSession> sessions = sessionsByUser.get(userId);

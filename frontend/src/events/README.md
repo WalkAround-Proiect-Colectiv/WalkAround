@@ -26,6 +26,8 @@ The list asks for foreground location permission and uses the device position. I
 
 `components/ReminderBanner.tsx` is mounted in the root layout, so reminders appear over any screen while the app is open.
 
+The same banner shows new notification inbox arrivals. An `INBOX_CHANGED` signal contains only the item ID; the client fetches the owner-scoped notification over HTTP before showing its title and body. Tapping the popup marks it read and opens its registered destination, while dismissal leaves it unread. The inbox refresh signal is still published for the inbox page and map count.
+
 The same banner and authenticated WebSocket also handle `GROUP_PLAN_SAVED` messages. A connected group member sees the group name and new plan title; **View plan** opens that group's saved preset. These live group notifications are deduplicated by plan ID. They are not stored as unseen notifications, so a disconnected member can find the plan in the group view but will not see a missed banner on sign-in.
 
 For an already open group page, the banner also publishes the plan's group and plan IDs through the trip-planning feature's in-memory subscription channel. That page reloads its saved-plan list immediately. The banner remains the only WebSocket connection for these notifications.
