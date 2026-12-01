@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { X } from 'lucide-react-native';
+import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Clock3, X } from 'lucide-react-native';
 import type { CreateCalendarActivity } from '../api/activities';
+import ClockPicker from './ClockPicker';
 
 export interface ActivitySlot {
   date: Date;
@@ -15,10 +16,11 @@ export default function CreateActivityModal({ slot, onSave, onClose }: {
 }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [startHour, setStartHour] = useState('09');
-  const [startMinute, setStartMinute] = useState('00');
-  const [endHour, setEndHour] = useState('10');
-  const [endMinute, setEndMinute] = useState('00');
+  const [startHour, setStartHour] = useState(9);
+  const [startMinute, setStartMinute] = useState(0);
+  const [endHour, setEndHour] = useState(10);
+  const [endMinute, setEndMinute] = useState(0);
+  const [activeTime, setActiveTime] = useState<'start' | 'end' | null>(null);
   const [inApp, setInApp] = useState(false);
   const [email, setEmail] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -35,17 +37,10 @@ export default function CreateActivityModal({ slot, onSave, onClose }: {
       return;
     }
 
-    const startH = fixedHour ? selectedHour : Number(startHour);
-    const endH = fixedHour ? (selectedHour + 1) % 24 : Number(endHour);
-    const startM = Number(startMinute);
-    const endM = Number(endMinute);
-    if (!validPart(startH, 23, fixedHour ? String(startH) : startHour)
-      || !validPart(endH, 23, fixedHour ? String(endH) : endHour)
-      || !validPart(startM, 59, startMinute) || !validPart(endM, 59, endMinute)) {
-      setError('Enter valid hours (00–23) and minutes (00–59).');
-      return;
-    }
-
+    const startH = fixedHour ? selectedHour : startHour;
+    const endH = fixedHour ? (selectedHour + 1) % 24 : endHour;
+    const startM = startMinute;
+    const endM = endMinute;
     const nextDay = fixedHour ? selectedHour === 23
       : endH < startH || (endH === startH && endM <= startM);
     const { date } = slot;
@@ -74,11 +69,40 @@ export default function CreateActivityModal({ slot, onSave, onClose }: {
     }
   }
 
-  return <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+  function applyTime(hour: number, minute: number) {
+    if (activeTime === 'start') {
+      if (!fixedHour) setStartHour(hour);
+      setStartMinute(minute);
+    } else {
+      if (!fixedHour) setEndHour(hour);
+      setEndMinute(minute);
+    }
+    setActiveTime(null);
+  }
+
+  const displayedStartHour = fixedHour ? selectedHour : startHour;
+  const displayedEndHour = fixedHour ? (selectedHour + 1) % 24 : endHour;
+
+  function dismiss() {
+    if (activeTime) setActiveTime(null);
+    else onClose();
+  }
+
+  function openTime(which: 'start' | 'end') {
+    Keyboard.dismiss();
+    setActiveTime(which);
+  }
+
+  return <Modal visible transparent animationType="fade" onRequestClose={dismiss}>
     <View style={styles.overlay}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close activity form" onPress={onClose} style={styles.backdrop} />
+      <Pressable accessibilityRole="button" accessibilityLabel={activeTime ? 'Close clock picker' : 'Close activity form'}
+        onPress={dismiss} style={styles.backdrop} />
       <View style={styles.card}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {activeTime ? <ClockPicker label={activeTime === 'start' ? 'Start time' : 'End time'}
+          hour={activeTime === 'start' ? displayedStartHour : displayedEndHour}
+          minute={activeTime === 'start' ? startMinute : endMinute}
+          minuteOnly={fixedHour} onConfirm={applyTime} onCancel={() => setActiveTime(null)} />
+          : <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.heading}>
             <View style={styles.headingText}><Text style={styles.eyebrow}>NEW ACTIVITY</Text>
               <Text style={styles.title}>Add to calendar</Text></View>
@@ -97,20 +121,14 @@ export default function CreateActivityModal({ slot, onSave, onClose }: {
             accessibilityLabel="Activity description" />
 
           <Text style={styles.label}>Time</Text>
-          {fixedHour
-            ? <><View style={styles.timeRow}>
-                <TimePart label="Start minute" value={startMinute} onChange={setStartMinute} />
-                <TimePart label="End minute" value={endMinute} onChange={setEndMinute} />
-              </View>
-              <Text style={styles.helper}>From {String(selectedHour).padStart(2, '0')}:{startMinute.padStart(2, '0')} to {String((selectedHour + 1) % 24).padStart(2, '0')}:{endMinute.padStart(2, '0')}{selectedHour === 23 ? ' next day' : ''}</Text></>
-            : <><Text style={styles.helper}>An earlier end time means the next day.</Text>
-              <View style={styles.timeRow}>
-                <TimePart label="Start hour" value={startHour} onChange={setStartHour} />
-                <TimePart label="Start minute" value={startMinute} onChange={setStartMinute} />
-                <Text style={styles.timeDivider}>to</Text>
-                <TimePart label="End hour" value={endHour} onChange={setEndHour} />
-                <TimePart label="End minute" value={endMinute} onChange={setEndMinute} />
-              </View></>}
+          <View style={styles.timeRow}>
+            <TimeButton label="Start" hour={displayedStartHour} minute={startMinute}
+              onPress={() => openTime('start')} />
+            <TimeButton label="End" hour={displayedEndHour} minute={endMinute}
+              onPress={() => openTime('end')} />
+          </View>
+          {!fixedHour && <Text style={styles.helper}>An earlier end time means the next day.</Text>}
+          {fixedHour && selectedHour === 23 && <Text style={styles.helper}>Ends the next day.</Text>}
 
           <Text style={styles.label}>Notifications (coming soon)</Text>
           <View style={styles.setting}><Text style={styles.settingText}>In-app</Text>
@@ -122,22 +140,25 @@ export default function CreateActivityModal({ slot, onSave, onClose }: {
             onPress={save} style={[styles.saveButton, saving && styles.disabled]}>
             <Text style={styles.saveText}>{saving ? 'Saving…' : 'Save activity'}</Text>
           </Pressable>
-        </ScrollView>
+        </ScrollView>}
       </View>
     </View>
   </Modal>;
 }
 
-function TimePart({ label, value, onChange }: { label: string; value: string; onChange(value: string): void }) {
-  return <View style={styles.timePart}>
-    <Text style={styles.timeLabel}>{label}</Text>
-    <TextInput value={value} onChangeText={text => onChange(text.replace(/\D/g, '').slice(0, 2))}
-      keyboardType="number-pad" maxLength={2} style={styles.timeInput} accessibilityLabel={label} />
-  </View>;
-}
-
-function validPart(value: number, max: number, raw: string): boolean {
-  return /^\d{1,2}$/.test(raw) && Number.isInteger(value) && value >= 0 && value <= max;
+function TimeButton({ label, hour, minute, onPress }: {
+  label: string;
+  hour: number;
+  minute: number;
+  onPress(): void;
+}) {
+  const time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Choose ${label.toLowerCase()} time, ${time}`}
+    onPress={onPress} style={styles.timeButton}>
+    <Text style={styles.timeButtonLabel}>{label}</Text>
+    <View style={styles.timeButtonValue}><Clock3 size={18} color="#0065EB" />
+      <Text style={styles.timeButtonText}>{time}</Text></View>
+  </Pressable>;
 }
 
 const styles = StyleSheet.create({
@@ -155,11 +176,11 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderColor: '#D5DFEA', borderRadius: 11, paddingHorizontal: 12, paddingVertical: 10, color: '#202632', fontSize: 14, backgroundColor: '#fff' },
   description: { minHeight: 75, textAlignVertical: 'top' },
   helper: { color: '#64748B', fontSize: 12, lineHeight: 18 },
-  timeRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, flexWrap: 'wrap' },
-  timePart: { minWidth: 62, flexGrow: 1 },
-  timeLabel: { color: '#64748B', fontSize: 10, marginBottom: 4 },
-  timeInput: { borderWidth: 1, borderColor: '#D5DFEA', borderRadius: 10, paddingVertical: 9, textAlign: 'center', color: '#202632', fontSize: 16, fontWeight: '700' },
-  timeDivider: { color: '#64748B', fontSize: 12, paddingBottom: 12 },
+  timeRow: { flexDirection: 'row', gap: 10 },
+  timeButton: { flex: 1, borderWidth: 1, borderColor: '#D5DFEA', borderRadius: 11, padding: 10, backgroundColor: '#fff' },
+  timeButtonLabel: { color: '#64748B', fontSize: 11, marginBottom: 5 },
+  timeButtonValue: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  timeButtonText: { color: '#202632', fontSize: 18, fontWeight: '700' },
   setting: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   settingText: { color: '#263241', fontSize: 14, fontWeight: '600' },
   error: { color: '#C62131', fontSize: 13, lineHeight: 18 },
