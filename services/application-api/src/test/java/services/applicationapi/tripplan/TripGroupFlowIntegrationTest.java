@@ -134,6 +134,6 @@ class TripGroupFlowIntegrationTest {
         mvc.perform(get("/api/trip-plan-groups/" + groupId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + guestToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("MEMBER"));
+                .andExpect(jsonPath("$.memberRole").value("MEMBER"));
     }
 }
