@@ -14,7 +14,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import services.applicationapi.placesearch.controllers.PlaceSearchController;
 import services.applicationapi.placesearch.controllers.PlaceSearchExceptionHandler;
 import services.applicationapi.placesearch.dto.NearbyPlaceResult;
+import services.applicationapi.placesearch.dto.PlaceDetails;
 import services.applicationapi.placesearch.repository.NearbyPlaceRepository;
+import services.applicationapi.placesearch.repository.NearbyPlaceRepository.PoiTags;
+import services.applicationapi.placesearch.service.WikipediaSummaryClient;
 import services.applicationapi.placesearch.service.InvalidPlaceSearchException;
 import services.applicationapi.placesearch.service.NearbyPlaceService;
 import services.applicationapi.placesearch.service.PlaceSearchService;
@@ -23,7 +26,55 @@ import services.applicationapi.placesearch.service.PlaceSearchUnavailableExcepti
 class NearbyPlaceServiceTest {
 
     private final NearbyPlaceRepository repository = mock(NearbyPlaceRepository.class);
-    private final NearbyPlaceService service = new NearbyPlaceService(repository);
+    private final WikipediaSummaryClient wikipedia = mock(WikipediaSummaryClient.class);
+    private final NearbyPlaceService service = new NearbyPlaceService(repository, wikipedia);
+
+    @Test
+    void returnsOsmDetailsAndRejectsOtherIds() {
+        when(repository.findPoiTags("N", 123)).thenReturn(new PoiTags("Mo-Fr 08:00-18:00", "Old mill", null));
+
+        assertThat(service.details("osm:n/123")).isEqualTo(new PlaceDetails("osm:n/123", "Mo-Fr 08:00-18:00",
+                "Old mill", "OpenStreetMap", null, List.of()));
+        assertThat(service.details("osm:w/5")).isEqualTo(PlaceDetails.empty("osm:w/5"));
+        for (String id : new String[]{"", "n:123", "osm:x/1", "osm:n/0", "osm:n/99999999999999999999",
+                "0a1b2c3d-0000-0000-0000-000000000000"}) {
+            assertThatThrownBy(() -> service.details(id)).isInstanceOf(InvalidPlaceSearchException.class);
+        }
+        when(repository.findPoiTags("R", 1)).thenThrow(new DataAccessResourceFailureException("down"));
+        assertThatThrownBy(() -> service.details("osm:r/1")).isInstanceOf(PlaceSearchUnavailableException.class);
+    }
+
+    @Test
+    void fallsBackToWikipediaForWhatOsmDoesNotProvide() {
+        String article = "https://ro.wikipedia.org/wiki/Muzeu";
+        String thumbnail = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Muzeu.jpg/320px-Muzeu.jpg";
+        String original = "https://upload.wikimedia.org/wikipedia/commons/a/ab/Muzeu.jpg";
+        when(wikipedia.summary("ro:Muzeu")).thenReturn(new WikipediaSummaryClient.Summary("A museum.", article, thumbnail, original));
+        when(wikipedia.summary("ro:Statuie")).thenReturn(new WikipediaSummaryClient.Summary(null, article, thumbnail));
+        String filePage = "https://ro.wikipedia.org/wiki/Fi%C8%99ier:Sala.jpg";
+        when(wikipedia.photos("ro:Muzeu")).thenReturn(List.of(
+                new WikipediaSummaryClient.Photo(thumbnail, original, null, null),
+                new WikipediaSummaryClient.Photo("https://upload.wikimedia.org/s.jpg", "https://upload.wikimedia.org/s2.jpg",
+                        "Main hall", filePage)));
+        when(repository.findPoiTags("N", 1)).thenReturn(new PoiTags(null, null, "ro:Muzeu"));
+        when(repository.findPoiTags("N", 2)).thenReturn(new PoiTags("24/7", null, "ro:Missing"));
+        // OSM description kept; only the photos come from Wikipedia.
+        when(repository.findPoiTags("N", 3)).thenReturn(new PoiTags(null, "Local text", "ro:Muzeu"));
+        // No photo list available: the summary's lead image is used instead, with the thumbnail as its full size.
+        when(repository.findPoiTags("N", 4)).thenReturn(new PoiTags(null, null, "ro:Statuie"));
+
+        List<PlaceDetails.Photo> museumPhotos = List.of(
+                new PlaceDetails.Photo(thumbnail, original, null, "Wikipedia", article),
+                new PlaceDetails.Photo("https://upload.wikimedia.org/s.jpg", "https://upload.wikimedia.org/s2.jpg",
+                        "Main hall", "Wikipedia", filePage));
+        assertThat(service.details("osm:n/1")).isEqualTo(new PlaceDetails("osm:n/1", null, "A museum.",
+                "Wikipedia", article, museumPhotos));
+        assertThat(service.details("osm:n/2")).isEqualTo(new PlaceDetails("osm:n/2", "24/7", null, null, null, List.of()));
+        assertThat(service.details("osm:n/3")).isEqualTo(new PlaceDetails("osm:n/3", null, "Local text",
+                "OpenStreetMap", null, museumPhotos));
+        assertThat(service.details("osm:n/4")).isEqualTo(new PlaceDetails("osm:n/4", null, null, null, null,
+                List.of(new PlaceDetails.Photo(thumbnail, thumbnail, null, "Wikipedia", article))));
+    }
 
     @Test
     void pagesWithoutSilentlyDroppingStations() {

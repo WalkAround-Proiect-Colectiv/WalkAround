@@ -9,6 +9,7 @@ import { Bell, CloudSun, CalendarDays, Compass, LocateFixed, Menu, Minus, Plus, 
 import type { StyleSpecification } from 'maplibre-gl';
 import MapCanvas from './MapCanvas';
 import PoiFilters from './PoiFilters';
+import PoiDetails from './PoiDetails';
 import PoiPhotos from '../poiimages/components/PoiPhotos';
 import { canHavePhotos } from '../poiimages/limits';
 import type { PoiFilter, EventTypeFilter } from './filters';
@@ -1381,7 +1382,8 @@ export default function MapScreen() {
         {selectedPoliceDistance !== undefined && <Text style={styles.poiMetadata}>
           {policeDistance(selectedPoliceDistance)} straight-line from your searched position
         </Text>}
-        {!!selectedPoi.sources && <Text style={styles.poiMetadata}>{selectedPoi.sources}</Text>}
+        <PoiDetails key={`details:${selectedPoi.id}`} poiId={selectedPoi.id} />
+        {!!selectedPoi.sources &&<Text style={styles.poiMetadata}>{selectedPoi.sources}</Text>}
         {!!selectedPoi.attribution && <Text style={styles.poiMetadata}>{selectedPoi.attribution}</Text>}
         {!!selectedPoi.licenses && <Text style={styles.poiMetadata}>{selectedPoi.licenses}</Text>}
         {canHavePhotos(selectedPoi.id) && <PoiPhotos key={selectedPoi.id} poiId={selectedPoi.id} poiName={selectedPoi.name} />}

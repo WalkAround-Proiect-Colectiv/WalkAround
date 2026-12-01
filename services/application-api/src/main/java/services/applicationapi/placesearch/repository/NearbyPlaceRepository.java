@@ -29,6 +29,18 @@ public class NearbyPlaceRepository {
             LIMIT :limit OFFSET :offset
             """;
 
+    private static final String FIND_POI_TAGS = """
+            SELECT NULLIF(BTRIM(f.opening_hours), '') AS opening_hours,
+                   NULLIF(BTRIM(f.description), '') AS description,
+                   NULLIF(BTRIM(f.wikipedia), '') AS wikipedia
+            FROM osm.features f
+            WHERE f.kind = 'poi' AND f.osm_type = :osmType AND f.osm_id = :osmId
+            LIMIT 1
+            """;
+
+    /** Optional OSM tags kept by the importer for POI details. */
+    public record PoiTags(String openingHours, String description, String wikipedia) {}
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public NearbyPlaceRepository(MapPoiDatabase database) {
@@ -48,5 +60,14 @@ public class NearbyPlaceRepository {
         return jdbc.query(FIND_POLICE, parameters, (rs, row) -> new NearbyPlaceResult(
                 rs.getString("id"), rs.getString("name"),
                 rs.getDouble("latitude"), rs.getDouble("longitude"), rs.getDouble("distance_meters")));
+    }
+
+    public PoiTags findPoiTags(String osmType, long osmId) {
+        var parameters = new MapSqlParameterSource()
+                .addValue("osmType", osmType)
+                .addValue("osmId", osmId);
+        return jdbc.query(FIND_POI_TAGS, parameters, (rs, row) -> new PoiTags(
+                rs.getString("opening_hours"), rs.getString("description"), rs.getString("wikipedia")))
+                .stream().findFirst().orElse(null);
     }
 }
