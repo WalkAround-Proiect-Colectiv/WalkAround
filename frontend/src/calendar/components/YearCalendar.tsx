@@ -25,7 +25,7 @@ export default function YearCalendar({ year, selectedDate, activities, onSelectD
           const key = dayKey(date);
           const count = activities.get(key)?.length ?? 0;
           return <Pressable key={key} accessibilityRole="button"
-            accessibilityLabel={`Add activity on ${date.toDateString()}, ${count} activities`}
+            accessibilityLabel={`View ${date.toDateString()}, ${count} activities`}
             onPress={() => onSelectDate(date)}
             style={[styles.cell, styles.day, { backgroundColor: HEAT[Math.min(count, 4)] },
               key === dayKey(selectedDate) && styles.selected, key === today && styles.today]}>

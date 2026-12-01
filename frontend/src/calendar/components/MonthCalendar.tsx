@@ -22,9 +22,9 @@ export default function MonthCalendar({ year, month, selectedDate, activities, o
         const key = dayKey(date);
         const entries = activities.get(key) ?? [];
         return <View key={key} style={[styles.dayCell, key === selected && styles.selectedCell]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Add activity on ${date.toDateString()}`}
+          <Pressable accessibilityRole="button" accessibilityLabel={`View ${date.toDateString()} activities`}
             onPress={() => onSelectDate(date)} style={styles.dayBackground} />
-          <Pressable accessibilityRole="button" accessibilityLabel={`Add activity on ${date.toDateString()}`}
+          <Pressable accessibilityRole="button" accessibilityLabel={`View ${date.toDateString()} activities`}
             onPress={() => onSelectDate(date)} style={styles.dateButton}>
             <Text style={[styles.dateText, key === today && styles.todayText]}>{date.getDate()}</Text>
           </Pressable>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
 import { addDays, dayKey, indexActivities, startOfDay } from '../dates';
 import type { CalendarActivity, CalendarReminderSettings, CalendarView } from '../model';
 import { createCalendarActivity, listCalendarActivities, updateCalendarReminders,
@@ -153,7 +153,17 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
         <Text style={styles.todayButtonText}>Today</Text>
       </Pressable>
 
-      <Text style={styles.hint}>{view === 'day' ? 'Tap an hour to add an activity.' : 'Tap a day to add an activity.'}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Add activity on ${focusDate.toDateString()}`}
+        onPress={() => setCreateSlot({ date: focusDate })} style={styles.addButton}>
+        <Plus size={18} color="#fff" />
+        <Text style={styles.addButtonText}>Add activity for {focusDate.toLocaleDateString(undefined, {
+          month: 'short', day: 'numeric',
+        })}</Text>
+      </Pressable>
+
+      <Text style={styles.hint}>{view === 'day'
+        ? 'Tap an activity for details, or choose an hour to add one.'
+        : 'Tap a day to view its activities.'}</Text>
       {loading && <ActivityIndicator color={BLUE} accessibilityLabel="Loading calendar activities" />}
       {loadError && <Pressable accessibilityRole="button" accessibilityLabel="Retry loading calendar activities"
         onPress={() => setReloadKey(value => value + 1)} style={styles.loadError}>
@@ -161,9 +171,9 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
       </Pressable>}
 
       {view === 'year' && <YearCalendar year={year} selectedDate={focusDate} activities={indexed}
-        onSelectDate={date => { setFocusDate(date); setCreateSlot({ date }); }} />}
+        onSelectDate={date => { setFocusDate(date); setView('day'); }} />}
       {view === 'month' && <MonthCalendar year={year} month={month} selectedDate={focusDate}
-        activities={indexed} onSelectDate={date => { setFocusDate(date); setCreateSlot({ date }); }}
+        activities={indexed} onSelectDate={date => { setFocusDate(date); setView('day'); }}
         onOpenActivity={setOpenedActivity} />}
       {view === 'day' && <DayCalendar date={focusDate} activities={indexed.get(focusKey) ?? []}
         onOpenActivity={setOpenedActivity} onAddHour={hour => setCreateSlot({ date: focusDate, hour })} />}
@@ -197,6 +207,9 @@ const styles = StyleSheet.create({
   periodTitle: { flex: 1, textAlign: 'center', color: '#202632', fontSize: 17, fontWeight: '800' },
   todayButton: { alignSelf: 'center', borderWidth: 1, borderColor: '#BCD8FA', backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 18, paddingVertical: 7 },
   todayButtonText: { color: BLUE, fontSize: 13, fontWeight: '700' },
+  addButton: { alignSelf: 'center', minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 7,
+    backgroundColor: BLUE, borderRadius: 13, paddingHorizontal: 18 },
+  addButtonText: { color: '#fff', fontSize: 14, fontWeight: '700' },
   hint: { color: '#64748B', fontSize: 12, textAlign: 'center' },
   loadError: { backgroundColor: '#FFF2F2', borderWidth: 1, borderColor: '#FFD4D4', padding: 11, borderRadius: 10 },
   loadErrorText: { color: '#A82432', fontSize: 13, textAlign: 'center' },
