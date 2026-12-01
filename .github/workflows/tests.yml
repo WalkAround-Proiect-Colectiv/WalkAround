@@ -1,0 +1,126 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend-tests:
+    name: Backend Tests / ${{ matrix.service }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [application-api, routing-service, realtime-service]
+
+    env:
+      ROUTING_SERVICE_URL: http://127.0.0.1:1
+      VALHALLA_URL: http://127.0.0.1:1/route
+      EVENTS_PROVIDER: recorded
+      EVENTS_REMINDERS_ENABLED: 'false'
+      GEONAMES_USERNAME: ci-test
+      SERP_API_KEY: ci-dummy-key
+      EVENTS_SERP_API_KEY: ''
+      SCRAPPA_API_KEY: ''
+      BILO_API_KEY: ''
+      TRAVEL_RISK_API_KEY: ''
+      CURRENTS_API_KEY: ''
+      IMAGEKIT_PRIVATE_KEY: ''
+      POI_IMAGEKIT_PRIVATE_KEY: ''
+      GOOGLE_CLIENT_IDS: ''
+      PLACE_SEARCH_BASE_URL: https://127.0.0.1:1
+      GEONAMES_BASE_URL: https://127.0.0.1:1
+      SERP_API_BASE_URL: https://127.0.0.1:1
+      SCRAPPA_BASE_URL: https://127.0.0.1:1
+      BILO_BASE_URL: https://127.0.0.1:1
+      FRANKFURTER_BASE_URL: https://127.0.0.1:1
+      TRAVEL_RISK_API_BASE_URL: https://127.0.0.1:1
+      CURRENTS_API_BASE_URL: https://127.0.0.1:1
+      OPEN_METEO_BASE_URL: https://127.0.0.1:1
+      OPEN_METEO_ARCHIVE_BASE_URL: https://127.0.0.1:1
+      TTS_BASE_URL: http://127.0.0.1:1
+      SPRING_KAFKA_ADMIN_AUTO_CREATE: 'false'
+      SPRING_KAFKA_ADMIN_FAIL_FAST: 'false'
+      SPRING_KAFKA_LISTENER_AUTO_STARTUP: 'false'
+      CALENDAR_CHANGE_OUTBOX_POLL_MS: '600000'
+      INBOX_OUTBOX_POLL_MS: '600000'
+      GROUP_CHAT_OUTBOX_POLL_MS: '600000'
+      CALENDAR_REMINDER_POLL_INTERVAL: PT1H
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: services/${{ matrix.service }}/pom.xml
+
+      - name: Run Maven tests
+        working-directory: services/${{ matrix.service }}
+        run: mvn --batch-mode --no-transfer-progress test
+
+      - name: Upload Maven Surefire test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports-${{ matrix.service }}
+          path: services/${{ matrix.service }}/target/surefire-reports/
+          retention-days: 14
+          if-no-files-found: warn
+
+  frontend-tests:
+    name: Frontend Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run frontend tests
+        working-directory: frontend
+        run: |
+          mkdir -p test-results
+          node --experimental-transform-types --import ./tests/ts-loader.mjs --test \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=test-results/junit.xml \
+            --test-reporter=spec --test-reporter-destination=test-results/spec.txt \
+            tests/*.test.mjs
+
+      - name: Upload frontend test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-test-reports
+          path: frontend/test-results/
+          retention-days: 14
+          if-no-files-found: warn
