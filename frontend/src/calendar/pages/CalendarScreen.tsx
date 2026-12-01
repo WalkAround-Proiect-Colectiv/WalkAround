@@ -1,12 +1,16 @@
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { addDays, dayKey, indexActivities } from '../dates';
+import { addDays, dayKey, indexActivities, startOfDay } from '../dates';
 import { previewActivities } from '../previewActivities';
 import type { CalendarActivity, CalendarReminderSettings, CalendarView } from '../model';
+import { createCalendarActivity, listCalendarActivities, updateCalendarReminders,
+  type CreateCalendarActivity } from '../api/activities';
 import ActivityDetailsModal from '../components/ActivityDetailsModal';
+import CreateActivityModal from '../components/CreateActivityModal';
+import type { ActivitySlot } from '../components/CreateActivityModal';
 import DayCalendar from '../components/DayCalendar';
 import MonthCalendar from '../components/MonthCalendar';
 import YearCalendar from '../components/YearCalendar';
@@ -17,7 +21,7 @@ const EMPTY_ACTIVITIES: CalendarActivity[] = [];
 
 export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onReminderChange }: {
   activities?: CalendarActivity[];
-  onReminderChange?(activityId: string, settings: CalendarReminderSettings): void;
+  onReminderChange?(activityId: string, settings: CalendarReminderSettings): void | Promise<void>;
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -25,10 +29,16 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
   const [view, setView] = useState<CalendarView>('year');
   const [showPreview, setShowPreview] = useState(false);
   const [openedActivity, setOpenedActivity] = useState<CalendarActivity | null>(null);
+  const [createSlot, setCreateSlot] = useState<ActivitySlot | null>(null);
+  const [personalActivities, setPersonalActivities] = useState<CalendarActivity[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [reminderOverrides, setReminderOverrides] = useState<Record<string, CalendarReminderSettings>>({});
   const preview = useMemo(() => previewActivities(new Date()), []);
-  const displayedActivities = useMemo(() => showPreview ? [...activities, ...preview] : activities,
-    [activities, preview, showPreview]);
+  const displayedActivities = useMemo(() => [
+    ...personalActivities, ...activities, ...(showPreview ? preview : []),
+  ], [personalActivities, activities, preview, showPreview]);
   const year = focusDate.getFullYear();
   const month = focusDate.getMonth();
   const day = focusDate.getDate();
@@ -41,6 +51,17 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
   }, [view, year, month, day]);
   const indexed = useMemo(() => indexActivities(displayedActivities, range.first, range.last),
     [displayedActivities, range]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+    listCalendarActivities(startOfDay(range.first), addDays(range.last, 1))
+      .then(rows => { if (active) setPersonalActivities(rows); })
+      .catch(() => { if (active) setLoadError('Could not load activities. Tap to retry.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [range, reloadKey]);
   const periodTitle = view === 'year' ? String(year)
     : view === 'month' ? focusDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
       : focusDate.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
@@ -55,10 +76,23 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
     setView(next);
   }
 
-  function changeReminders(settings: CalendarReminderSettings) {
+  async function changeReminders(settings: CalendarReminderSettings) {
     if (!openedActivity) return;
+    if (personalActivities.some(activity => activity.id === openedActivity.id)) {
+      const saved = await updateCalendarReminders(openedActivity.id, settings);
+      setPersonalActivities(current => current.map(activity => activity.id === saved.id ? saved : activity));
+      setOpenedActivity(saved);
+      return;
+    }
+    await onReminderChange?.(openedActivity.id, settings);
     setReminderOverrides(current => ({ ...current, [openedActivity.id]: settings }));
-    onReminderChange?.(openedActivity.id, settings);
+  }
+
+  async function saveActivity(activity: CreateCalendarActivity) {
+    const saved = await createCalendarActivity(activity);
+    setPersonalActivities(current => [...current, saved]);
+    setCreateSlot(null);
+    setReloadKey(value => value + 1);
   }
 
   return <View style={styles.screen}>
@@ -73,8 +107,6 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
         </View>
         <View style={styles.headerIcon}><CalendarDays size={21} color={BLUE} /></View>
       </View>
-
-      <Text style={styles.intro}>A clear view of your plans, all in one place.</Text>
 
       <View style={styles.tabs}>
         {VIEWS.map(option => <Pressable key={option} accessibilityRole="button"
@@ -97,18 +129,25 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
         <Text style={styles.todayButtonText}>Today</Text>
       </Pressable>
 
+      <Text style={styles.hint}>{view === 'day' ? 'Tap an hour to add an activity.' : 'Tap a day to add an activity.'}</Text>
+      {loading && <ActivityIndicator color={BLUE} accessibilityLabel="Loading calendar activities" />}
+      {loadError && <Pressable accessibilityRole="button" accessibilityLabel="Retry loading calendar activities"
+        onPress={() => setReloadKey(value => value + 1)} style={styles.loadError}>
+        <Text style={styles.loadErrorText}>{loadError}</Text>
+      </Pressable>}
+
       {view === 'year' && <YearCalendar year={year} selectedDate={focusDate} activities={indexed}
-        onSelectDate={date => { setFocusDate(date); setView('day'); }} />}
+        onSelectDate={date => { setFocusDate(date); setCreateSlot({ date }); }} />}
       {view === 'month' && <MonthCalendar year={year} month={month} selectedDate={focusDate}
-        activities={indexed} onSelectDate={setFocusDate} onOpenActivity={setOpenedActivity} />}
-      {view === 'day' && <DayCalendar date={focusDate} activities={indexed.get(focusKey) ?? []}
+        activities={indexed} onSelectDate={date => { setFocusDate(date); setCreateSlot({ date }); }}
         onOpenActivity={setOpenedActivity} />}
+      {view === 'day' && <DayCalendar date={focusDate} activities={indexed.get(focusKey) ?? []}
+        onOpenActivity={setOpenedActivity} onAddHour={hour => setCreateSlot({ date: focusDate, hour })} />}
 
       <View style={styles.footer}>
-        {displayedActivities.length === 0
-          ? <><Text style={styles.footerTitle}>Your calendar is ready</Text>
-              <Text style={styles.footerText}>Activities will appear here when app features connect to the calendar.</Text></>
-          : showPreview ? <Text style={styles.footerText}>Preview activities are examples and are not saved to your account.</Text> : null}
+        {indexed.size === 0 && !loading
+          ? <Text style={styles.footerText}>No activities yet.</Text>
+          : showPreview ? <Text style={styles.footerText}>Sample activities</Text> : null}
         <Pressable accessibilityRole="button" onPress={() => setShowPreview(value => !value)} style={styles.previewButton}>
           <Text style={styles.previewButtonText}>{showPreview ? 'Hide preview activities' : 'Preview with sample activities'}</Text>
         </Pressable>
@@ -117,6 +156,7 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
     <ActivityDetailsModal activity={openedActivity}
       reminders={openedActivity ? reminderOverrides[openedActivity.id] ?? openedActivity.reminders : null}
       onChangeReminders={changeReminders} onClose={() => setOpenedActivity(null)} />
+    {createSlot && <CreateActivityModal slot={createSlot} onSave={saveActivity} onClose={() => setCreateSlot(null)} />}
   </View>;
 }
 
@@ -129,7 +169,6 @@ const styles = StyleSheet.create({
   eyebrow: { color: BLUE, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
   title: { color: '#202632', fontSize: 27, fontWeight: '800' },
   headerIcon: { width: 43, height: 43, borderRadius: 14, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
-  intro: { color: '#64748B', fontSize: 14 },
   tabs: { flexDirection: 'row', backgroundColor: '#E9EEF5', borderRadius: 14, padding: 4 },
   tab: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
   activeTab: { backgroundColor: '#fff', shadowColor: '#23364E', shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 },
@@ -140,8 +179,10 @@ const styles = StyleSheet.create({
   periodTitle: { flex: 1, textAlign: 'center', color: '#202632', fontSize: 17, fontWeight: '800' },
   todayButton: { alignSelf: 'center', borderWidth: 1, borderColor: '#BCD8FA', backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 18, paddingVertical: 7 },
   todayButtonText: { color: BLUE, fontSize: 13, fontWeight: '700' },
+  hint: { color: '#64748B', fontSize: 12, textAlign: 'center' },
+  loadError: { backgroundColor: '#FFF2F2', borderWidth: 1, borderColor: '#FFD4D4', padding: 11, borderRadius: 10 },
+  loadErrorText: { color: '#A82432', fontSize: 13, textAlign: 'center' },
   footer: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', padding: 16, gap: 7, marginTop: 4 },
-  footerTitle: { color: '#202632', fontSize: 15, fontWeight: '700' },
   footerText: { color: '#64748B', fontSize: 13, lineHeight: 19 },
   previewButton: { alignSelf: 'flex-start', marginTop: 3, minHeight: 35, justifyContent: 'center' },
   previewButtonText: { color: BLUE, fontSize: 13, fontWeight: '700' },

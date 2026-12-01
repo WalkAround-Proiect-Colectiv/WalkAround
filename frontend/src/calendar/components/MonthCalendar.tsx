@@ -22,7 +22,9 @@ export default function MonthCalendar({ year, month, selectedDate, activities, o
         const key = dayKey(date);
         const entries = activities.get(key) ?? [];
         return <View key={key} style={[styles.dayCell, key === selected && styles.selectedCell]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Select ${date.toDateString()}`}
+          <Pressable accessibilityRole="button" accessibilityLabel={`Add activity on ${date.toDateString()}`}
+            onPress={() => onSelectDate(date)} style={styles.dayBackground} />
+          <Pressable accessibilityRole="button" accessibilityLabel={`Add activity on ${date.toDateString()}`}
             onPress={() => onSelectDate(date)} style={styles.dateButton}>
             <Text style={[styles.dateText, key === today && styles.todayText]}>{date.getDate()}</Text>
           </Pressable>
@@ -54,6 +56,7 @@ const styles = StyleSheet.create({
   dayCell: { width: '14.285%', height: 80, padding: 3, borderTopWidth: 1, borderRightWidth: 1, borderColor: '#EDF1F5', gap: 2 },
   emptyCell: { width: '14.285%', height: 80, borderTopWidth: 1, borderRightWidth: 1, borderColor: '#EDF1F5', backgroundColor: '#FAFBFD' },
   selectedCell: { backgroundColor: '#EAF3FF' },
+  dayBackground: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   dateButton: { width: 27, height: 25, alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
   dateText: { color: '#202632', fontSize: 12, fontWeight: '700' },
   todayText: { color: '#0065EB' },
