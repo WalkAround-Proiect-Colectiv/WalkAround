@@ -7,6 +7,9 @@ local features = osm2pgsql.define_table({
         { column = 'class', type = 'text', not_null = true },
         { column = 'name', type = 'text' },
         { column = 'minzoom', type = 'int', not_null = true },
+        { column = 'opening_hours', type = 'text' },
+        { column = 'description', type = 'text' },
+        { column = 'wikipedia', type = 'text' },
         { column = 'geom', type = 'geometry', projection = 3857, not_null = true }
     }
 })
@@ -19,8 +22,10 @@ local place_zoom = { country = 4, state = 6, city = 5, town = 8, village = 11,
 
 local function add(object, kind, class, minzoom, geom)
     if geom:is_null() then return end
+    local tags = kind == 'poi' and object.tags or {}
     features:insert({ kind = kind, class = class, name = object.tags['name:ro'] or object.tags.name,
-        minzoom = minzoom, geom = geom })
+        minzoom = minzoom, geom = geom, opening_hours = tags.opening_hours,
+        description = tags['description:ro'] or tags.description, wikipedia = tags.wikipedia })
 end
 
 local function poi_class(tags)

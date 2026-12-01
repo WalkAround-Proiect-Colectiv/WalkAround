@@ -1,19 +1,26 @@
 package services.applicationapi.placesearch.service;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import services.applicationapi.placesearch.dto.NearbyPlacePage;
+import services.applicationapi.placesearch.dto.PlaceDetails;
 import services.applicationapi.placesearch.repository.NearbyPlaceRepository;
 
 @Service
 public class NearbyPlaceService {
 
     private static final int PAGE_SIZE = 50;
+    private static final Pattern OSM_POI_ID = Pattern.compile("osm:([nwr])/([1-9][0-9]{0,18})");
     private final NearbyPlaceRepository repository;
+    private final WikipediaSummaryClient wikipedia;
 
-    public NearbyPlaceService(NearbyPlaceRepository repository) {
+    public NearbyPlaceService(NearbyPlaceRepository repository, WikipediaSummaryClient wikipedia) {
         this.repository = repository;
+        this.wikipedia = wikipedia;
     }
 
     public NearbyPlacePage search(String type, double latitude, double longitude, int radiusMeters, int page) {
@@ -39,6 +46,34 @@ public class NearbyPlaceService {
         } catch (DataAccessException exception) {
             throw new PlaceSearchUnavailableException("Map database lookup failed: " + exception.getClass().getSimpleName());
         }
+    }
+
+    public PlaceDetails details(String id) {
+        Matcher matcher = id == null ? null : OSM_POI_ID.matcher(id);
+        if (matcher == null || !matcher.matches()) {
+            throw new InvalidPlaceSearchException("Place details support OpenStreetMap ids such as osm:n/123");
+        }
+        long osmId;
+        try {
+            osmId = Long.parseLong(matcher.group(2));
+        } catch (NumberFormatException exception) {
+            throw new InvalidPlaceSearchException("Invalid OpenStreetMap id");
+        }
+        String osmType = matcher.group(1).toUpperCase(Locale.ROOT);
+        NearbyPlaceRepository.PoiTags tags;
+        try {
+            tags = repository.findPoiTags(osmType, osmId);
+        } catch (DataAccessException exception) {
+            throw new PlaceSearchUnavailableException("Map database lookup failed: " + exception.getClass().getSimpleName());
+        }
+        if (tags == null) return new PlaceDetails(id, null, null, null, null);
+        if (tags.description() != null) {
+            return new PlaceDetails(id, tags.openingHours(), tags.description(), "OpenStreetMap", null);
+        }
+        WikipediaSummaryClient.Summary summary = wikipedia.summary(tags.wikipedia());
+        return summary == null
+                ? new PlaceDetails(id, tags.openingHours(), null, null, null)
+                : new PlaceDetails(id, tags.openingHours(), summary.text(), "Wikipedia", summary.url());
     }
 
 }

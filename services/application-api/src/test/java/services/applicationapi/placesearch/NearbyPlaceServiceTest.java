@@ -14,7 +14,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import services.applicationapi.placesearch.controllers.PlaceSearchController;
 import services.applicationapi.placesearch.controllers.PlaceSearchExceptionHandler;
 import services.applicationapi.placesearch.dto.NearbyPlaceResult;
+import services.applicationapi.placesearch.dto.PlaceDetails;
 import services.applicationapi.placesearch.repository.NearbyPlaceRepository;
+import services.applicationapi.placesearch.repository.NearbyPlaceRepository.PoiTags;
+import services.applicationapi.placesearch.service.WikipediaSummaryClient;
 import services.applicationapi.placesearch.service.InvalidPlaceSearchException;
 import services.applicationapi.placesearch.service.NearbyPlaceService;
 import services.applicationapi.placesearch.service.PlaceSearchService;
@@ -23,7 +26,37 @@ import services.applicationapi.placesearch.service.PlaceSearchUnavailableExcepti
 class NearbyPlaceServiceTest {
 
     private final NearbyPlaceRepository repository = mock(NearbyPlaceRepository.class);
-    private final NearbyPlaceService service = new NearbyPlaceService(repository);
+    private final WikipediaSummaryClient wikipedia = mock(WikipediaSummaryClient.class);
+    private final NearbyPlaceService service = new NearbyPlaceService(repository, wikipedia);
+
+    @Test
+    void returnsOsmDetailsAndRejectsOtherIds() {
+        when(repository.findPoiTags("N", 123)).thenReturn(new PoiTags("Mo-Fr 08:00-18:00", "Old mill", "ro:Moara"));
+
+        var details = service.details("osm:n/123");
+        assertThat(details.openingHours()).isEqualTo("Mo-Fr 08:00-18:00");
+        assertThat(details.description()).isEqualTo("Old mill");
+        assertThat(details.descriptionSource()).isEqualTo("OpenStreetMap");
+        verifyNoInteractions(wikipedia);
+        assertThat(service.details("osm:w/5")).isEqualTo(new PlaceDetails("osm:w/5", null, null, null, null));
+        for (String id : new String[]{"", "n:123", "osm:x/1", "osm:n/0", "osm:n/99999999999999999999",
+                "0a1b2c3d-0000-0000-0000-000000000000"}) {
+            assertThatThrownBy(() -> service.details(id)).isInstanceOf(InvalidPlaceSearchException.class);
+        }
+        when(repository.findPoiTags("R", 1)).thenThrow(new DataAccessResourceFailureException("down"));
+        assertThatThrownBy(() -> service.details("osm:r/1")).isInstanceOf(PlaceSearchUnavailableException.class);
+    }
+
+    @Test
+    void fallsBackToWikipediaSummaryWhenOsmHasNoDescription() {
+        when(repository.findPoiTags("N", 1)).thenReturn(new PoiTags(null, null, "ro:Muzeu"));
+        when(wikipedia.summary("ro:Muzeu")).thenReturn(new WikipediaSummaryClient.Summary("A museum.", "https://ro.wikipedia.org/wiki/Muzeu"));
+        when(repository.findPoiTags("N", 2)).thenReturn(new PoiTags("24/7", null, "ro:Missing"));
+
+        assertThat(service.details("osm:n/1")).isEqualTo(new PlaceDetails("osm:n/1", null, "A museum.",
+                "Wikipedia", "https://ro.wikipedia.org/wiki/Muzeu"));
+        assertThat(service.details("osm:n/2")).isEqualTo(new PlaceDetails("osm:n/2", "24/7", null, null, null));
+    }
 
     @Test
     void pagesWithoutSilentlyDroppingStations() {

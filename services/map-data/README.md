@@ -14,7 +14,7 @@ flowchart LR
 ```
 
 - The root `docker-compose.yaml` includes this module's `compose.yaml`. Map paths and interpolation defaults come from `services/map-data/`, while all normal services share the root Compose project. The map database remains separate from the Application API database.
-- `importer/flex.lua` owns the OSM-to-feature mapping; `osm.features` stores selected display geometry in Web Mercator (EPSG:3857). Osm2pgsql maintains object identities and the separate `osm_middle` state needed for updates. Do not remove the middle tables or use `--drop`.
+- `importer/flex.lua` owns the OSM-to-feature mapping; `osm.features` stores selected display geometry in Web Mercator (EPSG:3857), plus three optional POI detail tags (see [POI detail tags](#poi-detail-tags)). Osm2pgsql maintains object identities and the separate `osm_middle` state needed for updates. Do not remove the middle tables or use `--drop`.
 - `database/migrations/` contains this module's Flyway migrations, not the Application API's migrations. Apply future SQL changes with new versions. Initial extension/role setup runs once on a fresh database volume.
 - `tiles.basemap(z, x, y)` produces an MVT layer named `features`, with `kind`, `class`, optional `name`, and POI `point_count` attributes. Geometry indexes and zoom filtering limit each query to the tile envelope. MVT extent is 4096 with a 64-unit buffer for base features to avoid clipped strokes at tile edges.
 - `map_import` owns imports/migrations; `map_tiles` has read-only feature access and execution permission on the published function, not access to raw replication state. The database is published on `127.0.0.1:${MAP_DB_HOST_PORT:-5435}` for local administration; Martin is not published. The gateway is bound to loopback by default.
@@ -29,6 +29,20 @@ The Application API's public `/api/places/nearby?type=police` endpoint reads `ki
 The flex mapping retains `amenity=police` nodes and area centroids even without a name; the API labels unnamed records `Police station`. It does not import contact/address details or merge separate node/area representations of a physical station. No provider fetch, POI approval bypass, automatic reimport, or schema migration is added.
 
 **Existing imports:** this mapping change does not retroactively restore unnamed stations omitted by an older import. Normal replication applies changed objects only. Named imported police stations are already queryable; complete backfilling of unchanged unnamed objects requires a controlled fresh import in a separate staging stack and cutover, following the recovery guidance below. Do not delete or reset a working database to enable this feature.
+
+### POI detail tags
+
+For `kind=poi` rows, the flex mapping also stores three OSM tags in `osm.features` columns. They are left empty for every other kind of feature:
+
+| Column | OSM tag | Example |
+|---|---|---|
+| `opening_hours` | `opening_hours` | `Mo-Fr 08:00-18:00; Sa 09:00-13:00` |
+| `description` | `description:ro`, falling back to `description` | `Moară de apă restaurată` |
+| `wikipedia` | `wikipedia` (`lang:Title`) | `ro:Muzeul Național de Artă Cluj` |
+
+The Application API's `GET /api/places/details` reads these columns over the existing read-only `map_tiles` connection; see the [Application API README](../application-api/README.md). They are not part of the vector tiles, and no SQL migration is involved: osm2pgsql creates the columns from the flex definition during `import`.
+
+Because the columns are only created and filled by a full import, a database imported before this mapping change has no detail columns. In that case the details endpoint returns 503 and the app hides the section until the map is imported again. In a full Romania import, about 24,000 of 113,000 POIs had opening hours, 2,000 had a description and 1,200 had a Wikipedia link. The values add under 1 MB of text; the extra empty columns are estimated to add up to about 35 MB of row overhead to `osm.features`, under 1% of the database.
 
 ## POI Source Strategy and Model
 
