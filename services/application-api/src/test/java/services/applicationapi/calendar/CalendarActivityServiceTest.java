@@ -58,7 +58,7 @@ class CalendarActivityServiceTest {
         assertThat(created.reminders().inApp()).isTrue();
         assertThat(created.reminders().email()).isFalse();
         verify(repository).insert(any());
-        verify(reminderScheduler).synchronize(any(), eq(true));
+        verify(reminderScheduler).synchronize(any(), eq(true), eq(false));
         verify(changes).append(userId);
 
         assertThatThrownBy(() -> service.create(userId, new CreateCalendarActivityRequest(
@@ -117,7 +117,7 @@ class CalendarActivityServiceTest {
 
         CalendarActivityResponse updatedManual = service.updateReminders(userId, manualId, settings);
         assertThat(updatedManual.reminders().email()).isTrue();
-        verify(reminderScheduler).synchronize(any(), eq(false));
+        verify(reminderScheduler).synchronize(any(), eq(false), eq(true));
         verify(changes).append(userId);
 
         CalendarSyncedActivity synced = new CalendarSyncedActivity(
