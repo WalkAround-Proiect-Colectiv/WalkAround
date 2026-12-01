@@ -116,11 +116,14 @@ public class GroupChatLocationServiceImpl implements GroupChatLocationService {
                 locations.insert(new GroupChatLocation(saved.id(), location.latitude(),
                         location.longitude(), location.title(), location.description()));
 
+                GroupChatLocationResponse locResp = new GroupChatLocationResponse(
+                        location.latitude(), location.longitude(), location.title(), location.description()
+                );
+
                 GroupChatMessage messageWithLocation = new GroupChatMessage(
                         saved.id(), saved.conversationId(), saved.sequence(), saved.senderId(),
                         saved.senderName(), saved.body(), saved.messageType(), saved.createdAt(),
-                        saved.replyToMessageId(), saved.document(),
-                        new GroupChatLocationResponse(location.latitude(), location.longitude(), location.title(), location.description())
+                        saved.replyToMessageId(), saved.document(), locResp
                 );
 
                 GroupChatMessageResponse mappedResponse = buildResponse(messageWithLocation, userId);

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ComponentRef } from 'react'
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, FileText, ImagePlus, ListChecks, MessageCircle, Plus, Reply, Send, Smile, X, Video } from 'lucide-react-native';
+import { ArrowLeft, FileText, ImagePlus, ListChecks, MessageCircle, Plus, Reply, Send, Smile, X, Video, MapPin, Navigation } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import GroupChatDocumentCard, { documentSize } from '../components/GroupChatDocumentCard';
@@ -14,6 +14,10 @@ import EmojiPicker from '../components/EmojiPicker';
 import GroupChatPollCard from '../components/GroupChatPollCard';
 import GroupChatImageCard from '../components/GroupChatImageCard';
 import GroupChatVideoCard from '../components/GroupChatVideoCard';
+import GroupChatLocationCard from '../components/GroupChatLocationCard';
+import {GroupChatLocation, sendGroupChatLocation} from '../api/groupChat';
+import { useLocalSearchParams } from 'expo-router';
+import * as Location from 'expo-location';
 import GroupChatImagePreview from '../components/GroupChatImagePreview';
 import GroupChatVideoPreview from '../components/GroupChatVideoPreview';
 import type { PreviewVideo } from '../components/GroupChatVideoPreview';
@@ -40,8 +44,8 @@ const MAX_UPLOAD_BYTES = process.env.EXPO_PUBLIC_UPLOAD_MAX_BYTES
 
 const MAX_UPLOAD_MB = Math.round(MAX_UPLOAD_BYTES / (1024 * 1024));
 
-type PendingMessage = { id: string; body: string; messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'VIDEO' | 'DOCUMENT';
-  options?: string[]; image?: ImagePickerAsset; video?: ImagePickerAsset; document?: DocumentPicker.DocumentPickerAsset; replyTo?: GroupChatReply | null };
+type PendingMessage = { id: string; body: string; messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'VIDEO' | 'DOCUMENT' | 'LOCATION';
+  options?: string[]; image?: ImagePickerAsset; video?: ImagePickerAsset; document?: DocumentPicker.DocumentPickerAsset; location?: GroupChatLocation; replyTo?: GroupChatReply | null };
 type SocketEvent = { type: 'SUBSCRIBED'; conversationId: string }
   | ({ type: 'GROUP_CHAT_MESSAGE'; eventSequence: number } & GroupChatMessage);
 
@@ -94,6 +98,13 @@ function parseSocketEvent(data: unknown): SocketEvent | null {
     if (event.messageType === 'DOCUMENT' && (!document || typeof document.fileName !== 'string'
         || !DOCUMENT_CONTENT_TYPES.includes(document.contentType)
         || !Number.isSafeInteger(document.sizeBytes) || document.sizeBytes < 1)) return null;
+    const location = event.messageType === 'LOCATION' ? event.location : null;
+    if (event.messageType === 'LOCATION' && !location) return null;
+    if (location) {
+      location.latitude = Number(location.latitude);
+      location.longitude = Number(location.longitude);
+      if (Number.isNaN(location.latitude) || Number.isNaN(location.longitude)) return null;
+    }
     return {
       type: 'GROUP_CHAT_MESSAGE',
       eventSequence: event.eventSequence,
@@ -104,12 +115,13 @@ function parseSocketEvent(data: unknown): SocketEvent | null {
       senderName: event.senderName,
       body: event.body,
       createdAt: event.createdAt,
-      messageType: event.messageType === 'POLL' || event.messageType === 'IMAGE' || event.messageType === 'VIDEO' || event.messageType === 'DOCUMENT'
-        ? event.messageType : 'TEXT',
+      messageType: event.messageType === 'POLL' || event.messageType === 'IMAGE' || event.messageType === 'VIDEO' || event.messageType === 'DOCUMENT' || event.messageType === 'LOCATION'
+          ? event.messageType : 'TEXT',
       poll,
       image,
       video,
       document,
+      location,
       replyTo: readChatReply(event.replyTo),
     };
   } catch {
@@ -133,6 +145,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
   const [videoAsset, setVideoAsset] = useState<ImagePickerAsset | null>(null);
   const [documentAsset, setDocumentAsset] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
+  const [locationAsset, setLocationAsset] = useState<GroupChatLocation | null>(null);
   const [previewImage, setPreviewImage] = useState<PreviewImage | null>(null);
   const [previewVideo, setPreviewVideo] = useState<PreviewVideo | null>(null);
   const [pollOpen, setPollOpen] = useState(false);
@@ -165,6 +178,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   const replyNavigation = useRef<{ messageId: string; ready: boolean } | null>(null);
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { pendingLocation } = useLocalSearchParams<{ pendingLocation?: string }>();
 
   function showTemporaryError(message: string) {
     setSendError(message);
@@ -189,6 +203,22 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       setSendError(null);
     }
   }
+
+  useEffect(() => {
+    if (pendingLocation) {
+      try {
+        const parsed = JSON.parse(pendingLocation);
+        setLocationAsset({
+          latitude: parsed.lat,
+          longitude: parsed.lng,
+          title: parsed.title,
+          description: parsed.desc
+        });
+      } catch (e) {
+        console.warn("Could not parse pending location");
+      }
+    }
+  }, [pendingLocation]);
 
   useEffect(() => {
     if (!signedInUserId) return;
@@ -306,8 +336,10 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
               ? await sendGroupChatDocument(group.id, item.id, item.body, item.document, item.replyTo)
               : item.image
                   ? await sendGroupChatImage(group.id, item.id, item.body, item.image, item.replyTo)
-                  : await sendGroupChatMessage(group.id, item.id, item.body,
-                      item.messageType as 'TEXT' | 'POLL', item.options, item.replyTo);
+                  : item.location
+                      ? await sendGroupChatLocation(group.id, item.id, item.body, item.location, item.replyTo)
+                      : await sendGroupChatMessage(group.id, item.id, item.body,
+                          item.messageType as 'TEXT' | 'POLL', item.options, item.replyTo);
       acceptMessages([saved]);
       if (pendingRef.current?.id === item.id) {
         pendingRef.current = null;
@@ -322,10 +354,35 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
     }
   }
 
+  async function fetchAndSetCurrentLocation() {
+    if (sending || pendingRef.current) return;
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setSendError("Permission to access location was denied");
+        return;
+      }
+      const currentLoc = await Location.getCurrentPositionAsync({});
+      setLocationAsset({
+        latitude: currentLoc.coords.latitude,
+        longitude: currentLoc.coords.longitude,
+        title: 'My Current Location',
+        description: `Shared on ${new Date().toLocaleTimeString()}`
+      });
+      setImageAsset(null);
+      setVideoAsset(null);
+      setDocumentAsset(null);
+      setPollOpen(false);
+      setSendError(null);
+    } catch (e) {
+      setSendError("Could not fetch your location");
+    }
+  }
+
   function submit() {
     if (sending || pendingRef.current) return;
     const body = draft.trim();
-    if ((!body && !imageAsset && !videoAsset && !documentAsset) || body.length > 2000) {
+    if ((!body && !imageAsset && !videoAsset && !documentAsset && !locationAsset) || body.length > 2000) {
       setSendError('Enter a message of up to 2,000 characters, or choose an attachment.');
       return;
     }
@@ -337,10 +394,11 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
     const item: PendingMessage = {
       id: Crypto.randomUUID(),
       body,
-      messageType: videoAsset ? 'VIDEO' : documentAsset ? 'DOCUMENT' : imageAsset ? 'IMAGE' : 'TEXT',
+      messageType: locationAsset ? 'LOCATION' : videoAsset ? 'VIDEO' : documentAsset ? 'DOCUMENT' : imageAsset ? 'IMAGE' : 'TEXT',
       image: imageAsset ?? undefined,
       video: videoAsset ?? undefined,
       document: documentAsset ?? undefined,
+      location: locationAsset ?? undefined,
       replyTo: replyTarget,
     };
     pendingRef.current = item;
@@ -348,11 +406,13 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
     cancelReplyNavigation();
     followLatest.current = true;
     scrollOnNextChange.current = true;
+
     setDraft('');
     setReplyTarget(null);
     setImageAsset(null);
     setVideoAsset(null);
     setDocumentAsset(null);
+    setLocationAsset(null);
     setSelection({ start: 0, end: 0 });
     setShowEmojis(false);
     void send(item);
@@ -671,6 +731,8 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
               onPreview={setPreviewImage} />
             : message.messageType === 'VIDEO' && message.video
             ? <GroupChatVideoCard groupId={group.id} message={message} own={own} onPreview={setPreviewVideo} />
+            : message.messageType === 'LOCATION' && message.location
+            ? <GroupChatLocationCard message={message} own={own} />
             : <View style={[styles.bubble, own ? styles.ownBubble : styles.otherBubble]}>
               {!own && <Text style={styles.sender}>{message.senderName}</Text>}
               <GroupChatQuote reply={message.replyTo} onNavigate={onNavigateReply} disabled={replyNavigationDisabled} />
@@ -777,6 +839,15 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       <Pressable accessibilityRole="button" accessibilityLabel="Remove selected document"
                  style={styles.cancelReply} onPress={() => setDocumentAsset(null)}><X size={19} color="#65758B" /></Pressable>
     </View>}
+    {locationAsset && <View style={styles.imagePreview}>
+      <MapPin size={24} color={BLUE} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={styles.previewText}>{locationAsset.title}</Text>
+        <Text style={styles.time} numberOfLines={1}>{locationAsset.latitude.toFixed(5)}, {locationAsset.longitude.toFixed(5)}</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Remove selected location"
+                 style={styles.cancelReply} onPress={() => setLocationAsset(null)}><X size={19} color="#65758B" /></Pressable>
+    </View>}
     <GroupChatImagePreview key={previewImage?.messageId ?? (previewImage ? 'local-img' : 'none-img')}
       image={previewImage} onClose={() => setPreviewImage(null)} />
     <GroupChatVideoPreview key={previewVideo?.messageId ?? (previewVideo ? 'local-vid' : 'none-vid')}
@@ -793,6 +864,12 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       }}><Text style={styles.discardText}>Discard</Text></Pressable>
     </View>}
     <View style={styles.toolsRow}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Share my location"
+                 disabled={sending || Boolean(pending)}
+                 onPress={() => { void fetchAndSetCurrentLocation(); }}
+                 style={styles.toolButton}>
+        <MapPin size={17} color={BLUE} /><Text style={styles.toolText}>Location</Text>
+      </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Attach document"
         disabled={sending || Boolean(pending)} onPress={() => { void chooseDocument(); }} style={styles.toolButton}>
         <FileText size={17} color={BLUE} /><Text style={styles.toolText}>Document</Text>
@@ -833,8 +910,8 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
         onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
         onFocus={() => setShowEmojis(false)} />
       <Pressable accessibilityRole="button" accessibilityLabel="Send message"
-        disabled={sending || Boolean(pending) || (!draft.trim() && !imageAsset && !videoAsset && !documentAsset)} onPress={submit}
-        style={[styles.sendButton, (sending || Boolean(pending) || (!draft.trim() && !imageAsset && !videoAsset && !documentAsset)) && styles.disabled]}>
+                 disabled={sending || Boolean(pending) || (!draft.trim() && !imageAsset && !videoAsset && !documentAsset && !locationAsset)} onPress={submit}
+                 style={[styles.sendButton, (sending || Boolean(pending) || (!draft.trim() && !imageAsset && !videoAsset && !documentAsset && !locationAsset)) && styles.disabled]}>
         <Send size={19} color="#fff" />
       </Pressable>
     </View>

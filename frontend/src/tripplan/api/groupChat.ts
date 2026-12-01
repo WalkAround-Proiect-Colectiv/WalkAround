@@ -14,11 +14,12 @@ export interface GroupChatMessage {
   senderName: string;
   body: string;
   createdAt: string;
-  messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'DOCUMENT' | 'VIDEO';
+  messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'DOCUMENT' | 'VIDEO' | 'LOCATION';
   document?: { fileName: string; contentType: string; sizeBytes: number } | null;
   poll: GroupChatPoll | null;
   image: GroupChatImage | null;
   video: GroupChatVideo | null;
+  location?: GroupChatLocation | null;
   replyTo?: GroupChatReply | null;
 }
 
@@ -31,6 +32,13 @@ export interface GroupChatImage {
 export interface GroupChatVideo {
   url: string;
   durationSeconds: number;
+}
+
+export interface GroupChatLocation {
+  latitude: number;
+  longitude: number;
+  title: string;
+  description: string;
 }
 
 export interface GroupChatPoll {
@@ -155,6 +163,16 @@ export function sendGroupChatDocument(groupId: string, messageId: string, captio
 
 export function getGroupChatDocumentUrl(groupId: string, messageId: string): Promise<{ url: string }> {
   return chatRequest(`${chatPath(groupId)}/messages/${encodeURIComponent(messageId)}/document-url`);
+}
+
+export function sendGroupChatLocation(groupId: string, messageId: string,
+                                      body: string, location: GroupChatLocation,
+                                      replyTo?: GroupChatReply | null): Promise<GroupChatMessage> {
+  return chatRequest(`${chatPath(groupId)}/messages/locations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messageId, body, messageType: 'LOCATION', location, ...replyRequest(replyTo) }),
+  });
 }
 
 export function voteInGroupChatPoll(groupId: string, messageId: string,

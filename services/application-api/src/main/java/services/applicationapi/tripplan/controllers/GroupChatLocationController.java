@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import services.applicationapi.tripplan.dto.GroupChatMessageRequest;
+import services.applicationapi.tripplan.dto.GroupChatLocationMessageRequest;
 import services.applicationapi.tripplan.dto.GroupChatMessageResponse;
 import services.applicationapi.tripplan.service.exceptions.TripPlanAuthenticationException;
 import services.applicationapi.tripplan.service.groupchat.GroupChatLocationService;
@@ -23,23 +23,26 @@ public class GroupChatLocationController {
 
     private final GroupChatLocationService locationService;
 
-    public GroupChatLocationController(GroupChatLocationService locationService)
-    {
+    public GroupChatLocationController(GroupChatLocationService locationService) {
         this.locationService = locationService;
     }
 
     @PostMapping("/locations")
     public ResponseEntity<GroupChatMessageResponse> sendLocation(@AuthenticationPrincipal Jwt jwt,
                                                                  @PathVariable UUID groupId,
-                                                                 @Valid @RequestBody GroupChatMessageRequest request) {
+                                                                 @Valid @RequestBody GroupChatLocationMessageRequest request) {
+
+        String safeBody = request.body() == null ? "" : request.body().trim();
+
         GroupChatMessageResponse saved = locationService.sendLocation(
                 groupId,
                 userId(jwt),
                 request.messageId(),
-                request.body(),
+                safeBody,
                 request.location(),
                 request.replyToMessageId()
         );
+
         return ResponseEntity.status(HttpStatus.CREATED)
                 .cacheControl(CacheControl.noStore())
                 .body(saved);

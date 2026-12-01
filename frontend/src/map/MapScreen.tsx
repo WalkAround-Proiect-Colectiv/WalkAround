@@ -5,7 +5,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSession } from '../login/components/SessionProvider';
 import MapInboxNotice from '../notifications/components/MapInboxNotice';
 import { useMapInboxNotice } from '../notifications/useMapInboxNotice';
-import { Bell, CloudSun, CalendarDays, Compass, LocateFixed, Menu, Minus, Plus, RotateCcw, Route, ShieldAlert, UserRound, MapPin, Search, Volume1, Volume2, VolumeX, X, Map as MapIcon, type LucideIcon, Pause } from 'lucide-react-native';
+import { Bell, CloudSun, CalendarDays, Compass, LocateFixed, Menu, Minus, Plus, RotateCcw, Route, ShieldAlert, UserRound, MapPin, Search, Volume1, Volume2, VolumeX, X, Map as MapIcon, type LucideIcon, Pause, Share2 } from 'lucide-react-native';
 import type { StyleSpecification } from 'maplibre-gl';
 import MapCanvas from './MapCanvas';
 import PoiFilters from './PoiFilters';
@@ -1315,6 +1315,25 @@ export default function MapScreen() {
         )}
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {!!commentablePoiId(selectedPoi) && <Tool label="Comments" icon={MessageSquare} onPress={() => setCommentsPoi(selectedPoi)} />}
+          <Tool label="Share" icon={Share2} onPress={() => {
+            const destCoords = selectedPoi.coordinates || searchedLocation || camera.center;
+            const locData = JSON.stringify({
+              lat: destCoords[1],
+              lng: destCoords[0],
+              title: selectedPoi.name,
+              desc: selectedPoi.category || 'Map Location'
+            });
+            router.push({
+              pathname: '/trip-groups',
+              params: { pendingLocation: locData }
+            });
+            setSelectedPoi(null);
+            setSearchedLocation(null);
+            setCoordinateError(null);
+            setPoiResults([]);
+            setCoordinateQuery('');
+            mapEvents.clearSelection();
+          }} />
           <Tool
               label="Calculate Route"
               icon={Route}
@@ -1514,11 +1533,34 @@ export default function MapScreen() {
         />
     )}
     {!selectedPoi && (
-      <View pointerEvents="none" style={[styles.coordinateBadge, { bottom: Math.max(insets.bottom, 12) + 10 }]}>
-        <MapPin size={13} color="#0065EB" />
-        <Text style={styles.coordinates}>{camera.center[1].toFixed(4)}, {camera.center[0].toFixed(4)} · z{camera.zoom.toFixed(1)}</Text>
-        {locating && <ActivityIndicator size="small" color="#0065EB" accessibilityLabel="Finding your location" />}
-      </View>
+        <View style={[styles.coordinateBadge, { bottom: Math.max(insets.bottom, 12) + 10 }]}>
+          <MapPin size={13} color="#0065EB" />
+          <Text style={styles.coordinates}>{camera.center[1].toFixed(4)}, {camera.center[0].toFixed(4)} · z{camera.zoom.toFixed(1)}</Text>
+          {locating && <ActivityIndicator size="small" color="#0065EB" accessibilityLabel="Finding your location" />}
+          <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Share this map location"
+              onPress={() => {
+                const locData = JSON.stringify({
+                  lat: camera.center[1],
+                  lng: camera.center[0],
+                  title: 'Pinned Location',
+                  desc: `Lat: ${camera.center[1].toFixed(5)}, Lng: ${camera.center[0].toFixed(5)}`
+                });
+                router.push({
+                  pathname: '/trip-groups',
+                  params: { pendingLocation: locData }
+                });
+                setSearchedLocation(null);
+                setCoordinateQuery('');
+                setCoordinateError(null);
+                setSelectedPoi(null);
+              }}
+              style={{ paddingHorizontal: 8, marginLeft: 4, borderLeftWidth: 1, borderLeftColor: '#E4EAF2' }}
+          >
+            <Share2 size={16} color="#0065EB" />
+          </Pressable>
+        </View>
     )}
     <SavedRoutesModal
         visible={showSavedRoutes}

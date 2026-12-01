@@ -421,6 +421,7 @@ public class GroupChatServiceImpl implements GroupChatService {
                         ? imageResponse(images.findByMessageId(message.id()).orElseThrow()) : null,
                 "VIDEO".equals(message.messageType())
                         ? videoResponse(videos.findByMessageId(message.id()).orElseThrow()) : null,
+                message.location(),
                 reply
         );
     }
