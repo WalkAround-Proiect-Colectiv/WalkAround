@@ -67,9 +67,7 @@ jobs:
 
       - name: Run Maven tests
         working-directory: services/${{ matrix.service }}
-        run: |
-          chmod +x mvnw
-          ./mvnw --batch-mode --no-transfer-progress test
+        run: mvn --batch-mode --no-transfer-progress test
 
       - name: Upload Maven Surefire test reports
         if: ${{ !cancelled() }}
