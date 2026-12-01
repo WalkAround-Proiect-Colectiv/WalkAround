@@ -44,7 +44,11 @@ import tools.jackson.databind.ObjectMapper;
         "app.login.refresh-token-ttl=P30D",
         "app.login.allowed-origins=http://localhost:8081",
         "app.login.cookie-secure=false",
-        "app.login.cookie-name=walkaround_refresh"
+        "app.login.cookie-name=walkaround_refresh",
+        "ROUTING_SERVICE_URL=http://127.0.0.1:1",
+        "GEONAMES_USERNAME=test",
+        "app.events.provider=recorded",
+        "app.events.reminders-enabled=false"
 })
 @Testcontainers(disabledWithoutDocker = true)
 class AuthAndProfileFlowIntegrationTest {

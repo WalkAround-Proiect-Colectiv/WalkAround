@@ -42,6 +42,8 @@ import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {
         "KAFKA_BOOTSTRAP_SERVERS=localhost:9092", "CONSUMER_GROUP_ID=inbox-flow-test", "SERVER_PORT=0",
+        "ROUTING_SERVICE_URL=http://127.0.0.1:1", "GEONAMES_USERNAME=test",
+        "app.events.provider=recorded", "app.events.reminders-enabled=false",
         "app.login.issuer=walkaround", "app.login.audience=walkaround-api"
 })
 @Testcontainers(disabledWithoutDocker = true)
