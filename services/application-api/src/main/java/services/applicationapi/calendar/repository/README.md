@@ -1,3 +1,5 @@
 # Calendar activity storage
 
 `CalendarActivityRepository` is implemented with `NamedParameterJdbcTemplate` by `JdbcCalendarActivityRepository`. Every query includes `user_id`. Listing uses overlap conditions (`starts_at < until AND ends_at > from`) and chronological ordering. Reminder updates use `UPDATE ... RETURNING` so the result is the saved row. Flyway V28 owns the table and owner/start index.
+
+`CalendarReminderRepository` persists source-independent schedules in Flyway V29. The migration backfills default one-day and one-hour reminders for future manual activities that already have in-app notifications enabled. Its unique identity includes user, source, source activity ID, start instant and offset. Pending schedules can be replaced when preferences change. The dispatcher claims due rows with `FOR UPDATE SKIP LOCKED` so concurrent instances do not deliver the same reminder, and marks processed rows in the inbox write transaction. Future source integrations should synchronize schedules when an activity is created, rescheduled, disabled or deleted.

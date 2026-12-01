@@ -130,10 +130,10 @@ export default function CreateActivityModal({ slot, onSave, onClose }: {
           {!fixedHour && <Text style={styles.helper}>An earlier end time means the next day.</Text>}
           {fixedHour && selectedHour === 23 && <Text style={styles.helper}>Ends the next day.</Text>}
 
-          <Text style={styles.label}>Notifications (coming soon)</Text>
+          <Text style={styles.label}>Reminders</Text>
           <View style={styles.setting}><Text style={styles.settingText}>In-app</Text>
             <Switch value={inApp} onValueChange={setInApp} /></View>
-          <View style={styles.setting}><Text style={styles.settingText}>Email</Text>
+          <View style={styles.setting}><Text style={styles.settingText}>Email (coming soon)</Text>
             <Switch value={email} onValueChange={setEmail} /></View>
           {error && <Text style={styles.error}>{error}</Text>}
           <Pressable accessibilityRole="button" accessibilityLabel="Save activity" disabled={saving}

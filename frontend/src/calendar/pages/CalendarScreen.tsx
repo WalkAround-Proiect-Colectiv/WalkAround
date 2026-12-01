@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { addDays, dayKey, indexActivities, startOfDay } from '../dates';
-import { previewActivities } from '../previewActivities';
 import type { CalendarActivity, CalendarReminderSettings, CalendarView } from '../model';
 import { createCalendarActivity, listCalendarActivities, updateCalendarReminders,
   type CreateCalendarActivity } from '../api/activities';
@@ -24,10 +23,11 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
   onReminderChange?(activityId: string, settings: CalendarReminderSettings): void | Promise<void>;
 }) {
   const router = useRouter();
+  const { activityId, startsAt } = useLocalSearchParams<{ activityId?: string; startsAt?: string }>();
   const insets = useSafeAreaInsets();
+  const openedTarget = useRef<string | null>(null);
   const [focusDate, setFocusDate] = useState(() => new Date());
   const [view, setView] = useState<CalendarView>('year');
-  const [showPreview, setShowPreview] = useState(false);
   const [openedActivity, setOpenedActivity] = useState<CalendarActivity | null>(null);
   const [createSlot, setCreateSlot] = useState<ActivitySlot | null>(null);
   const [personalActivities, setPersonalActivities] = useState<CalendarActivity[]>([]);
@@ -35,10 +35,9 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [reminderOverrides, setReminderOverrides] = useState<Record<string, CalendarReminderSettings>>({});
-  const preview = useMemo(() => previewActivities(new Date()), []);
   const displayedActivities = useMemo(() => [
-    ...personalActivities, ...activities, ...(showPreview ? preview : []),
-  ], [personalActivities, activities, preview, showPreview]);
+    ...personalActivities, ...activities,
+  ], [personalActivities, activities]);
   const year = focusDate.getFullYear();
   const month = focusDate.getMonth();
   const day = focusDate.getDate();
@@ -51,6 +50,21 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
   }, [view, year, month, day]);
   const indexed = useMemo(() => indexActivities(displayedActivities, range.first, range.last),
     [displayedActivities, range]);
+
+  useEffect(() => {
+    if (!activityId || !startsAt || !Number.isFinite(Date.parse(startsAt))) return;
+    const targetKey = `${activityId}:${startsAt}`;
+    if (openedTarget.current === targetKey) return;
+    openedTarget.current = targetKey;
+    setFocusDate(new Date(startsAt));
+    setView('day');
+  }, [activityId, startsAt]);
+
+  useEffect(() => {
+    if (!activityId || !startsAt || loading || loadError) return;
+    const match = personalActivities.find(activity => activity.id === activityId);
+    if (match) setOpenedActivity(match);
+  }, [activityId, startsAt, personalActivities, loading, loadError]);
 
   useEffect(() => {
     let active = true;
@@ -144,14 +158,8 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
       {view === 'day' && <DayCalendar date={focusDate} activities={indexed.get(focusKey) ?? []}
         onOpenActivity={setOpenedActivity} onAddHour={hour => setCreateSlot({ date: focusDate, hour })} />}
 
-      <View style={styles.footer}>
-        {indexed.size === 0 && !loading
-          ? <Text style={styles.footerText}>No activities yet.</Text>
-          : showPreview ? <Text style={styles.footerText}>Sample activities</Text> : null}
-        <Pressable accessibilityRole="button" onPress={() => setShowPreview(value => !value)} style={styles.previewButton}>
-          <Text style={styles.previewButtonText}>{showPreview ? 'Hide preview activities' : 'Preview with sample activities'}</Text>
-        </Pressable>
-      </View>
+      {indexed.size === 0 && !loading && !loadError &&
+        <View style={styles.footer}><Text style={styles.footerText}>No activities yet.</Text></View>}
     </ScrollView>
     <ActivityDetailsModal activity={openedActivity}
       reminders={openedActivity ? reminderOverrides[openedActivity.id] ?? openedActivity.reminders : null}
@@ -184,6 +192,4 @@ const styles = StyleSheet.create({
   loadErrorText: { color: '#A82432', fontSize: 13, textAlign: 'center' },
   footer: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', padding: 16, gap: 7, marginTop: 4 },
   footerText: { color: '#64748B', fontSize: 13, lineHeight: 19 },
-  previewButton: { alignSelf: 'flex-start', marginTop: 3, minHeight: 35, justifyContent: 'center' },
-  previewButtonText: { color: BLUE, fontSize: 13, fontWeight: '700' },
 });

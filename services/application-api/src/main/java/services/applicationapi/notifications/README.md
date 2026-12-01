@@ -2,6 +2,8 @@
 
 This package owns durable, user-relevant notifications across the application. It is deliberately separate from live WebSocket banners. A feature decides whether an event merits inbox storage and calls `NotificationInboxWriter.publish(NotificationDraft)`; the inbox does not subscribe to every real-time event and has no dependency on trip planning, events, or chat.
 
+Manual calendar reminders are one writer client: a due schedule publishes a `CALENDAR` notification with a `calendar_activity` target. Calendar scheduling owns the timing and activity identity; inbox storage, deduplication and realtime delivery remain here.
+
 ## Publishing contract
 
 `NotificationDraft` requires a recipient user ID, a stable `source` and `sourceEventId` pair, a category, title, body, and an optional `NotificationTarget`. Use the same `sourceEventId` on retries. The unique database constraint on `(recipient_user_id, source, source_event_id)` makes repeated calls idempotent. Do not include secrets or sensitive content in the title, body, or target parameters. The writer joins an existing Spring transaction; if a feature calls it while saving a business object, both changes commit or roll back together. A feature can call it outside a business transaction and the writer creates its own transaction.

@@ -52,14 +52,14 @@ export default function ActivityDetailsModal({ activity, reminders, onChangeRemi
             <Text style={styles.detailText}>{activity.location}</Text></View>}
           {activity.description && <Text style={styles.description}>{activity.description}</Text>}
           <View style={styles.separator} />
-          <Text style={styles.sectionTitle}>Notifications (coming soon)</Text>
+          <Text style={styles.sectionTitle}>Reminders</Text>
           <View style={styles.setting}>
             <Bell size={18} color="#0065EB" /><Text style={styles.settingText}>In-app</Text>
             <Switch value={reminders.inApp} disabled={saving} onValueChange={inApp => { void change({ ...reminders, inApp }); }}
               trackColor={{ false: '#CBD5E1', true: '#91BEFF' }} thumbColor={reminders.inApp ? '#0065EB' : '#F8FAFC'} />
           </View>
           <View style={styles.setting}>
-            <Mail size={18} color="#0065EB" /><Text style={styles.settingText}>Email</Text>
+            <Mail size={18} color="#0065EB" /><Text style={styles.settingText}>Email (coming soon)</Text>
             <Switch value={reminders.email} disabled={saving} onValueChange={email => { void change({ ...reminders, email }); }}
               trackColor={{ false: '#CBD5E1', true: '#91BEFF' }} thumbColor={reminders.email ? '#0065EB' : '#F8FAFC'} />
           </View>

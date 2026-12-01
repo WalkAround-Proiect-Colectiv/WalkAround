@@ -29,5 +29,14 @@ export function openNotificationTarget(target: NotificationTarget | null, router
     return true;
   }
 
+  if (key === 'calendar_activity' && UUID.test(params.activityId ?? '')
+      && typeof params.startsAt === 'string' && params.startsAt.length <= 40
+      && Number.isFinite(Date.parse(params.startsAt))) {
+    router.push({ pathname: '/calendar', params: {
+      activityId: params.activityId, startsAt: params.startsAt,
+    } });
+    return true;
+  }
+
   return false;
 }

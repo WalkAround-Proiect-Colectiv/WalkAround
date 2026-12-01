@@ -58,6 +58,11 @@ logging:
     root: info
 
 app:
+  calendar:
+    reminders:
+      offsets: ${CALENDAR_REMINDER_OFFSETS:PT1H,P1D}
+      poll-interval: ${CALENDAR_REMINDER_POLL_INTERVAL:PT1M}
+      batch-size: ${CALENDAR_REMINDER_BATCH_SIZE:50}
   notifications:
     inbox:
       topic: ${INBOX_NOTIFICATION_TOPIC:notification-inbox-topic}

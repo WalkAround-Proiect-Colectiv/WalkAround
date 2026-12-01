@@ -10,4 +10,6 @@ Each card has a separate Delete action with an inline confirmation. After `DELET
 
 Targets are data from the server, never executable URLs. `navigation.ts` accepts only known route keys and validates parameters before calling Expo Router. Add a registry branch when a new feature wants its inbox notifications to open a resource. If a target key is unknown, the page shows a helpful message and does not navigate. The backend writer and storage do not need to change.
 
+The `calendar_activity` target validates a manual activity UUID and ISO start instant, then opens the calendar on that day with the matching activity details. The calendar loads the user's activities before showing the details, so the target cannot expose another user's activity.
+
 The app's temporary WebSocket `ReminderBanner` remains separate. An inbox item appears only after a feature deliberately writes it through the backend `NotificationInboxWriter`; live delivery does not automatically persist anything.
