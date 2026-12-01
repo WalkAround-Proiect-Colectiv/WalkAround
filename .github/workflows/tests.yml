@@ -71,6 +71,15 @@ jobs:
           chmod +x mvnw
           ./mvnw --batch-mode --no-transfer-progress test
 
+      - name: Upload Maven Surefire test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports-${{ matrix.service }}
+          path: services/${{ matrix.service }}/target/surefire-reports/
+          retention-days: 14
+          if-no-files-found: warn
+
   frontend-tests:
     name: Frontend Tests
     runs-on: ubuntu-latest
@@ -94,4 +103,19 @@ jobs:
 
       - name: Run frontend tests
         working-directory: frontend
-        run: npm test
+        run: |
+          mkdir -p test-results
+          node --experimental-transform-types --import ./tests/ts-loader.mjs --test \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=test-results/junit.xml \
+            --test-reporter=spec --test-reporter-destination=test-results/spec.txt \
+            tests/*.test.mjs
+
+      - name: Upload frontend test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-test-reports
+          path: frontend/test-results/
+          retention-days: 14
+          if-no-files-found: warn
