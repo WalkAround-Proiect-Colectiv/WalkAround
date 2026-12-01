@@ -50,6 +50,9 @@ jobs:
       OPEN_METEO_BASE_URL: https://127.0.0.1:1
       OPEN_METEO_ARCHIVE_BASE_URL: https://127.0.0.1:1
       TTS_BASE_URL: http://127.0.0.1:1
+      SPRING_KAFKA_ADMIN_AUTO_CREATE: 'false'
+      SPRING_KAFKA_ADMIN_FAIL_FAST: 'false'
+      SPRING_KAFKA_LISTENER_AUTO_STARTUP: 'false'
 
     steps:
       - name: Checkout

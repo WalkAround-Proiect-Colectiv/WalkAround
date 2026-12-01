@@ -48,7 +48,10 @@ import tools.jackson.databind.ObjectMapper;
         "ROUTING_SERVICE_URL=http://127.0.0.1:1",
         "GEONAMES_USERNAME=test",
         "app.events.provider=recorded",
-        "app.events.reminders-enabled=false"
+        "app.events.reminders-enabled=false",
+        "spring.kafka.listener.auto-startup=false",
+        "spring.kafka.admin.fail-fast=false",
+        "spring.kafka.admin.auto-create=false"
 })
 @Testcontainers(disabledWithoutDocker = true)
 class AuthAndProfileFlowIntegrationTest {
