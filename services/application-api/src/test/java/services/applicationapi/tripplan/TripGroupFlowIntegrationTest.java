@@ -122,7 +122,7 @@ class TripGroupFlowIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"token\":\"" + inviteToken + "\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Danube Delta"));
+                .andExpect(jsonPath("$.groupName").value("Danube Delta"));
 
         mvc.perform(post("/api/trip-plan-groups/invitations/accept")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + guestToken)
