@@ -1,5 +1,6 @@
 package services.applicationapi.placesearch.service;
 
+import java.net.URI;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -66,14 +67,33 @@ public class NearbyPlaceService {
         } catch (DataAccessException exception) {
             throw new PlaceSearchUnavailableException("Map database lookup failed: " + exception.getClass().getSimpleName());
         }
-        if (tags == null) return new PlaceDetails(id, null, null, null, null);
-        if (tags.description() != null) {
-            return new PlaceDetails(id, tags.openingHours(), tags.description(), "OpenStreetMap", null);
-        }
+        if (tags == null) return PlaceDetails.empty(id);
+        // Photos always come from the linked Wikipedia article; its text is used only when OSM has no description.
         WikipediaSummaryClient.Summary summary = wikipedia.summary(tags.wikipedia());
-        return summary == null
-                ? new PlaceDetails(id, tags.openingHours(), null, null, null)
-                : new PlaceDetails(id, tags.openingHours(), summary.text(), "Wikipedia", summary.url());
+
+        String description = tags.description();
+        String descriptionSource = description == null ? null : "OpenStreetMap";
+        String descriptionUrl = null;
+        if (description == null && summary != null && summary.text() != null) {
+            description = summary.text();
+            descriptionSource = "Wikipedia";
+            descriptionUrl = summary.url();
+        }
+        return new PlaceDetails(id, tags.openingHours(), description, descriptionSource, descriptionUrl,
+                photos(tags.wikipedia(), summary));
+    }
+
+    /** All photos of the article; if that list is unavailable, the summary's lead image on its own. */
+    private List<PlaceDetails.Photo> photos(String wikipediaTag, WikipediaSummaryClient.Summary summary) {
+        List<PlaceDetails.Photo> photos = wikipedia.photos(wikipediaTag).stream()
+                .map(photo -> new PlaceDetails.Photo(photo.thumbnailUrl(), photo.fullUrl(), photo.caption(),
+                        "Wikipedia", photo.pageUrl() != null ? photo.pageUrl() : summary == null ? null : summary.url()))
+                .toList();
+        if (!photos.isEmpty() || summary == null || summary.imageUrl() == null) return photos;
+        // The lead image is often a logo or coat of arms, so it gets the same check as the article's photos.
+        if (!WikipediaSummaryClient.showsPlace(URI.create(summary.imageUrl()).getPath(), null)) return photos;
+        String full = summary.fullImageUrl() != null ? summary.fullImageUrl() : summary.imageUrl();
+        return List.of(new PlaceDetails.Photo(summary.imageUrl(), full, null, "Wikipedia", summary.url()));
     }
 
 }

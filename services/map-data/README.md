@@ -40,9 +40,11 @@ For `kind=poi` rows, the flex mapping also stores three OSM tags in `osm.feature
 | `description` | `description:ro`, falling back to `description` | `Moară de apă restaurată` |
 | `wikipedia` | `wikipedia` (`lang:Title`) | `ro:Muzeul Național de Artă Cluj` |
 
+POI photos are not imported: the Application API takes them from the Wikipedia article named by the `wikipedia` column.
+
 The Application API's `GET /api/places/details` reads these columns over the existing read-only `map_tiles` connection; see the [Application API README](../application-api/README.md). They are not part of the vector tiles, and no SQL migration is involved: osm2pgsql creates the columns from the flex definition during `import`.
 
-Because the columns are only created and filled by a full import, a database imported before this mapping change has no detail columns. In that case the details endpoint returns 503 and the app hides the section until the map is imported again. In a full Romania import, about 24,000 of 113,000 POIs had opening hours, 2,000 had a description and 1,200 had a Wikipedia link. The values add under 1 MB of text; the extra empty columns are estimated to add up to about 35 MB of row overhead to `osm.features`, under 1% of the database.
+Because the columns are only created and filled by a full import, a database imported before this mapping change has no detail columns. In that case the details endpoint returns 503 and the app hides the section until the map is imported again. In a full Romania import, about 24,000 of 113,000 POIs had opening hours, 2,000 had a description and 1,200 had a Wikipedia link. OSM image tags were not imported because they are rare: 452 POIs had one and only 68 pointed to Wikimedia, which would have added about 52 photos beyond the Wikipedia-linked POIs. The values add under 1 MB of text; the extra empty columns are estimated to add up to about 35 MB of row overhead to `osm.features`, under 1% of the database.
 
 ## POI Source Strategy and Model
 

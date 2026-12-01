@@ -31,14 +31,11 @@ class NearbyPlaceServiceTest {
 
     @Test
     void returnsOsmDetailsAndRejectsOtherIds() {
-        when(repository.findPoiTags("N", 123)).thenReturn(new PoiTags("Mo-Fr 08:00-18:00", "Old mill", "ro:Moara"));
+        when(repository.findPoiTags("N", 123)).thenReturn(new PoiTags("Mo-Fr 08:00-18:00", "Old mill", null));
 
-        var details = service.details("osm:n/123");
-        assertThat(details.openingHours()).isEqualTo("Mo-Fr 08:00-18:00");
-        assertThat(details.description()).isEqualTo("Old mill");
-        assertThat(details.descriptionSource()).isEqualTo("OpenStreetMap");
-        verifyNoInteractions(wikipedia);
-        assertThat(service.details("osm:w/5")).isEqualTo(new PlaceDetails("osm:w/5", null, null, null, null));
+        assertThat(service.details("osm:n/123")).isEqualTo(new PlaceDetails("osm:n/123", "Mo-Fr 08:00-18:00",
+                "Old mill", "OpenStreetMap", null, List.of()));
+        assertThat(service.details("osm:w/5")).isEqualTo(PlaceDetails.empty("osm:w/5"));
         for (String id : new String[]{"", "n:123", "osm:x/1", "osm:n/0", "osm:n/99999999999999999999",
                 "0a1b2c3d-0000-0000-0000-000000000000"}) {
             assertThatThrownBy(() -> service.details(id)).isInstanceOf(InvalidPlaceSearchException.class);
@@ -48,14 +45,35 @@ class NearbyPlaceServiceTest {
     }
 
     @Test
-    void fallsBackToWikipediaSummaryWhenOsmHasNoDescription() {
+    void fallsBackToWikipediaForWhatOsmDoesNotProvide() {
+        String article = "https://ro.wikipedia.org/wiki/Muzeu";
+        String thumbnail = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Muzeu.jpg/320px-Muzeu.jpg";
+        String original = "https://upload.wikimedia.org/wikipedia/commons/a/ab/Muzeu.jpg";
+        when(wikipedia.summary("ro:Muzeu")).thenReturn(new WikipediaSummaryClient.Summary("A museum.", article, thumbnail, original));
+        when(wikipedia.summary("ro:Statuie")).thenReturn(new WikipediaSummaryClient.Summary(null, article, thumbnail));
+        String filePage = "https://ro.wikipedia.org/wiki/Fi%C8%99ier:Sala.jpg";
+        when(wikipedia.photos("ro:Muzeu")).thenReturn(List.of(
+                new WikipediaSummaryClient.Photo(thumbnail, original, null, null),
+                new WikipediaSummaryClient.Photo("https://upload.wikimedia.org/s.jpg", "https://upload.wikimedia.org/s2.jpg",
+                        "Main hall", filePage)));
         when(repository.findPoiTags("N", 1)).thenReturn(new PoiTags(null, null, "ro:Muzeu"));
-        when(wikipedia.summary("ro:Muzeu")).thenReturn(new WikipediaSummaryClient.Summary("A museum.", "https://ro.wikipedia.org/wiki/Muzeu"));
         when(repository.findPoiTags("N", 2)).thenReturn(new PoiTags("24/7", null, "ro:Missing"));
+        // OSM description kept; only the photos come from Wikipedia.
+        when(repository.findPoiTags("N", 3)).thenReturn(new PoiTags(null, "Local text", "ro:Muzeu"));
+        // No photo list available: the summary's lead image is used instead, with the thumbnail as its full size.
+        when(repository.findPoiTags("N", 4)).thenReturn(new PoiTags(null, null, "ro:Statuie"));
 
+        List<PlaceDetails.Photo> museumPhotos = List.of(
+                new PlaceDetails.Photo(thumbnail, original, null, "Wikipedia", article),
+                new PlaceDetails.Photo("https://upload.wikimedia.org/s.jpg", "https://upload.wikimedia.org/s2.jpg",
+                        "Main hall", "Wikipedia", filePage));
         assertThat(service.details("osm:n/1")).isEqualTo(new PlaceDetails("osm:n/1", null, "A museum.",
-                "Wikipedia", "https://ro.wikipedia.org/wiki/Muzeu"));
-        assertThat(service.details("osm:n/2")).isEqualTo(new PlaceDetails("osm:n/2", "24/7", null, null, null));
+                "Wikipedia", article, museumPhotos));
+        assertThat(service.details("osm:n/2")).isEqualTo(new PlaceDetails("osm:n/2", "24/7", null, null, null, List.of()));
+        assertThat(service.details("osm:n/3")).isEqualTo(new PlaceDetails("osm:n/3", null, "Local text",
+                "OpenStreetMap", null, museumPhotos));
+        assertThat(service.details("osm:n/4")).isEqualTo(new PlaceDetails("osm:n/4", null, null, null, null,
+                List.of(new PlaceDetails.Photo(thumbnail, thumbnail, null, "Wikipedia", article))));
     }
 
     @Test
