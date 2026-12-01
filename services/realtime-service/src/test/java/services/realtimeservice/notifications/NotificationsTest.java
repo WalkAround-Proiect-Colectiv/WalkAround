@@ -134,4 +134,36 @@ class NotificationsTest {
 
         verify(anonymous).close(CloseStatus.POLICY_VIOLATION);
     }
+
+    @Test
+    void deliversGroupPlanInboxAndCalendarSignalsOnlyForValidTargetUser() throws Exception {
+        NotificationSocketHandler handler = new NotificationSocketHandler(JsonMapper.builder().build());
+        String aliceId = UUID.randomUUID().toString();
+        String bobId = UUID.randomUUID().toString();
+        WebSocketSession alice = session("1", aliceId);
+        WebSocketSession bob = session("2", bobId);
+        handler.afterConnectionEstablished(alice);
+        handler.afterConnectionEstablished(bob);
+
+        String groupPlan = String.format("{\"type\":\"GROUP_PLAN_SAVED\",\"userId\":\"%s\"}", aliceId);
+        handler.consumeGroupPlan(groupPlan);
+        handler.consumeGroupPlan("{\"type\":\"OTHER\",\"userId\":\"" + aliceId + "\"}");
+
+        String inboxSignal = String.format(
+                "{\"type\":\"INBOX_CHANGED\",\"userId\":\"%s\",\"notificationId\":\"%s\"}",
+                aliceId, UUID.randomUUID());
+        handler.consumeInboxChanged(inboxSignal);
+        handler.consumeInboxChanged("{\"type\":\"INBOX_CHANGED\",\"userId\":\"not-a-uuid\",\"notificationId\":\"bad\"}");
+
+        String calendarSignal = String.format(
+                "{\"type\":\"CALENDAR_CHANGED\",\"userId\":\"%s\",\"changeId\":\"%s\"}",
+                aliceId, UUID.randomUUID());
+        handler.consumeCalendarChanged(calendarSignal);
+        handler.consumeCalendarChanged("{\"type\":\"CALENDAR_CHANGED\",\"userId\":\"" + aliceId + "\",\"changeId\":\"bad\"}");
+
+        verify(alice).sendMessage(new TextMessage(groupPlan));
+        verify(alice).sendMessage(new TextMessage(inboxSignal));
+        verify(alice).sendMessage(new TextMessage(calendarSignal));
+        verify(bob, never()).sendMessage(any(TextMessage.class));
+    }
 }
