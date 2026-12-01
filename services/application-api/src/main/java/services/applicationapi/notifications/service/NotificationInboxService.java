@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import services.applicationapi.notifications.model.InboxNotification;
 import services.applicationapi.notifications.model.NotificationDraft;
 import services.applicationapi.notifications.model.NotificationPage;
 import services.applicationapi.notifications.model.NotificationTarget;
@@ -48,6 +49,13 @@ public class NotificationInboxService implements NotificationInboxWriter, Notifi
         boolean hasMore = rows.size() > limit;
         var items = hasMore ? rows.subList(0, limit) : rows;
         return new NotificationPage(items, hasMore ? items.getLast().id() : null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public InboxNotification get(UUID userId, UUID notificationId) {
+        return repository.findById(userId, notificationId)
+                .orElseThrow(NotificationNotFoundException::new);
     }
 
     @Override

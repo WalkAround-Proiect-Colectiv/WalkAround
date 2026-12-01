@@ -58,6 +58,18 @@ logging:
     root: info
 
 app:
+  calendar:
+    sync:
+      topic: ${CALENDAR_CHANGE_TOPIC:calendar-changes-topic}
+      partitions: ${CALENDAR_CHANGE_PARTITIONS:3}
+      outbox-poll-ms: ${CALENDAR_CHANGE_OUTBOX_POLL_MS:1000}
+      batch-size: ${CALENDAR_CHANGE_OUTBOX_BATCH_SIZE:50}
+      publish-timeout: ${CALENDAR_CHANGE_PUBLISH_TIMEOUT:PT5S}
+      retry-max-delay: ${CALENDAR_CHANGE_RETRY_MAX_DELAY:PT1M}
+    reminders:
+      offsets: ${CALENDAR_REMINDER_OFFSETS:PT1H,P1D}
+      poll-interval: ${CALENDAR_REMINDER_POLL_INTERVAL:PT1M}
+      batch-size: ${CALENDAR_REMINDER_BATCH_SIZE:50}
   notifications:
     inbox:
       topic: ${INBOX_NOTIFICATION_TOPIC:notification-inbox-topic}
