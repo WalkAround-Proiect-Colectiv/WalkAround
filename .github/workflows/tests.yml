@@ -30,7 +30,7 @@ jobs:
       EVENTS_PROVIDER: recorded
       EVENTS_REMINDERS_ENABLED: 'false'
       GEONAMES_USERNAME: ci-test
-      SERP_API_KEY: ''
+      SERP_API_KEY: ci-dummy-key
       EVENTS_SERP_API_KEY: ''
       SCRAPPA_API_KEY: ''
       BILO_API_KEY: ''
@@ -53,6 +53,10 @@ jobs:
       SPRING_KAFKA_ADMIN_AUTO_CREATE: 'false'
       SPRING_KAFKA_ADMIN_FAIL_FAST: 'false'
       SPRING_KAFKA_LISTENER_AUTO_STARTUP: 'false'
+      CALENDAR_CHANGE_OUTBOX_POLL_MS: '600000'
+      INBOX_OUTBOX_POLL_MS: '600000'
+      GROUP_CHAT_OUTBOX_POLL_MS: '600000'
+      CALENDAR_REMINDER_POLL_INTERVAL: PT1H
 
     steps:
       - name: Checkout

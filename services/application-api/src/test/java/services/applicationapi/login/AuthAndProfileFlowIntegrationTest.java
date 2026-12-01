@@ -46,6 +46,7 @@ import tools.jackson.databind.ObjectMapper;
         "app.login.cookie-secure=false",
         "app.login.cookie-name=walkaround_refresh",
         "ROUTING_SERVICE_URL=http://127.0.0.1:1",
+        "SERP_API_KEY=test-key",
         "GEONAMES_USERNAME=test",
         "app.events.provider=recorded",
         "app.events.reminders-enabled=false",

@@ -39,7 +39,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {
         "KAFKA_BOOTSTRAP_SERVERS=localhost:9092", "CONSUMER_GROUP_ID=calendar-flow-test", "SERVER_PORT=0",
-        "ROUTING_SERVICE_URL=http://127.0.0.1:1", "GEONAMES_USERNAME=test",
+        "ROUTING_SERVICE_URL=http://127.0.0.1:1", "SERP_API_KEY=test-key", "GEONAMES_USERNAME=test",
         "app.events.provider=recorded", "app.events.reminders-enabled=false",
         "spring.kafka.listener.auto-startup=false", "spring.kafka.admin.fail-fast=false", "spring.kafka.admin.auto-create=false",
         "app.login.issuer=walkaround", "app.login.audience=walkaround-api"
