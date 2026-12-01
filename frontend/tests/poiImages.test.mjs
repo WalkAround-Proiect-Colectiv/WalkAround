@@ -10,7 +10,7 @@ test('the app checks the same upload size limit as the backend', () => {
   const match = backendConfig.match(/max-bytes: \$\{POI_IMAGE_MAX_BYTES:(\d+)\}/);
   assert.ok(match, 'app.poi-images.max-bytes is configured');
   assert.equal(MAX_UPLOAD_BYTES, Number(match[1]));
-  const multipart = backendConfig.match(/max-file-size: \$\{PROFILE_PICTURE_MAX_BYTES:(\d+)\}B/);
+  const multipart = backendConfig.match(/max-file-size: \$\{[A-Z0-9_]+:(\d+)\}B/);
   assert.ok(multipart && Number(multipart[1]) >= MAX_UPLOAD_BYTES, 'the global multipart limit allows POI photos');
 });
 

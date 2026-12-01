@@ -34,7 +34,8 @@ class NotificationsTest {
 
     private static final byte[] SECRET = "0123456789abcdef0123456789abcdef".getBytes();
     private static final NotificationProperties PROPERTIES = new NotificationProperties(
-            Base64.getEncoder().encodeToString(SECRET), "walkaround", "walkaround-api", "event-reminders-topic");
+            Base64.getEncoder().encodeToString(SECRET), "walkaround", "walkaround-api",
+            "event-reminders-topic", "notification-inbox-topic");
 
     private final NotificationHandshakeInterceptor interceptor =
             new NotificationHandshakeInterceptor(new NotificationConfiguration().notificationJwtDecoder(PROPERTIES));
