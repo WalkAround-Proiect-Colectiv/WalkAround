@@ -44,6 +44,21 @@ type PoiSearchResult = {
   coordinates: [longitude: number, latitude: number];
 };
 
+export const mapRedirectState = {
+  lat: null as number | null,
+  lng: null as number | null,
+  title: null as string | null,
+  desc: null as string | null,
+  consume() {
+    const state = { lat: this.lat, lng: this.lng, title: this.title, desc: this.desc };
+    this.lat = null;
+    this.lng = null;
+    this.title = null;
+    this.desc = null;
+    return state;
+  }
+};
+
 const SEARCH_HANDLE_HEIGHT = 34;
 
 const BLUE = '#0065EB';
@@ -196,22 +211,43 @@ export default function MapScreen() {
   const { session } = useSession();
   const { unreadCount, showPopup, dismissPopup } = useMapInboxNotice(session?.user.id ?? null);
   const [style, setStyle] = useState<StyleSpecification | null>(null);
-  const [camera, setCamera] = useState({ center: PLACES[0].center, zoom: PLACES[0].zoom });
-  const [coordinateQuery, setCoordinateQuery] = useState('');
+  const { pickingForGroup } = useLocalSearchParams<{ pickingForGroup?: string }>();
+  const [redirectData] = useState(() => ({
+    lat: mapRedirectState.lat,
+    lng: mapRedirectState.lng,
+    title: mapRedirectState.title,
+    desc: mapRedirectState.desc
+  }));
+  const initialLat = redirectData.lat ?? NaN;
+  const initialLng = redirectData.lng ?? NaN;
+  const title = redirectData.title;
+  const desc = redirectData.desc;
+  useEffect(() => {
+    mapRedirectState.lat = null;
+    mapRedirectState.lng = null;
+    mapRedirectState.title = null;
+    mapRedirectState.desc = null;
+  }, []);
+  const hasSharedLocation = !Number.isNaN(initialLat) && !Number.isNaN(initialLng) && !pickingForGroup;
+  const [camera, setCamera] = useState({
+    center: hasSharedLocation ? [initialLng, initialLat] as [number, number] : PLACES[0].center,
+    zoom: hasSharedLocation ? 16 : PLACES[0].zoom
+  });
+  const initialSearchText = hasSharedLocation && title && title !== 'Pinned Location' ? title : (hasSharedLocation ? `${initialLat.toFixed(5)}, ${initialLng.toFixed(5)}` : '');
+  const [coordinateQuery, setCoordinateQuery] = useState(initialSearchText);
   const showPlanTripLink = coordinateQuery.trim().length > 0;
-  const [searchedLocation, setSearchedLocation] = useState<[number, number] | null>(null);
+  const [searchedLocation, setSearchedLocation] = useState<[number, number] | null>(hasSharedLocation ? [initialLng, initialLat] : null);
   const [coordinateError, setCoordinateError] = useState<string | null>(null);
   const [poiResults, setPoiResults] = useState<PoiSearchResult[]>([]);
   const [searchingPoi, setSearchingPoi] = useState(false);
   const [poiSearchNonce, setPoiSearchNonce] = useState(0);
   const poiSearchRequest = useRef(0);
   const immediatePoiQuery = useRef('');
-  const suppressPoiQuery = useRef('');
+  const suppressPoiQuery = useRef(initialSearchText);
   const currentCamera = useRef(camera);
   useEffect(() => {
     currentCamera.current = camera;
   }, [camera]);
-  const { lat, lng, title, desc, pickingForGroup } = useLocalSearchParams<{ lat?: string; lng?: string; title?: string; desc?: string; pickingForGroup?: string }>();
   const [loading, setLoading] = useState(true);
   const [mapReady, setMapReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -330,8 +366,56 @@ export default function MapScreen() {
   }, [locate]);
 
   useFocusEffect(useCallback(() => {
-    if (mapReady) void locateRef.current();
-  }, [mapReady]));
+    if (mapReady && !hasSharedLocation) {
+      void locateRef.current();
+    }
+  }, [mapReady, hasSharedLocation]));
+
+  useEffect(() => {
+    if (mapReady && hasSharedLocation) {
+      map.current?.goTo({ center: [initialLng, initialLat], zoom: 16 });
+      if (!title || title === 'Pinned Location') {
+        setSelectedPoi(null);
+      } else {
+        const controller = new AbortController();
+        lookupPlaces(title, { center: [initialLng, initialLat], zoom: 16 }, controller.signal)
+            .then(matches => {
+              if (matches.length > 0) {
+                setSelectedPoi({
+                  id: 'shared-location',
+                  name: matches[0].name,
+                  category: matches[0].detail || desc || 'Shared Location',
+                  coordinates: [initialLng, initialLat],
+                  sources: '',
+                  attribution: '',
+                  licenses: ''
+                } as MapPoi);
+              } else {
+                setSelectedPoi({
+                  id: 'shared-location',
+                  name: title,
+                  category: desc || 'Location from chat',
+                  coordinates: [initialLng, initialLat],
+                  sources: '',
+                  attribution: '',
+                  licenses: ''
+                } as MapPoi);
+              }
+            })
+            .catch(() => {
+              setSelectedPoi({
+                id: 'shared-location',
+                name: title,
+                category: desc || 'Location from chat',
+                coordinates: [initialLng, initialLat],
+                sources: '',
+                attribution: '',
+                licenses: ''
+              } as MapPoi);
+            });
+      }
+    }
+  }, [mapReady, hasSharedLocation, initialLng, initialLat, title, desc]);
 
   const displayedError = error ?? locationError;
 
@@ -1510,7 +1594,14 @@ export default function MapScreen() {
             {searchingPoi ? <ActivityIndicator size="small" color="#0065EB" style={styles.searchSpinner} /> : (searchedLocation || coordinateQuery.length > 0) && <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={searchedLocation ? 'Clear search and remove map marker' : 'Clear search'}
-                onPress={() => { setSearchedLocation(null); setCoordinateQuery(''); setPoiResults([]); setCoordinateError(null); }}
+                onPress={() => {
+                  setSearchedLocation(null);
+                  setCoordinateQuery('');
+                  setPoiResults([]);
+                  setCoordinateError(null);
+                  setSelectedPoi(null);
+                  mapEvents.clearSelection();
+                }}
                 style={styles.clearMarkerButton}
             ><X size={20} color="#0065EB" /></Pressable>}
           </View>

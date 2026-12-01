@@ -1,15 +1,22 @@
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MapPin, Navigation } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 import type { GroupChatMessage } from '../api/groupChat';
+import { mapRedirectState } from '../../map/MapScreen';
 
 export default function GroupChatLocationCard({ message, own }: { message: GroupChatMessage, own: boolean }) {
+    const router = useRouter();
     const loc = message.location;
     if (!loc) return null;
 
-    function openMaps()
-    {
-        const url = `https://www.google.com/maps/search/?api=1&query=${loc?.latitude},${loc?.longitude}`;
-        Linking.openURL(url).catch(() => console.warn('Could not open map'));
+    function openMaps() {
+        if (!loc) return;
+
+        mapRedirectState.lat = loc.latitude;
+        mapRedirectState.lng = loc.longitude;
+        mapRedirectState.title = loc.title || 'Shared Location';
+        mapRedirectState.desc = loc.description || '';
+        router.push('/map');
     }
 
     return (
