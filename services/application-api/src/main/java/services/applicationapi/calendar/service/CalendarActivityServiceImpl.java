@@ -2,6 +2,8 @@ package services.applicationapi.calendar.service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -14,7 +16,10 @@ import services.applicationapi.calendar.dto.CalendarReminderSettings;
 import services.applicationapi.calendar.dto.CreateCalendarActivityRequest;
 import services.applicationapi.calendar.model.CalendarActivity;
 import services.applicationapi.calendar.model.CalendarReminderDraft;
+import services.applicationapi.calendar.model.CalendarSyncedActivity;
 import services.applicationapi.calendar.repository.CalendarActivityRepository;
+import services.applicationapi.calendar.repository.CalendarChangeOutboxRepository;
+import services.applicationapi.calendar.repository.CalendarSyncedActivityRepository;
 import services.applicationapi.notifications.model.NotificationTarget;
 
 @Service
@@ -24,11 +29,16 @@ public class CalendarActivityServiceImpl implements CalendarActivityService {
     private static final Duration MAX_VISIBLE_RANGE = Duration.ofDays(367);
 
     private final CalendarActivityRepository repository;
+    private final CalendarSyncedActivityRepository syncedRepository;
+    private final CalendarChangeOutboxRepository changes;
     private final CalendarReminderScheduler reminderScheduler;
 
     public CalendarActivityServiceImpl(CalendarActivityRepository repository,
+            CalendarSyncedActivityRepository syncedRepository, CalendarChangeOutboxRepository changes,
             CalendarReminderScheduler reminderScheduler) {
         this.repository = repository;
+        this.syncedRepository = syncedRepository;
+        this.changes = changes;
         this.reminderScheduler = reminderScheduler;
     }
 
@@ -59,6 +69,7 @@ public class CalendarActivityServiceImpl implements CalendarActivityService {
         );
         repository.insert(activity);
         synchronizeReminders(activity);
+        changes.append(userId);
         log.info("Created calendar activity {} for user {}", activity.id(), userId);
         return CalendarActivityResponse.from(activity);
     }
@@ -70,9 +81,16 @@ public class CalendarActivityServiceImpl implements CalendarActivityService {
                 || tooLong(from, until, MAX_VISIBLE_RANGE)) {
             throw new InvalidCalendarActivityException("Choose a calendar range up to one year");
         }
-        return repository.findOverlapping(userId, from, until).stream()
+        List<CalendarActivityResponse> activities = new ArrayList<>();
+        repository.findOverlapping(userId, from, until).stream()
                 .map(CalendarActivityResponse::from)
-                .toList();
+                .forEach(activities::add);
+        syncedRepository.findOverlapping(userId, from, until).stream()
+                .map(CalendarActivityResponse::from)
+                .forEach(activities::add);
+        activities.sort(Comparator.comparing(CalendarActivityResponse::startsAt)
+                .thenComparing(CalendarActivityResponse::id));
+        return List.copyOf(activities);
     }
 
     @Override
@@ -82,9 +100,23 @@ public class CalendarActivityServiceImpl implements CalendarActivityService {
                 || settings.inApp() == null || settings.email() == null) {
             throw new InvalidCalendarActivityException("Choose valid notification settings");
         }
-        CalendarActivity activity = repository.updateReminders(userId, id, settings.inApp(), settings.email())
+        var manual = repository.updateReminders(userId, id, settings.inApp(), settings.email());
+        if (manual.isPresent()) {
+            CalendarActivity activity = manual.get();
+            synchronizeReminders(activity);
+            changes.append(userId);
+            log.debug("Updated reminders for calendar activity {} belonging to user {}", id, userId);
+            return CalendarActivityResponse.from(activity);
+        }
+
+        CalendarSyncedActivity activity = syncedRepository.updateReminders(userId, id, settings.inApp(), settings.email())
                 .orElseThrow(CalendarActivityNotFoundException::new);
-        synchronizeReminders(activity);
+        reminderScheduler.synchronize(new CalendarReminderDraft(
+                activity.userId(), activity.source(), activity.sourceActivityId(), activity.title(),
+                activity.startsAt(), new NotificationTarget("calendar_activity", Map.of(
+                        "activityId", activity.id().toString(), "startsAt", activity.startsAt().toString()))
+        ), activity.notifyInApp());
+        changes.append(userId);
         log.debug("Updated reminders for calendar activity {} belonging to user {}", id, userId);
         return CalendarActivityResponse.from(activity);
     }

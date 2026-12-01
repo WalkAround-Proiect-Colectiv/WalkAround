@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
@@ -7,6 +7,7 @@ import { addDays, dayKey, indexActivities, startOfDay } from '../dates';
 import type { CalendarActivity, CalendarReminderSettings, CalendarView } from '../model';
 import { createCalendarActivity, listCalendarActivities, updateCalendarReminders,
   type CreateCalendarActivity } from '../api/activities';
+import { subscribeToCalendarChanges } from '../liveCalendar';
 import ActivityDetailsModal from '../components/ActivityDetailsModal';
 import CreateActivityModal from '../components/CreateActivityModal';
 import type { ActivitySlot } from '../components/CreateActivityModal';
@@ -30,14 +31,14 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
   const [view, setView] = useState<CalendarView>('year');
   const [openedActivity, setOpenedActivity] = useState<CalendarActivity | null>(null);
   const [createSlot, setCreateSlot] = useState<ActivitySlot | null>(null);
-  const [personalActivities, setPersonalActivities] = useState<CalendarActivity[]>([]);
+  const [storedActivities, setStoredActivities] = useState<CalendarActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [reminderOverrides, setReminderOverrides] = useState<Record<string, CalendarReminderSettings>>({});
   const displayedActivities = useMemo(() => [
-    ...personalActivities, ...activities,
-  ], [personalActivities, activities]);
+    ...storedActivities, ...activities,
+  ], [storedActivities, activities]);
   const year = focusDate.getFullYear();
   const month = focusDate.getMonth();
   const day = focusDate.getDate();
@@ -62,16 +63,25 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
 
   useEffect(() => {
     if (!activityId || !startsAt || loading || loadError) return;
-    const match = personalActivities.find(activity => activity.id === activityId);
+    const match = storedActivities.find(activity => activity.id === activityId);
     if (match) setOpenedActivity(match);
-  }, [activityId, startsAt, personalActivities, loading, loadError]);
+  }, [activityId, startsAt, storedActivities, loading, loadError]);
+
+  useEffect(() => subscribeToCalendarChanges(() => setReloadKey(value => value + 1)), []);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') setReloadKey(value => value + 1);
+    });
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setLoadError(null);
     listCalendarActivities(startOfDay(range.first), addDays(range.last, 1))
-      .then(rows => { if (active) setPersonalActivities(rows); })
+      .then(rows => { if (active) setStoredActivities(rows); })
       .catch(() => { if (active) setLoadError('Could not load activities. Tap to retry.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -92,9 +102,9 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
 
   async function changeReminders(settings: CalendarReminderSettings) {
     if (!openedActivity) return;
-    if (personalActivities.some(activity => activity.id === openedActivity.id)) {
+    if (storedActivities.some(activity => activity.id === openedActivity.id)) {
       const saved = await updateCalendarReminders(openedActivity.id, settings);
-      setPersonalActivities(current => current.map(activity => activity.id === saved.id ? saved : activity));
+      setStoredActivities(current => current.map(activity => activity.id === saved.id ? saved : activity));
       setOpenedActivity(saved);
       return;
     }
@@ -104,7 +114,7 @@ export default function CalendarScreen({ activities = EMPTY_ACTIVITIES, onRemind
 
   async function saveActivity(activity: CreateCalendarActivity) {
     const saved = await createCalendarActivity(activity);
-    setPersonalActivities(current => [...current, saved]);
+    setStoredActivities(current => [...current, saved]);
     setCreateSlot(null);
     setReloadKey(value => value + 1);
   }

@@ -12,6 +12,7 @@ import { publishInboxChanged } from '../../notifications/liveInbox';
 import { getNotification, markNotificationRead, type InboxNotification } from '../../notifications/api/inbox';
 import { openNotificationTarget } from '../../notifications/navigation';
 import { environment } from '../../config/environment';
+import { publishCalendarChanged } from '../../calendar/liveCalendar';
 
 type Reminder = {
   type: 'EVENT_REMINDER';
@@ -124,7 +125,10 @@ export default function ReminderBanner() {
         return;
       }
       socket = new WebSocket(url);
-      socket.onopen = () => publishInboxChanged();
+      socket.onopen = () => {
+        publishInboxChanged();
+        publishCalendarChanged();
+      };
       socket.onmessage = event => {
         try {
           const signal = JSON.parse(event.data);
@@ -136,6 +140,10 @@ export default function ReminderBanner() {
             getNotification(id)
               .then(item => { if (!closed && !item.readAt) add({ ...item, type: 'INBOX_ARRIVAL' }); })
               .catch(() => { /* The inbox still refreshes if the item was deleted or unavailable. */ });
+            return;
+          }
+          if (signal?.type === 'CALENDAR_CHANGED') {
+            publishCalendarChanged();
             return;
           }
         } catch {
