@@ -179,6 +179,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { pendingLocation } = useLocalSearchParams<{ pendingLocation?: string }>();
+  const [locationMenuOpen, setLocationMenuOpen] = useState(false);
 
   function showTemporaryError(message: string) {
     setSendError(message);
@@ -864,9 +865,12 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       }}><Text style={styles.discardText}>Discard</Text></Pressable>
     </View>}
     <View style={styles.toolsRow}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Share my location"
+      <Pressable accessibilityRole="button" accessibilityLabel="Share location"
                  disabled={sending || Boolean(pending)}
-                 onPress={() => { void fetchAndSetCurrentLocation(); }}
+                 onPress={() => {
+                   Keyboard.dismiss();
+                   setLocationMenuOpen(true);
+                 }}
                  style={styles.toolButton}>
         <MapPin size={17} color={BLUE} /><Text style={styles.toolText}>Location</Text>
       </Pressable>
@@ -915,6 +919,35 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
         <Send size={19} color="#fff" />
       </Pressable>
     </View>
+    {locationMenuOpen && (
+        <View style={styles.locationMenuOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setLocationMenuOpen(false)} />
+          <View style={styles.locationMenu}>
+            <Text style={styles.locationMenuTitle}>Share Location</Text>
+
+            <Pressable style={styles.locationMenuItem} onPress={() => {
+              setLocationMenuOpen(false);
+              void fetchAndSetCurrentLocation();
+            }}>
+              <MapPin size={20} color={BLUE} />
+              <Text style={styles.locationMenuItemText}>Send my current location</Text>
+            </Pressable>
+
+            <View style={styles.locationMenuDivider} />
+
+            <Pressable style={styles.locationMenuItem} onPress={() => {
+              setLocationMenuOpen(false);
+              router.push({
+                pathname: '/map',
+                params: { pickingForGroup: group.id }
+              });
+            }}>
+              <Navigation size={20} color={BLUE} />
+              <Text style={styles.locationMenuItemText}>Choose on map</Text>
+            </Pressable>
+          </View>
+        </View>
+    )}
   </KeyboardAvoidingView>;
 }
 
@@ -1023,4 +1056,10 @@ const styles = StyleSheet.create({
   retryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 },
   retryText: { color: BLUE, fontWeight: '700' },
   discardText: { color: '#C51B2D', fontWeight: '700' },
+  locationMenuOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20, 36, 63, 0.4)', justifyContent: 'center', alignItems: 'center', zIndex: 200 },
+  locationMenu: { backgroundColor: '#fff', borderRadius: 20, width: 300, overflow: 'hidden', elevation: 10, shadowColor: '#14243f', shadowOpacity: 0.2, shadowRadius: 15, shadowOffset: { width: 0, height: 5 } },
+  locationMenuTitle: { padding: 16, fontSize: 16, fontWeight: '800', color: '#202632', borderBottomWidth: 1, borderBottomColor: '#E5EAF2' },
+  locationMenuItem: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 },
+  locationMenuItemText: { fontSize: 15, fontWeight: '600', color: '#263241' },
+  locationMenuDivider: { height: 1, backgroundColor: '#E5EAF2', marginHorizontal: 16 },
 });

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { ActivityIndicator, Animated, Keyboard, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSession } from '../login/components/SessionProvider';
 import MapInboxNotice from '../notifications/components/MapInboxNotice';
 import { useMapInboxNotice } from '../notifications/useMapInboxNotice';
-import { Bell, CloudSun, CalendarDays, Compass, LocateFixed, Menu, Minus, Plus, RotateCcw, Route, ShieldAlert, UserRound, MapPin, Search, Volume1, Volume2, VolumeX, X, Map as MapIcon, type LucideIcon, Pause, Share2 } from 'lucide-react-native';
+import {Bell, CloudSun, CalendarDays, Compass, LocateFixed, Menu, Minus, Plus, RotateCcw, Route, ShieldAlert, UserRound, MapPin, Search, Volume1, Volume2, VolumeX, X, Map as MapIcon, type LucideIcon, Pause, Share2, ArrowLeft} from 'lucide-react-native';
 import type { StyleSpecification } from 'maplibre-gl';
 import MapCanvas from './MapCanvas';
 import PoiFilters from './PoiFilters';
@@ -45,6 +45,8 @@ type PoiSearchResult = {
 };
 
 const SEARCH_HANDLE_HEIGHT = 34;
+
+const BLUE = '#0065EB';
 
 async function lookupPlaces(query: string, camera: { center: [number, number]; zoom: number }, signal: AbortSignal) {
   const params = new URLSearchParams({
@@ -209,6 +211,7 @@ export default function MapScreen() {
   useEffect(() => {
     currentCamera.current = camera;
   }, [camera]);
+  const { lat, lng, title, desc, pickingForGroup } = useLocalSearchParams<{ lat?: string; lng?: string; title?: string; desc?: string; pickingForGroup?: string }>();
   const [loading, setLoading] = useState(true);
   const [mapReady, setMapReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -939,6 +942,14 @@ export default function MapScreen() {
   const screenBottomOffset = (selectedPoi ? poiDetailsHeight : 0) + searchPanelOffset;
 
   return <View style={styles.screen}>
+    {pickingForGroup && (
+        <View style={[styles.pickingBanner, { paddingTop: Math.max(insets.top, 12) }]}>
+          <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.pickingBackBtn}>
+            <ArrowLeft size={20} color="#0065EB" />
+          </Pressable>
+          <Text style={styles.pickingBannerText}>Select a location to share</Text>
+        </View>
+    )}
     <View
         style={styles.map}
         onLayout={event => {
@@ -1167,13 +1178,15 @@ export default function MapScreen() {
           setPoiFilter(poi); setEventType(type); setSelectedPoi(null); mapEvents.clearSelection();
         }} />
       <View style={[styles.mapMenu, { top: Math.max(insets.top, 12) + 4 }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={menuOpen ? 'Close features menu' : 'Open features menu'}
-                   accessibilityState={{ expanded: menuOpen }}
-                   onPress={() => { dismissPopup(); setMenuOpen(open => !open); }}
-                   style={styles.menuButton}>
-          {menuOpen ? <X size={22} color="#0065EB" /> : <Menu size={22} color="#0065EB" />}
-        </Pressable>
-        {menuOpen && <View style={styles.menuPanel}>
+        {!pickingForGroup && (
+            <Pressable accessibilityRole="button" accessibilityLabel={menuOpen ? 'Close features menu' : 'Open features menu'}
+                       accessibilityState={{ expanded: menuOpen }}
+                       onPress={() => { dismissPopup(); setMenuOpen(open => !open); }}
+                       style={styles.menuButton}>
+              {menuOpen ? <X size={22} color="#0065EB" /> : <Menu size={22} color="#0065EB" />}
+            </Pressable>
+        )}
+        {menuOpen && !pickingForGroup && <View style={styles.menuPanel}>
           <Pressable accessibilityRole="button" onPress={() => { setMenuOpen(false); setFiltersOpen(true); }} style={styles.menuItem}>
             <SlidersHorizontal size={20} color="#0065EB" /><Text style={styles.menuItemText}>Map filters{poiFilter !== 'all' || eventType !== 'all' ? ' • Active' : ''}</Text>
           </Pressable>
@@ -1270,7 +1283,7 @@ export default function MapScreen() {
           onClose={() => setPoliceOpen(false)} />
       </View>}
 
-      <View style={[styles.tools, { top: Math.max(insets.top, 12) + 4 }]}>
+      <View style={[styles.tools, { top: Math.max(insets.top, 12) + 4 + (pickingForGroup ? 56 : 0) }]}>
         <Tool label="Zoom in" icon={Plus} disabled={!style || loading} onPress={() => map.current?.zoomBy(1)} />
         <Tool label="Zoom out" icon={Minus} disabled={!style || loading} onPress={() => map.current?.zoomBy(-1)} />
         <Tool label="Reset north" icon={Compass} disabled={!style || loading} onPress={() => map.current?.resetNorth()} />
@@ -1280,128 +1293,173 @@ export default function MapScreen() {
       </View>}
     </View>
     {selectedPoi && <View
-      onLayout={event => {
-        const h = event.nativeEvent.layout.height;
-        setPoiDetailsHeight(prev => (prev === h ? prev : h));
-      }}
-      style={[
-        styles.poiDetails,
-        compactSearchLayout && !mobileSearchExpanded && {
-          paddingBottom: Math.max(insets.bottom, 4) + SEARCH_HANDLE_HEIGHT + 4,
-        },
-      ]}>
-      <View style={styles.poiHeading}>
-        <Text accessibilityRole="header" style={styles.poiName}>{selectedPoi.name}</Text>
-        {poiCandidates.length > 1 && (
-          <View style={styles.poiPager} accessibilityRole="group" accessibilityLabel="Nearby POIs">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Previous nearby POI"
-              onPress={() => selectPoiCandidate(-1)}
-              style={styles.poiPagerButton}
-            >
-              <Text style={styles.poiPagerArrow}>‹</Text>
-            </Pressable>
-            <Text style={styles.poiPagerCount}>{poiCandidateIndex + 1}/{poiCandidates.length}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Next nearby POI"
-              onPress={() => selectPoiCandidate(1)}
-              style={styles.poiPagerButton}
-            >
-              <Text style={styles.poiPagerArrow}>›</Text>
-            </Pressable>
-          </View>
-        )}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {!!commentablePoiId(selectedPoi) && <Tool label="Comments" icon={MessageSquare} onPress={() => setCommentsPoi(selectedPoi)} />}
-          <Tool label="Share" icon={Share2} onPress={() => {
-            const destCoords = selectedPoi.coordinates || searchedLocation || camera.center;
-            const locData = JSON.stringify({
-              lat: destCoords[1],
-              lng: destCoords[0],
-              title: selectedPoi.name,
-              desc: selectedPoi.category || 'Map Location'
-            });
-            router.push({
-              pathname: '/trip-groups',
-              params: { pendingLocation: locData }
-            });
-            setSelectedPoi(null);
-            setSearchedLocation(null);
-            setCoordinateError(null);
-            setPoiResults([]);
-            setCoordinateQuery('');
-            mapEvents.clearSelection();
-          }} />
-          <Tool
-              label="Calculate Route"
-              icon={Route}
-              disabled={selectedPoi.id.startsWith('nearby-police:') && !selectedPoliceOrigin && !userLocation}
-              onPress={() => {
+        onLayout={event => {
+          const h = event.nativeEvent.layout.height;
+          setPoiDetailsHeight(prev => (prev === h ? prev : h));
+        }}
+        style={[
+          styles.poiDetails,
+          compactSearchLayout && !mobileSearchExpanded && {
+            paddingBottom: Math.max(insets.bottom, 4) + SEARCH_HANDLE_HEIGHT + 4,
+          },
+        ]}>
+
+      {pickingForGroup ? (
+          <View style={styles.pickingFooter}>
+            <View style={styles.pickingFooterTexts}>
+              <Text numberOfLines={1} style={styles.pickingFooterTitle}>{selectedPoi.name}</Text>
+              {selectedPoi.category ? <Text numberOfLines={1} style={styles.pickingFooterDesc}>{selectedPoi.category}</Text> : null}
+            </View>
+            <View style={styles.pickingFooterActions}>
+              <Pressable onPress={() => {
+                setSelectedPoi(null);
+                setSearchedLocation(null);
+                setCoordinateError(null);
+                setPoiResults([]);
+                setCoordinateQuery('');
+                mapEvents.clearSelection();
+              }} style={styles.cancelButton}>
+                <Text style={styles.cancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={() => {
                 const destCoords = selectedPoi.coordinates || searchedLocation || camera.center;
-                const policeStart = selectedPoi.id.startsWith('nearby-police:') ? selectedPoliceOrigin : null;
-                if (selectedPoi.id.startsWith('nearby-police:')) {
-                  setPoliceOpen(false);
-                  setRouteStops([]);
-                  setActiveSavedRouteId(null);
-                  setIsNavigating(false);
-                }
+                const locData = JSON.stringify({
+                  lat: destCoords[1],
+                  lng: destCoords[0],
+                  title: selectedPoi.name,
+                  desc: selectedPoi.category || 'Map Location'
+                });
+                router.push({
+                  pathname: '/trip-groups',
+                  params: { groupId: pickingForGroup, tab: 'chat', pendingLocation: locData }
+                });
                 setSelectedPoi(null);
-                setPoiCandidates([]);
-                poiCandidatesRef.current = [];
-                poiCandidateSignatureRef.current = '';
-                poiCandidateIndexRef.current = 0;
-                setPoiCandidateIndex(0);
-                setCoordinateQuery('');
-                setPoiResults([]);
                 setSearchedLocation(null);
                 setCoordinateError(null);
-                setRouteMode(true);
-                if (userLocation)
-                {
-                  setRouteStart({ lat: userLocation.coordinates[1], lng: userLocation.coordinates[0] });
-                }
-                else if (policeStart)
-                {
-                  setRouteStart({ lat: policeStart[1], lng: policeStart[0] });
-                }
-                else
-                {
-                  setRouteStart({ lat: camera.center[1], lng: camera.center[0] });
-                }
-                setRouteEnd({ lat: destCoords[1], lng: destCoords[0], name: selectedPoi.name });
-                setActiveRouteField(null);
-              }}
-          />
-          <Tool
-              label="Close place details"
-              icon={X}
-              onPress={() => {
-                setSelectedPoi(null);
-                setPoiCandidates([]);
-                poiCandidatesRef.current = [];
-                poiCandidateSignatureRef.current = '';
-                poiCandidateIndexRef.current = 0;
-                setPoiCandidateIndex(0);
-                setCoordinateQuery('');
                 setPoiResults([]);
-                setSearchedLocation(null);
-                setCoordinateError(null);
-              }}
-          />
-        </View>
-      </View>
-      <ScrollView style={styles.poiDescription}>
-        <Text style={styles.poiCategory}>{selectedPoi.category}</Text>
-        {selectedPoliceDistance !== undefined && <Text style={styles.poiMetadata}>
-          {policeDistance(selectedPoliceDistance)} straight-line from your searched position
-        </Text>}
-        {!!selectedPoi.sources && <Text style={styles.poiMetadata}>{selectedPoi.sources}</Text>}
-        {!!selectedPoi.attribution && <Text style={styles.poiMetadata}>{selectedPoi.attribution}</Text>}
-        {!!selectedPoi.licenses && <Text style={styles.poiMetadata}>{selectedPoi.licenses}</Text>}
-        {canHavePhotos(selectedPoi.id) && <PoiPhotos key={selectedPoi.id} poiId={selectedPoi.id} poiName={selectedPoi.name} />}
-      </ScrollView>
+                setCoordinateQuery('');
+                mapEvents.clearSelection();
+              }} style={[styles.confirmButton, { backgroundColor: '#0065EB' }]}>
+                <Text style={styles.confirmText}>Select</Text>
+              </Pressable>
+            </View>
+          </View>
+      ) : (
+          <View style={{ flex: 1 }}>
+            <View style={styles.poiHeading}>
+              <Text accessibilityRole="header" style={styles.poiName}>{selectedPoi.name}</Text>
+              {poiCandidates.length > 1 && (
+                  <View style={styles.poiPager} accessibilityRole="group" accessibilityLabel="Nearby POIs">
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Previous nearby POI"
+                        onPress={() => selectPoiCandidate(-1)}
+                        style={styles.poiPagerButton}
+                    >
+                      <Text style={styles.poiPagerArrow}>‹</Text>
+                    </Pressable>
+                    <Text style={styles.poiPagerCount}>{poiCandidateIndex + 1}/{poiCandidates.length}</Text>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Next nearby POI"
+                        onPress={() => selectPoiCandidate(1)}
+                        style={styles.poiPagerButton}
+                    >
+                      <Text style={styles.poiPagerArrow}>›</Text>
+                    </Pressable>
+                  </View>
+              )}
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {!!commentablePoiId(selectedPoi) && <Tool label="Comments" icon={MessageSquare} onPress={() => setCommentsPoi(selectedPoi)} />}
+                <Tool label="Share" icon={Share2} onPress={() => {
+                  const destCoords = selectedPoi.coordinates || searchedLocation || camera.center;
+                  const locData = JSON.stringify({
+                    lat: destCoords[1],
+                    lng: destCoords[0],
+                    title: selectedPoi.name,
+                    desc: selectedPoi.category || 'Map Location'
+                  });
+                  router.push({
+                    pathname: '/trip-groups',
+                    params: { pendingLocation: locData }
+                  });
+                  setSelectedPoi(null);
+                  setSearchedLocation(null);
+                  setCoordinateError(null);
+                  setPoiResults([]);
+                  setCoordinateQuery('');
+                  mapEvents.clearSelection();
+                }} />
+                <Tool
+                    label="Calculate Route"
+                    icon={Route}
+                    disabled={selectedPoi.id.startsWith('nearby-police:') && !selectedPoliceOrigin && !userLocation}
+                    onPress={() => {
+                      const destCoords = selectedPoi.coordinates || searchedLocation || camera.center;
+                      const policeStart = selectedPoi.id.startsWith('nearby-police:') ? selectedPoliceOrigin : null;
+                      if (selectedPoi.id.startsWith('nearby-police:')) {
+                        setPoliceOpen(false);
+                        setRouteStops([]);
+                        setActiveSavedRouteId(null);
+                        setIsNavigating(false);
+                      }
+                      setSelectedPoi(null);
+                      setPoiCandidates([]);
+                      poiCandidatesRef.current = [];
+                      poiCandidateSignatureRef.current = '';
+                      poiCandidateIndexRef.current = 0;
+                      setPoiCandidateIndex(0);
+                      setCoordinateQuery('');
+                      setPoiResults([]);
+                      setSearchedLocation(null);
+                      setCoordinateError(null);
+                      setRouteMode(true);
+                      if (userLocation)
+                      {
+                        setRouteStart({ lat: userLocation.coordinates[1], lng: userLocation.coordinates[0] });
+                      }
+                      else if (policeStart)
+                      {
+                        setRouteStart({ lat: policeStart[1], lng: policeStart[0] });
+                      }
+                      else
+                      {
+                        setRouteStart({ lat: camera.center[1], lng: camera.center[0] });
+                      }
+                      setRouteEnd({ lat: destCoords[1], lng: destCoords[0], name: selectedPoi.name });
+                      setActiveRouteField(null);
+                    }}
+                />
+                <Tool
+                    label="Close place details"
+                    icon={X}
+                    onPress={() => {
+                      setSelectedPoi(null);
+                      setPoiCandidates([]);
+                      poiCandidatesRef.current = [];
+                      poiCandidateSignatureRef.current = '';
+                      poiCandidateIndexRef.current = 0;
+                      setPoiCandidateIndex(0);
+                      setCoordinateQuery('');
+                      setPoiResults([]);
+                      setSearchedLocation(null);
+                      setCoordinateError(null);
+                    }}
+                />
+              </View>
+            </View>
+            <ScrollView style={styles.poiDescription}>
+              <Text style={styles.poiCategory}>{selectedPoi.category}</Text>
+              {selectedPoliceDistance !== undefined && <Text style={styles.poiMetadata}>
+                {policeDistance(selectedPoliceDistance)} straight-line from your searched position
+              </Text>}
+              {!!selectedPoi.sources && <Text style={styles.poiMetadata}>{selectedPoi.sources}</Text>}
+              {!!selectedPoi.attribution && <Text style={styles.poiMetadata}>{selectedPoi.attribution}</Text>}
+              {!!selectedPoi.licenses && <Text style={styles.poiMetadata}>{selectedPoi.licenses}</Text>}
+              {canHavePhotos(selectedPoi.id) && <PoiPhotos key={selectedPoi.id} poiId={selectedPoi.id} poiName={selectedPoi.name} />}
+            </ScrollView>
+          </View>
+      )}
     </View>}
 
     {commentsPoi && <PoiCommentsSheet key={`${commentsPoi.id}-${session?.user.id ?? 'guest'}`} poi={commentsPoi} onClose={() => setCommentsPoi(null)} />}
@@ -1411,7 +1469,7 @@ export default function MapScreen() {
         bottom: mobileSearchExpanded ? 0 : Math.max(insets.bottom, 4),
         maxHeight: Math.max(180, Math.min(440, windowHeight - Math.max(insets.top, 12) - 30)),
         paddingBottom: mobileSearchExpanded ? Math.max(insets.bottom, 8) : undefined,
-      } : { top: Math.max(insets.top, 12) + 1 }]}
+      } : { top: Math.max(insets.top, 12) + 1 + (pickingForGroup ? 56 : 0) }]}
           onLayout={event => setMobileSearchHeight(height => height === event.nativeEvent.layout.height ? height : event.nativeEvent.layout.height)}>
       {compactSearchLayout && <View style={[styles.mobileSearchHandle, mobileSearchExpanded && styles.mobileSearchHandleExpanded]}>
         <Pressable
@@ -1510,14 +1568,48 @@ export default function MapScreen() {
         </View>
     )}
 
-    <View style={[styles.bottomOverlayArea, { bottom: screenBottomOffset }]}>
-      {isSelectingLocation ? (
-          <View style={styles.actionButtonsRow}>
-            <Pressable style={styles.cancelButton} onPress={() => setIsSelectingLocation(false)}><Text style={styles.cancelText}>Cancel</Text></Pressable>
-            <Pressable style={styles.confirmButton} onPress={handleConfirmLocation}><Text style={styles.confirmText}>Confirm Location</Text></Pressable>
+    {!selectedPoi && !pickingForGroup && (
+        <>
+          <View style={[styles.bottomOverlayArea, { bottom: screenBottomOffset }]}>
+            {isSelectingLocation ? (
+                <View style={styles.actionButtonsRow}>
+                  <Pressable style={styles.cancelButton} onPress={() => setIsSelectingLocation(false)}><Text style={styles.cancelText}>Cancel</Text></Pressable>
+                  <Pressable style={styles.confirmButton} onPress={handleConfirmLocation}><Text style={styles.confirmText}>Confirm Location</Text></Pressable>
+                </View>
+            ) : (<DangerousZoneButton onPress={handleReportPress} />)}
           </View>
-      ) : (!selectedPoi && <DangerousZoneButton onPress={handleReportPress} />)}
-    </View>
+
+          <View style={[styles.coordinateBadge, { bottom: Math.max(insets.bottom, 12) + 10 }]}>
+            <MapPin size={13} color="#0065EB" />
+            <Text style={styles.coordinates}>{camera.center[1].toFixed(4)}, {camera.center[0].toFixed(4)} · z{camera.zoom.toFixed(1)}</Text>
+            {locating && <ActivityIndicator size="small" color="#0065EB" accessibilityLabel="Finding your location" />}
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Share this map location"
+                onPress={() => {
+                  const locData = JSON.stringify({
+                    lat: camera.center[1],
+                    lng: camera.center[0],
+                    title: 'Pinned Location',
+                    desc: `Lat: ${camera.center[1].toFixed(5)}, Lng: ${camera.center[0].toFixed(5)}`
+                  });
+                  router.push({
+                    pathname: '/trip-groups',
+                    params: { pendingLocation: locData }
+                  });
+                  setSearchedLocation(null);
+                  setCoordinateQuery('');
+                  setCoordinateError(null);
+                  setSelectedPoi(null);
+                }}
+                style={{ paddingHorizontal: 8, marginLeft: 4, borderLeftWidth: 1, borderLeftColor: '#E4EAF2' }}
+            >
+              <Share2 size={16} color="#0065EB" />
+            </Pressable>
+          </View>
+        </>
+    )}
+
     {reportLocation && (
         <DangerousZoneModal
             visible={zoneModalVisible}
@@ -1531,36 +1623,6 @@ export default function MapScreen() {
               console.log('Dangerous zone reported successfully!');
             }}
         />
-    )}
-    {!selectedPoi && (
-        <View style={[styles.coordinateBadge, { bottom: Math.max(insets.bottom, 12) + 10 }]}>
-          <MapPin size={13} color="#0065EB" />
-          <Text style={styles.coordinates}>{camera.center[1].toFixed(4)}, {camera.center[0].toFixed(4)} · z{camera.zoom.toFixed(1)}</Text>
-          {locating && <ActivityIndicator size="small" color="#0065EB" accessibilityLabel="Finding your location" />}
-          <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Share this map location"
-              onPress={() => {
-                const locData = JSON.stringify({
-                  lat: camera.center[1],
-                  lng: camera.center[0],
-                  title: 'Pinned Location',
-                  desc: `Lat: ${camera.center[1].toFixed(5)}, Lng: ${camera.center[0].toFixed(5)}`
-                });
-                router.push({
-                  pathname: '/trip-groups',
-                  params: { pendingLocation: locData }
-                });
-                setSearchedLocation(null);
-                setCoordinateQuery('');
-                setCoordinateError(null);
-                setSelectedPoi(null);
-              }}
-              style={{ paddingHorizontal: 8, marginLeft: 4, borderLeftWidth: 1, borderLeftColor: '#E4EAF2' }}
-          >
-            <Share2 size={16} color="#0065EB" />
-          </Pressable>
-        </View>
     )}
     <SavedRoutesModal
         visible={showSavedRoutes}
@@ -1695,4 +1757,12 @@ const styles = StyleSheet.create({
   arrivalAlertText: { color: '#ffffff', fontWeight: '700', fontSize: 16 },
   calculateRouteBtn: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#0065EB', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, marginTop: 12,},
   calculateRouteBtnText: {color: '#ffffff', fontWeight: '600', fontSize: 15,},
+  pickingBanner: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: '#EAF3FF', paddingBottom: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', zIndex: 50, borderBottomWidth: 1, borderBottomColor: '#B5D1FA', elevation: 5 },
+  pickingBackBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderRadius: 12, marginRight: 12 },
+  pickingBannerText: { flex: 1, color: BLUE, fontSize: 16, fontWeight: '700' },
+  pickingFooter: { position: 'absolute', left: 16, right: 16, bottom: 24, backgroundColor: '#fff', borderRadius: 16, padding: 12, elevation: 8, shadowColor: '#14243f', shadowOpacity: 0.2, shadowRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  pickingFooterTexts: { flex: 1 },
+  pickingFooterTitle: { fontSize: 16, fontWeight: '700', color: '#202632' },
+  pickingFooterDesc: { fontSize: 13, color: '#65758B', marginTop: 2 },
+  pickingFooterActions: { flexDirection: 'row', gap: 8, alignItems: 'center' },
 });
