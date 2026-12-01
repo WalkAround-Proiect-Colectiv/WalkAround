@@ -12,7 +12,7 @@ Each transfer has optional `fromStop` and `toStop` values of type `BusStopRespon
 
 These records form the JSON contract for the trip-planning controllers. Keep their field names and meanings stable when changing a provider or service implementation.
 
-Chat message responses include messageType and specialized objects based on the type: an image object for `IMAGE` messages, a video object for `VIDEO` messages, or a document object for `DOCUMENT` messages. `GroupChatImageResponse` and `GroupChatVideoResponse` supply short-lived signed URLs along with dimensions or durations; `GroupChatDocumentUrlResponse` provides a signed download link. The ImageKit file IDs and private key are never sent to clients. The original file name and size for documents are always included in the message metadata, while the optional captions for any media remain in the message body.
+Chat message responses include `messageType` and specialized objects based on the type: an image object for `IMAGE` messages, a video object for `VIDEO` messages, a document object for `DOCUMENT` messages, or a location object for `LOCATION` messages. `GroupChatImageResponse` and `GroupChatVideoResponse` supply short-lived signed URLs along with dimensions or durations; `GroupChatDocumentUrlResponse` provides a signed download link. `GroupChatLocationResponse` supplies the coordinates and optional text details to render a map pin. The ImageKit file IDs and private key are never sent to clients.
 
 Flight, Bus, Train, accommodation, and saved-plan requests accept `adults` from 1 to 9. Omitted `adults` defaults to 1 so earlier clients keep their behavior. Budgets are totals for the requested party, and each provider receives that party size for every priced leg or property-details request.
 
@@ -43,6 +43,7 @@ Flight, Bus, Train, accommodation, and saved-plan requests accept `adults` from 
 | `TripGroupInvitePreview` | Group name, expiry, and photo availability for an active invitation. The photo itself is fetched through a token-protected request. |
 | `GroupChatVideoResponse` | Signed URL for playback and video duration in seconds. |
 | `GroupChatDocumentUrlResponse` | Signed URL for downloading the document. |
+| `GroupChatLocationResponse` | Latitude, longitude, optional title and description for rendering a shared map location. |
 
 For `ROUND_TRIP`, `viewUrls` contains one search-page URL. For `TWO_ONE_WAY`, the first URL is for the outbound search and the second is for the return search. These URLs can point to a search page rather than the exact displayed offer. No DTO contains a booking token or a purchased-ticket record.
 

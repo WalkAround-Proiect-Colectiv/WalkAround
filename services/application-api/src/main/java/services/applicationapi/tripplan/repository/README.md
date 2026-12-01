@@ -23,3 +23,5 @@ V17 adds `JdbcGroupChatImageRepository` behind `GroupChatImageRepository`. A row
 V24 adds `trip_group_chat_documents` for `DOCUMENT` chat messages, which stores the original file name, content type, and file size in bytes. This table is joined in the JdbcGroupChatRepository queries so that every chat message fetch automatically projects the document metadata without requiring a separate database hit per document message.
 
 V27 adds `JdbcGroupChatVideoRepository` behind `GroupChatVideoRepository`. A row belongs to one `VIDEO` chat message and stores its private ImageKit file ID/path, content digest, and video duration. Like images, the video bytes remain in ImageKit, and the chat service inserts the video row alongside its message and outbox rows in a single database transaction.
+
+V32 adds `JdbcGroupChatLocationRepository` behind `GroupChatLocationRepository`. A row belongs to one `LOCATION` chat message and stores its latitude, longitude, title, and description. The chat service inserts the location row alongside its message and outbox rows in a single database transaction.

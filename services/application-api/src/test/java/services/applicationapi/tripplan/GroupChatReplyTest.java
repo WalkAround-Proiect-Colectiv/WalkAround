@@ -215,7 +215,7 @@ class GroupChatReplyTest {
     }
 
     private GroupChatMessageRequest request(UUID parent) {
-        return new GroupChatMessageRequest(messageId, "Answer", "TEXT", null, parent, null);
+        return new GroupChatMessageRequest(messageId, "Answer", "TEXT", null, parent);
     }
 
     private GroupChatMessage child(String type) {

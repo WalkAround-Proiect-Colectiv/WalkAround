@@ -22,4 +22,6 @@ V16 adds a `message_type` to chat messages and poll, option, and vote tables. Th
 
 V17 adds `IMAGE` to chat message types and permits an empty body for image-only messages. `GroupChatImage` projects a one-to-one metadata row with the ImageKit file ID/path, SHA-256 digest, and JPEG dimensions. Group deletion cascades through the chat tables; ImageKit media is separate and requires its own lifecycle cleanup.
 
-V27 adds `VIDEO` to chat message types and creates the trip_group_chat_videos table, which stores the ImageKit file ID, path, content digest, and duration. V24 adds `DOCUMENT` to message types and creates trip_group_chat_documents for storing the file name, content type, and size. Document metadata is fetched alongside the main message row. Deleting a group cascades to all these tables, but cleaning up the actual video and document files from ImageKit requires a separate process.
+V27 adds `VIDEO` to chat message types and creates the `trip_group_chat_videos` table, which stores the ImageKit file ID, path, content digest, and duration. V24 adds `DOCUMENT` to message types and creates `trip_group_chat_documents` for storing the file name, content type, and size.
+
+V32 adds `LOCATION` to message types and creates the `trip_group_chat_locations` table for storing the latitude, longitude, title, and description. Location metadata is fetched alongside the main message row. Deleting a group cascades to all these tables, but cleaning up the actual video and document files from ImageKit requires a separate process.
