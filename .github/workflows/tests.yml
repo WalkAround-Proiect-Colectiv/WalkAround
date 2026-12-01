@@ -39,16 +39,16 @@ jobs:
       IMAGEKIT_PRIVATE_KEY: ''
       POI_IMAGEKIT_PRIVATE_KEY: ''
       GOOGLE_CLIENT_IDS: ''
-      PLACE_SEARCH_BASE_URL: http://127.0.0.1:1
-      GEONAMES_BASE_URL: http://127.0.0.1:1
-      SERP_API_BASE_URL: http://127.0.0.1:1
-      SCRAPPA_BASE_URL: http://127.0.0.1:1
-      BILO_BASE_URL: http://127.0.0.1:1
-      FRANKFURTER_BASE_URL: http://127.0.0.1:1
-      TRAVEL_RISK_API_BASE_URL: http://127.0.0.1:1
-      CURRENTS_API_BASE_URL: http://127.0.0.1:1
-      OPEN_METEO_BASE_URL: http://127.0.0.1:1
-      OPEN_METEO_ARCHIVE_BASE_URL: http://127.0.0.1:1
+      PLACE_SEARCH_BASE_URL: https://127.0.0.1:1
+      GEONAMES_BASE_URL: https://127.0.0.1:1
+      SERP_API_BASE_URL: https://127.0.0.1:1
+      SCRAPPA_BASE_URL: https://127.0.0.1:1
+      BILO_BASE_URL: https://127.0.0.1:1
+      FRANKFURTER_BASE_URL: https://127.0.0.1:1
+      TRAVEL_RISK_API_BASE_URL: https://127.0.0.1:1
+      CURRENTS_API_BASE_URL: https://127.0.0.1:1
+      OPEN_METEO_BASE_URL: https://127.0.0.1:1
+      OPEN_METEO_ARCHIVE_BASE_URL: https://127.0.0.1:1
       TTS_BASE_URL: http://127.0.0.1:1
 
     steps:
