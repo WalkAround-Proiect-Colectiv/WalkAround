@@ -1,7 +1,6 @@
-import { getSession, refreshSession } from '../../login/api/session';
+import { authenticatedFetch } from '../../login/api/session';
 import { environment } from '../../config/environment';
-import type { DangerousZoneRequestPayload } from '../dangerousZone.types';
-import type { DangerousZoneHeatmapResponse } from '../dangerousZone.types';
+import type { DangerousZoneHeatmapResponse, DangerousZoneRequestPayload } from '../dangerousZone.types';
 import { requestDangerousZonesHeatmap } from './dangerousZoneHeatmap';
 
 function requireApiBaseUrl(): string {
@@ -13,17 +12,10 @@ function requireApiBaseUrl(): string {
 
 export async function reportDangerousZone(payload: DangerousZoneRequestPayload): Promise<void> {
     const apiBaseUrl = requireApiBaseUrl();
-    let session = getSession();
-    if (!session || Date.parse(session.expiresAt) <= Date.now() + 30000)
-    {
-        session = await refreshSession();
-    }
-    if (!session) throw new Error('Please sign in again.');
-    const response = await fetch(`${apiBaseUrl}/api/v1/dangerous-zones`, {
+    const response = await authenticatedFetch(`${apiBaseUrl}/api/v1/dangerous-zones`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session.accessToken}`
         },
         body: JSON.stringify(payload)
     });
@@ -34,5 +26,5 @@ export async function reportDangerousZone(payload: DangerousZoneRequestPayload):
 }
 
 export async function fetchDangerousZonesHeatmap(): Promise<DangerousZoneHeatmapResponse[]> {
-    return requestDangerousZonesHeatmap(environment.apiBaseUrl);
+    return requestDangerousZonesHeatmap(environment.apiBaseUrl, authenticatedFetch);
 }

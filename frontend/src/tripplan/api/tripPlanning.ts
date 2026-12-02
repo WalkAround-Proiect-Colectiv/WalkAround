@@ -1,5 +1,6 @@
 import { environment } from '../../config/environment';
-import { getSession, refreshSession } from '../../login/api/session';
+import { ApiError } from '../../login/api/http';
+import { authenticatedFetch } from '../../login/api/session';
 
 export interface CitySuggestion {
   name: string;
@@ -429,24 +430,12 @@ async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new Error('The trip planner is not configured yet.');
   }
 
-  let session = getSession();
-  if (!session || Date.parse(session.expiresAt) <= Date.now() + 30_000) {
-    session = await refreshSession();
-  }
-  if (!session) {
-    throw new Error('Please sign in to plan your trip.');
-  }
-
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 90_000);
 
   try {
-    const headers = new Headers(init.headers);
-    headers.set('Authorization', `Bearer ${session.accessToken}`);
-
-    const response = await fetch(`${environment.apiBaseUrl}${path}`, {
+    const response = await authenticatedFetch(`${environment.apiBaseUrl}${path}`, {
       ...init,
-      headers,
       signal: controller.signal,
     });
 
@@ -460,6 +449,9 @@ async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
 
     return await response.json() as T;
   } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      throw new Error('Your session has expired. Please sign in again.');
+    }
     if (controller.signal.aborted) {
       throw new Error('The request took too long. Please try again.');
     }

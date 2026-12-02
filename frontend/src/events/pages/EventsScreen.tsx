@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { ArrowLeft, CalendarX, MapPin, RotateCcw } from 'lucide-react-native';
-import { useSession } from '../../login/components/SessionProvider';
 import EventCard, { type EventCardItem } from '../components/EventCard';
 import {
   getInterests, getNearbyEvents, markInterest, unmarkInterest,
@@ -55,7 +54,6 @@ function fromInterest(interest: EventInterest): EventCardItem {
 export default function EventsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { session, ready } = useSession();
   const params = useLocalSearchParams<{ lat?: string; lng?: string }>();
   const mapLat = Number(firstParam(params.lat));
   const mapLng = Number(firstParam(params.lng));
@@ -89,11 +87,8 @@ export default function EventsScreen() {
     }
   }, []);
 
-  const signedIn = Boolean(session);
-
   // State changes only in promise callbacks, and a newer load ignores older responses.
   useEffect(() => {
-    if (!signedIn) return;
     let active = true;
     currentPosition(mapLat, mapLng)
       .then(async where => {
@@ -106,12 +101,12 @@ export default function EventsScreen() {
       .catch(error => { if (active) setNearbyError(message(error)); })
       .finally(() => { if (active) setLoadingNearby(false); });
     return () => { active = false; };
-  }, [signedIn, mapLat, mapLng, attempt]);
+  }, [mapLat, mapLng, attempt]);
 
   // Coming back from the details screen may have changed which events are marked.
   useFocusEffect(useCallback(() => {
-    if (signedIn) loadInterests();
-  }, [signedIn, loadInterests]));
+    loadInterests();
+  }, [loadInterests]));
 
   const interestedKeys = new Map((interests ?? []).map(interest => [interest.eventKey, interest]));
 
@@ -135,9 +130,6 @@ export default function EventsScreen() {
   function open(localityKey: string, eventKey: string) {
     router.push({ pathname: '/events/details', params: { localityKey, eventKey } });
   }
-
-  if (!ready) return <View style={styles.center}><ActivityIndicator color={BLUE} /></View>;
-  if (!session) return <Redirect href="/login" />;
 
   const nearbyItems = (nearby?.events ?? []).map(event => {
     const interest = interestedKeys.get(event.key);

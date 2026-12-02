@@ -4,9 +4,17 @@
 
 Quoted replies add an optional `replyToMessageId` to text/poll JSON and image multipart sends. The client sends only the captured parent identity; authenticated API responses and live events provide `replyTo` display metadata. `chatReplies.ts` contains the bounded local composer preview, compatible socket metadata parser, and parent-request mapping used by focused Node tests. An absent quote remains compatible with existing messages and events.
 
+Document, video, and location messages also support the optional `replyToMessageId` parameter. `sendGroupChatDocument`, `sendGroupChatVideo`, and `sendGroupChatLocation` accept an optional replyTo parameter and append its messageId to their requests. The backend validates the parent within the group and saves the association, while the chat preview and response mappers include the media or location type just as they do for image or poll quotes.
+
 `loadReplyHistory` searches loaded messages first, then walks earlier sequence-cursor pages until the quoted message is found. The screen supplies the authenticated page loader and an activity check so cancellation or leaving the chat stops further requests. Exhausted history and non-advancing cursors raise visible navigation errors rather than looping; no new endpoint or message data is needed.
 
 `sendGroupChatImage` posts a JPEG/PNG with optional caption and the same retry UUID through multipart HTTP. Web uses the picker `File`; native uses its local URI. This request uses a 60-second timeout through the shared authenticated HTTP helper; other requests keep the 15-second default. The backend uploads privately to ImageKit, then saves the chat message and outbox event. `getGroupChatImageUrl` refreshes a signed display URL if an image fails to load; ImageKit credentials stay on the backend.
+
+`sendGroupChatVideo` posts an MP4 file, an optional caption, and a retry UUID through multipart HTTP. Similar to images, it distinguishes between web File and native URI inputs and employs the extended 60-second timeout for large media handling. The backend performs validation and private ImageKit upload before storing the database record. If a video fails to load due to URL expiry, getGroupChatVideoUrl refreshes its signed URL securely.
+
+`sendGroupChatDocument` uploads a document (PDF, TXT, DOCX, CSV up to 5 MB) via multipart HTTP, carrying the file, caption, and retry UUID. Expo Document Picker provides the asset inputs across platforms, while the 60-second HTTP timeout accommodates larger uploads. The backend manages the secure ImageKit upload and persists the file name, size, and content type. A client fetches getGroupChatDocumentUrl to obtain a short-lived signed link for safe download.
+
+`sendGroupChatLocation` posts the latitude, longitude, optional title, description, and retry UUID via an authenticated JSON HTTP request. It bypasses ImageKit entirely, allowing the backend to store the location metadata directly in the database within the main transaction.
 
 The same client also creates poll messages, maintains one current choice per account, allows changing it while the poll is open, closes a creator-owned poll, and fetches event cursors/pages. Message sequence tracks chat bubble order; event sequence tracks both new bubbles and updates to existing polls. Vote and close responses return the updated poll, including the current user's selected option.
 

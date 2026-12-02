@@ -1,5 +1,4 @@
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Redirect } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
 import { useEventDetailsScreen } from '../../hooks/useEventDetailsScreen';
@@ -119,18 +118,6 @@ export function EventDetailsView({ vm }: { vm: EventDetailsScreenViewModel }) {
  */
 export default function EventDetailsScreen() {
   const vm = useEventDetailsScreen();
-
-  if (!vm.ready) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={BLUE} />
-      </View>
-    );
-  }
-  if (!vm.session) {
-    return <Redirect href="/login" />;
-  }
-
   return <EventDetailsView vm={vm} />;
 }
 

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { ExternalLink, MapPin, Star } from 'lucide-react-native';
+import { ExternalLink, MapPin, Star, Share2 } from 'lucide-react-native';
 import type { PlaceRecommendation } from '../api/tripPlanning';
+import { useRouter } from 'expo-router';
 
 const BLUE = '#0065EB';
 const INK = '#202632';
@@ -22,6 +23,7 @@ function safeHttpsUrl(value: string | null): string | null {
 export default function PlaceRecommendationCard({ place }: { place: PlaceRecommendation }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
+  const router = useRouter();
   const imageUrl = safeHttpsUrl(place.imageUrl);
   const websiteUrl = safeHttpsUrl(place.websiteUrl);
   const mapsUrl = safeHttpsUrl(place.mapsUrl);
@@ -70,6 +72,24 @@ export default function PlaceRecommendationCard({ place }: { place: PlaceRecomme
           <Text style={styles.websiteButtonText}>Website</Text>
           <ExternalLink size={14} color={BLUE} />
         </Pressable>}
+        {place.latitude != null && place.longitude != null && (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Share ${place.name}`}
+                       onPress={() => {
+                         const locData = JSON.stringify({
+                           lat: place.latitude,
+                           lng: place.longitude,
+                           title: place.name,
+                           desc: place.category || place.address || 'Recommendation'
+                         });
+                         router.push({
+                           pathname: '/trip-groups',
+                           params: { pendingLocation: locData }
+                         });
+                       }} style={styles.websiteButton}>
+              <Text style={styles.websiteButtonText}>Share</Text>
+              <Share2 size={14} color={BLUE} />
+            </Pressable>
+        )}
       </View>
       {linkError && <Text accessibilityRole="alert" style={styles.error}>{linkError}</Text>}
     </View>
