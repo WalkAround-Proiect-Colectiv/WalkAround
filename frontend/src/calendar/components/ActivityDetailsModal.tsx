@@ -59,7 +59,7 @@ export default function ActivityDetailsModal({ activity, reminders, onChangeRemi
               trackColor={{ false: '#CBD5E1', true: '#91BEFF' }} thumbColor={reminders.inApp ? '#0065EB' : '#F8FAFC'} />
           </View>
           <View style={styles.setting}>
-            <Mail size={18} color="#0065EB" /><Text style={styles.settingText}>Email (coming soon)</Text>
+            <Mail size={18} color="#0065EB" /><Text style={styles.settingText}>Email reminders</Text>
             <Switch value={reminders.email} disabled={saving} onValueChange={email => { void change({ ...reminders, email }); }}
               trackColor={{ false: '#CBD5E1', true: '#91BEFF' }} thumbColor={reminders.email ? '#0065EB' : '#F8FAFC'} />
           </View>

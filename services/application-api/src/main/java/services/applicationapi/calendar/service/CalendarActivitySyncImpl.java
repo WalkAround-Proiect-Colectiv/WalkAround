@@ -38,7 +38,7 @@ public class CalendarActivitySyncImpl implements CalendarActivitySync {
         if (!result.changed()) return;
 
         CalendarSyncedActivity saved = result.activity();
-        reminders.synchronize(reminderDraft(saved), saved.notifyInApp());
+        reminders.synchronize(reminderDraft(saved), saved.notifyInApp(), saved.notifyEmail());
         changes.append(saved.userId());
         log.info("Synchronized calendar activity {} from {} for user {}",
                 saved.sourceActivityId(), saved.source(), saved.userId());
@@ -49,7 +49,7 @@ public class CalendarActivitySyncImpl implements CalendarActivitySync {
     public void remove(UUID userId, String source, String sourceActivityId) {
         validateIdentity(userId, source, sourceActivityId);
         activities.remove(userId, source, sourceActivityId).ifPresent(removed -> {
-            reminders.synchronize(reminderDraft(removed), false);
+            reminders.synchronize(reminderDraft(removed), false, false);
             changes.append(userId);
             log.info("Removed calendar activity {} from {} for user {}", sourceActivityId, source, userId);
         });

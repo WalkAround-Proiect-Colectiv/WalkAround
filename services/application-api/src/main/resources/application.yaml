@@ -70,6 +70,15 @@ app:
       offsets: ${CALENDAR_REMINDER_OFFSETS:PT1H,P1D}
       poll-interval: ${CALENDAR_REMINDER_POLL_INTERVAL:PT1M}
       batch-size: ${CALENDAR_REMINDER_BATCH_SIZE:50}
+    mail:
+      api-key: ${MAILJET_API_KEY:}
+      api-secret-key: ${MAILJET_API_SECRET_KEY:}
+      from-email: ${MAILJET_FROM_EMAIL:}
+      from-name: ${MAILJET_FROM_NAME:WalkAround}
+      base-url: ${MAILJET_BASE_URL:https://api.mailjet.com}
+      timeout: ${MAILJET_TIMEOUT:PT10S}
+      poll-interval: ${CALENDAR_MAIL_POLL_INTERVAL:PT1M}
+      batch-size: ${CALENDAR_MAIL_BATCH_SIZE:50}
   notifications:
     inbox:
       topic: ${INBOX_NOTIFICATION_TOPIC:notification-inbox-topic}
