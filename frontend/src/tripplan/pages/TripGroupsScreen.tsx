@@ -15,6 +15,8 @@ import {
 } from '../api/tripGroups';
 import type { SavedTripPlan } from '../api/tripPlanning';
 import { subscribeToGroupPlanSaves } from '../api/groupPlanNotifications';
+import DirectInvitePanel from '../components/DirectInvitePanel';
+import ReceivedGroupInvitations from '../components/ReceivedGroupInvitations';
 
 const BLUE = '#0065EB';
 
@@ -233,6 +235,9 @@ export default function TripGroupsScreen() {
           </Pressable>)}
       </>}
 
+      {!groupId && !busy && <ReceivedGroupInvitations
+        onJoined={(joinedId) => router.push({ pathname: '/trip-groups', params: { groupId: joinedId } })} />}
+
       {selected && !busy && <>
         <Pressable accessibilityRole="button" onPress={() => router.push({
           pathname: '/trip-groups', params: { groupId: selected.id, tab: 'plan' },
@@ -312,6 +317,7 @@ export default function TripGroupsScreen() {
             </Pressable>}
           </View>)}
         </View>}
+        {selected.memberRole === 'ADMIN' && <DirectInvitePanel key={selected.id} groupId={selected.id} />}
       </>}
     </ScrollView>
     {selected && !busy && <Pressable accessibilityRole="button" accessibilityLabel="Open group chat"

@@ -12,7 +12,7 @@ For example, a feature could publish a draft with `source = "trip_plans"`, `sour
 
 ## Deep links
 
-The stored target is a route **key** and string parameter map, never an absolute URL or arbitrary path. The frontend's `notifications/navigation.ts` registry validates parameters and maps known keys to internal Expo Router routes. Unknown keys remain visible in the inbox but cannot navigate until the client supports them. Currently registered keys are `trip_group` (`groupId`), `group_plan` (`groupId`, `planId`), and `event` (`eventKey`, `localityKey`). Adding a feature destination requires a new frontend registry entry, without changing the backend inbox schema or writer interface.
+The stored target is a route **key** and string parameter map, never an absolute URL or arbitrary path. The frontend's `notifications/navigation.ts` registry validates parameters and maps known keys to internal Expo Router routes. Unknown keys remain visible in the inbox but cannot navigate until the client supports them. Currently registered keys are `trip_group` (`groupId`), `group_plan` (`groupId`, `planId`), `event` (`eventKey`, `localityKey`), `calendar_activity` (`activityId`, `startsAt`) and `trip_group_invite` (`invitationId`). Adding a feature destination requires a new frontend registry entry, without changing the backend inbox schema or writer interface.
 
 ## API and storage
 

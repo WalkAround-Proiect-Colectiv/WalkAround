@@ -38,6 +38,14 @@ Controllers delegate to service interfaces. The `exceptionhandlers` package cont
 | `GET /api/trip-plan-groups/{id}/invitations` | Authenticated group admin | Recent invitation metadata, without tokens. |
 | `DELETE /api/trip-plan-groups/{id}/invitations/{invitationId}` | Authenticated group admin | `204 No Content`; an active invitation is revoked. |
 | `POST /api/trip-plan-groups/invitations/preview` | Authenticated user and JSON `{"token":"..."}` | Group name, expiry, and picture availability for an active invitation. |
+| `POST /api/trip-plan-groups/{id}/direct-invitations` | Group admin and JSON `{"username":"..."}` | `201 Created` with the waiting invitation; sends the invited user an inbox notification. `404` unknown username, `409` member, self, already invited or too many waiting. |
+| `GET /api/trip-plan-groups/{id}/direct-invitations` | Group admin | Invitations by username that are waiting for an answer. |
+| `DELETE /api/trip-plan-groups/{id}/direct-invitations/{inviteId}` | Group admin | `204 No Content`; a waiting invitation is cancelled. |
+| `GET /api/trip-plan-groups/{id}/invite-candidates?query=da` | Group admin | Up to 8 users whose username starts with the text, excluding members. |
+| `GET /api/trip-group-direct-invitations` | Authenticated user | Their invitations waiting for an answer. |
+| `GET /api/trip-group-direct-invitations/{inviteId}` | The invited user | One invitation with its status; `404` for anyone else. |
+| `POST /api/trip-group-direct-invitations/{inviteId}/accept` | The invited user | Joins as `MEMBER` and returns the group; `409` when no longer available. |
+| `POST /api/trip-group-direct-invitations/{inviteId}/decline` | The invited user | `204 No Content`. |
 | `POST /api/trip-plan-groups/invitations/picture` | Authenticated user and JSON `{"token":"..."}` | Group JPEG for an active invitation with a photo; `404` for an unavailable invite or absent photo. |
 | `POST /api/trip-plan-groups/invitations/accept` | Authenticated user and JSON `{"token":"..."}` | Joined `TripGroupResponse` after one-use acceptance. |
 | `POST /api/trip-plan-groups/{id}/chat/messages` | Group member and JSON `{"messageId":"<client UUID>","body":"Hello"}` | `201 Created` and the saved message; retry with the same UUID and body returns the same message. |
