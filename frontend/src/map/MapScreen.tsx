@@ -9,6 +9,7 @@ import {Bell, CloudSun, CalendarDays, Compass, LocateFixed, Menu, Minus, Plus, R
 import type { StyleSpecification } from 'maplibre-gl';
 import MapCanvas from './MapCanvas';
 import PoiFilters from './PoiFilters';
+import PoiDetails from './PoiDetails';
 import PoiPhotos from '../poiimages/components/PoiPhotos';
 import { canHavePhotos } from '../poiimages/limits';
 import type { PoiFilter, EventTypeFilter } from './filters';

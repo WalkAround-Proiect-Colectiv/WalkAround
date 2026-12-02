@@ -37,7 +37,7 @@ public class JdbcCalendarReminderRepository implements CalendarReminderRepositor
     }
 
     @Override
-    public void insert(CalendarReminderDraft draft, long offsetSeconds, Instant dueAt) {
+    public void insert(CalendarReminderDraft draft, long offsetSeconds, Instant dueAt, boolean inApp, boolean email) {
         var params = new MapSqlParameterSource()
                 .addValue("id", UUID.randomUUID())
                 .addValue("userId", draft.userId())
@@ -48,14 +48,16 @@ public class JdbcCalendarReminderRepository implements CalendarReminderRepositor
                 .addValue("targetKey", draft.target().key())
                 .addValue("targetParams", mapper.writeValueAsString(draft.target().params()))
                 .addValue("offsetSeconds", offsetSeconds)
-                .addValue("dueAt", Timestamp.from(dueAt));
+                .addValue("dueAt", Timestamp.from(dueAt))
+                .addValue("sendInApp", inApp)
+                .addValue("sendEmail", email);
 
         jdbc.update("""
                 INSERT INTO calendar_reminder_schedules
                     (id, user_id, source, source_activity_id, activity_title, starts_at,
-                     target_key, target_params, offset_seconds, due_at)
+                     target_key, target_params, offset_seconds, due_at, send_in_app, send_email)
                 VALUES (:id, :userId, :source, :sourceActivityId, :title, :startsAt,
-                        :targetKey, CAST(:targetParams AS jsonb), :offsetSeconds, :dueAt)
+                        :targetKey, CAST(:targetParams AS jsonb), :offsetSeconds, :dueAt, :sendInApp, :sendEmail)
                 ON CONFLICT (user_id, source, source_activity_id, starts_at, offset_seconds) DO NOTHING
                 """, params);
     }
@@ -68,7 +70,7 @@ public class JdbcCalendarReminderRepository implements CalendarReminderRepositor
 
         return jdbc.query("""
                 SELECT id, user_id, source, source_activity_id, activity_title, starts_at,
-                       target_key, target_params, offset_seconds
+                       target_key, target_params, offset_seconds, send_in_app, send_email
                 FROM calendar_reminder_schedules
                 WHERE processed_at IS NULL AND due_at <= :now
                 ORDER BY due_at, id
@@ -83,7 +85,9 @@ public class JdbcCalendarReminderRepository implements CalendarReminderRepositor
                 rs.getTimestamp("starts_at").toInstant(),
                 rs.getLong("offset_seconds"),
                 new NotificationTarget(rs.getString("target_key"),
-                        mapper.readValue(rs.getString("target_params"), PARAMS_TYPE))
+                        mapper.readValue(rs.getString("target_params"), PARAMS_TYPE)),
+                rs.getBoolean("send_in_app"),
+                rs.getBoolean("send_email")
         ));
     }
 

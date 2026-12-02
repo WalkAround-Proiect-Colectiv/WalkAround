@@ -73,7 +73,11 @@ class PoiCommentFlowIntegrationTest {
         jdbc.execute("CREATE TABLE IF NOT EXISTS places.published_pois(id uuid PRIMARY KEY)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS places.published_osm_references(poi_id uuid NOT NULL, value text NOT NULL)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS osm.features(osm_type text, osm_id bigint, kind text, minzoom integer)");
-        jdbc.execute("TRUNCATE poi_comment_subjects, users, places.published_pois, places.published_osm_references, osm.features CASCADE");
+        jdbc.execute("DELETE FROM poi_comment_subjects");
+        jdbc.execute("DELETE FROM users");
+        jdbc.execute("DELETE FROM places.published_osm_references");
+        jdbc.execute("DELETE FROM places.published_pois");
+        jdbc.execute("DELETE FROM osm.features");
         jdbc.execute("INSERT INTO osm.features VALUES ('N', 123, 'poi', 15)");
         alice = user(UUID.randomUUID(), "Alice");
         bob = user(UUID.randomUUID(), "Bob");
@@ -85,10 +89,10 @@ class PoiCommentFlowIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT to_regclass('poi_images')::text", String.class)).isEqualTo("poi_images");
         assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE version IN ('18', '19') ORDER BY version", String.class))
                 .containsExactly("18", "19");
-        mvc.perform(get("/api/poi-comments").param("poiId", "osm:n/123"))
+        mvc.perform(get("/api/poi-comments").header("Authorization", alice).param("poiId", "osm:n/123"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
         String id = createComment();
-        mvc.perform(get("/api/poi-comments").param("poiId", "osm:n/123"))
+        mvc.perform(get("/api/poi-comments").header("Authorization", alice).param("poiId", "osm:n/123"))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.items[0].body").value("Entrance on the left"))
                 .andExpect(jsonPath("$.items[0].authorName").value("Alice"));
@@ -96,7 +100,7 @@ class PoiCommentFlowIntegrationTest {
                 .contentType("application/json").content("{\"body\":\"Updated tip\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.body").value("Updated tip"));
         mvc.perform(delete("/api/poi-comments/" + id).header("Authorization", alice)).andExpect(status().isNoContent());
-        mvc.perform(get("/api/poi-comments").param("poiId", "osm:n/123"))
+        mvc.perform(get("/api/poi-comments").header("Authorization", alice).param("poiId", "osm:n/123"))
                 .andExpect(jsonPath("$.items").isEmpty());
     }
 
@@ -108,7 +112,7 @@ class PoiCommentFlowIntegrationTest {
         mvc.perform(post("/api/poi-comments").header("Authorization", alice).contentType("application/json")
                 .content("{\"poiId\":\"selected-coordinate\",\"body\":\"Tip\"}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/poi-comments").param("poiId", "osm:n/999"))
+        mvc.perform(get("/api/poi-comments").header("Authorization", alice).param("poiId", "osm:n/999"))
                 .andExpect(status().isNotFound());
         String id = createComment();
         mvc.perform(put("/api/poi-comments/" + id).header("Authorization", bob)

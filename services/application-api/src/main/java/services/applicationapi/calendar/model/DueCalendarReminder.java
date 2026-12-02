@@ -12,6 +12,8 @@ public record DueCalendarReminder(
         String title,
         Instant startsAt,
         long offsetSeconds,
-        NotificationTarget target
+        NotificationTarget target,
+        boolean sendInApp,
+        boolean sendEmail
 ) {
 }

@@ -115,7 +115,7 @@ public class CalendarActivityServiceImpl implements CalendarActivityService {
                 activity.userId(), activity.source(), activity.sourceActivityId(), activity.title(),
                 activity.startsAt(), new NotificationTarget("calendar_activity", Map.of(
                         "activityId", activity.id().toString(), "startsAt", activity.startsAt().toString()))
-        ), activity.notifyInApp());
+        ), activity.notifyInApp(), activity.notifyEmail());
         changes.append(userId);
         log.debug("Updated reminders for calendar activity {} belonging to user {}", id, userId);
         return CalendarActivityResponse.from(activity);
@@ -132,7 +132,7 @@ public class CalendarActivityServiceImpl implements CalendarActivityService {
                 activity.userId(), "calendar_manual", activity.id().toString(), activity.title(),
                 activity.startsAt(), new NotificationTarget("calendar_activity", Map.of(
                         "activityId", activity.id().toString(), "startsAt", activity.startsAt().toString()))
-        ), activity.notifyInApp());
+        ), activity.notifyInApp(), activity.notifyEmail());
     }
 
     private boolean tooLong(Instant start, Instant end, Duration maximum) {
