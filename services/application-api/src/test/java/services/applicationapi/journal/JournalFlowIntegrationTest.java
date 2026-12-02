@@ -123,17 +123,21 @@ class JournalFlowIntegrationTest {
     }
 
     @Test
-    void invalidDatesDescriptionsCatalogAndMissingImportChoicesAreRejected() throws Exception {
-        for (String invalid : List.of("past", "end", "description", "country")) {
+    void historicalDatesAreAcceptedAndInvalidInputsAreRejected() throws Exception {
+        for (String invalid : List.of("end", "description", "country")) {
             var input = input(UUID.randomUUID());
             switch (invalid) {
-                case "past" -> input.put("startDate", "2028-02-27");
                 case "end" -> input.put("endDate", "2028-02-27");
                 case "description" -> input.put("description", " ");
                 case "country" -> input.put("countryCode", "US");
             }
             mvc.perform(post("/api/journal/trips").header("Authorization", alice).contentType("application/json").content(json.writeValueAsString(input))).andExpect(status().isBadRequest());
         }
+        var historical = input(UUID.randomUUID());
+        historical.put("startDate", "2025-11-04");
+        historical.put("endDate", "2025-12-26");
+        mvc.perform(post("/api/journal/trips").header("Authorization", alice).contentType("application/json").content(json.writeValueAsString(historical)))
+                .andExpect(status().isCreated());
         UUID source = plan(alice, "Source");
         var input = input(UUID.randomUUID()); input.put("sourcePlanId", source); input.put("startMode", "CUSTOM");
         mvc.perform(post("/api/journal/trips").header("Authorization", alice).contentType("application/json").content(json.writeValueAsString(input))).andExpect(status().isBadRequest());
