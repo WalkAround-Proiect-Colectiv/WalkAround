@@ -35,7 +35,7 @@ export default function JournalTripForm({ today, source, trip, onSaved, onCancel
   const attempt = useRef<{ fingerprint: string; id: string } | null>(null);
   const savingRef = useRef(false);
   const alive = useRef(true);
-  const window = source ? departureWindow(source.departureFrom, source.departureUntil, today) : null;
+  const window = source ? departureWindow(source.departureFrom, source.departureUntil) : null;
   const finalEnd = source && keepNights ? addNights(start, source.stayingNights) : end;
 
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -65,7 +65,7 @@ export default function JournalTripForm({ today, source, trip, onSaved, onCancel
     else if (!city) problem = 'Select a destination from the city suggestions.';
     else if (source && (startMode === null || keepNights === null)) problem = 'Choose a start-date option and confirm whether to keep the saved nights.';
     else if (source && startMode === 'PLANNED' && window && (start < window.minimum || start > window.maximum)) problem = 'Choose a date in the saved departure window.';
-    else problem = dateError(today, start, finalEnd);
+    else problem = dateError(start, finalEnd);
     if (problem || !city) { setError(problem); return; }
     const input: TripInput = {
       title: title.trim(), description: description.trim(), destinationCity: city.lookupName || city.name,
@@ -147,7 +147,7 @@ export default function JournalTripForm({ today, source, trip, onSaved, onCancel
       </View>
     </ScrollView>
     <CalendarPicker label={calendar === 'start' ? 'start' : 'end'} visible={calendar !== null} value={calendar === 'start' ? start : end}
-      referenceDate={today} minimumDate={calendar === 'end' ? (start || today) : startMode === 'PLANNED' && window ? window.minimum : today}
+      allowPastDates referenceDate={today} minimumDate={calendar === 'end' ? (start || undefined) : startMode === 'PLANNED' && window ? window.minimum : undefined}
       maximumDate={calendar === 'start' && startMode === 'PLANNED' ? window?.maximum : undefined}
       onClose={() => setCalendar(null)} onSelect={value => {
         if (calendar === 'start') { setStart(value); if (end && end < value) setEnd(''); } else setEnd(value);

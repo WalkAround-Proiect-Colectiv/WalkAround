@@ -6,13 +6,21 @@ const BLUE = '#0065EB';
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 function dateKey(year: number, month: number, day: number): string {
-  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return `${String(year).padStart(4, '0')}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function localDate(year: number, month: number, day: number): Date {
+  const date = new Date(0);
+  date.setFullYear(year, month, day);
+  date.setHours(0, 0, 0, 0);
+  return date;
 }
 
 type CalendarPickerProps = {
   label: string;
   value: string;
   visible: boolean;
+  allowPastDates?: boolean;
   minimumDate?: string;
   maximumDate?: string;
   referenceDate?: string;
@@ -24,27 +32,32 @@ type CalendarPickerProps = {
 export default function CalendarPicker(props: CalendarPickerProps) {
   const today = new Date();
   const todayKey = props.referenceDate ?? dateKey(today.getFullYear(), today.getMonth(), today.getDate());
-  const earliest = props.minimumDate && props.minimumDate > todayKey ? props.minimumDate : todayKey;
-  return <CalendarBody key={`${props.visible}-${props.value}-${earliest}`} {...props} earliest={earliest} />;
+  const earliest = props.allowPastDates
+    ? props.minimumDate ?? '0001-01-01'
+    : props.minimumDate && props.minimumDate > todayKey ? props.minimumDate : todayKey;
+  const initialDate = props.allowPastDates ? todayKey : earliest;
+  return <CalendarBody key={`${props.visible}-${props.value}-${earliest}`} {...props} earliest={earliest} initialDate={initialDate} />;
 }
 
-function CalendarBody({ label, value, visible, description, onSelect, onClose, earliest, maximumDate }: CalendarPickerProps & { earliest: string }) {
+function CalendarBody({ label, value, visible, description, onSelect, onClose, earliest, initialDate, maximumDate }: CalendarPickerProps & { earliest: string; initialDate: string }) {
   const [displayedMonth, setDisplayedMonth] = useState(() => {
-    const initial = /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= earliest ? value : earliest;
+    let initial = /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= earliest ? value : initialDate;
+    if (initial < earliest) initial = earliest;
+    if (maximumDate && initial > maximumDate) initial = maximumDate;
     const [year, month] = initial.split('-').map(Number);
-    return new Date(year, month - 1, 1);
+    return localDate(year, month - 1, 1);
   });
 
   const year = displayedMonth.getFullYear();
   const month = displayedMonth.getMonth();
-  const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstWeekday = (localDate(year, month, 1).getDay() + 6) % 7;
+  const daysInMonth = localDate(year, month + 1, 0).getDate();
   const cells = Array.from({ length: firstWeekday + daysInMonth }, (_, index) => index - firstWeekday + 1);
   const previousDisabled = dateKey(year, month, 1) <= earliest.slice(0, 7) + '-01';
   const nextDisabled = Boolean(maximumDate && dateKey(year, month, 1) >= maximumDate.slice(0, 7) + '-01');
 
   function changeMonth(offset: number) {
-    setDisplayedMonth(new Date(year, month + offset, 1));
+    setDisplayedMonth(localDate(year, month + offset, 1));
   }
 
   return <Modal animationType="fade" transparent visible={visible} onRequestClose={onClose}>
@@ -87,7 +100,7 @@ function CalendarBody({ label, value, visible, description, onSelect, onClose, e
             const selected = key === value;
 
             return <View key={key} style={styles.dayCell}>
-              <Pressable accessibilityRole="button" accessibilityLabel={new Date(year, month, day).toDateString()}
+              <Pressable accessibilityRole="button" accessibilityLabel={localDate(year, month, day).toDateString()}
                 accessibilityState={{ selected, disabled }} disabled={disabled} onPress={() => { onSelect(key); onClose(); }}
                 style={[styles.dayButton, selected && styles.selectedDay]}>
                 <Text style={[styles.dayText, disabled && styles.disabledDay, selected && styles.selectedDayText]}>{day}</Text>

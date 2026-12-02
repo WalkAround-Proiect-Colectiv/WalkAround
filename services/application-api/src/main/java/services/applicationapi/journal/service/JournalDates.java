@@ -12,10 +12,10 @@ public final class JournalDates {
 
     private JournalDates() {}
 
-    public static Range resolve(LocalDate today, LocalDate start, LocalDate end, PlanWindow plan,
+    public static Range resolve(LocalDate start, LocalDate end, PlanWindow plan,
                                 StartMode mode, Boolean keepNights) {
-        if (start == null || start.isBefore(today) || start.getYear() > 9999) {
-            throw invalid("Start date must be today or later.");
+        if (start == null || start.getYear() < 1 || start.getYear() > 9999) {
+            throw invalid("Choose a valid start date.");
         }
         if (plan != null) {
             if (mode == null || keepNights == null) {
@@ -32,7 +32,7 @@ public final class JournalDates {
         } else if (mode != null || keepNights != null) {
             throw invalid("Saved-plan date options require a personal source plan.");
         }
-        if (end == null || end.isBefore(start) || end.getYear() > 9999) {
+        if (end == null || end.isBefore(start) || end.getYear() < 1 || end.getYear() > 9999) {
             throw invalid("End date must be the same as or later than the start date.");
         }
         return new Range(start, end);

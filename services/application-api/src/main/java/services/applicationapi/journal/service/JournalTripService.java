@@ -100,7 +100,7 @@ public class JournalTripService {
             catch (InvalidFlightSearchException exception) { throw failure(HttpStatus.BAD_REQUEST, "The destination city was not found in the selected country."); }
         }
         var window = source == null ? null : new JournalDates.PlanWindow(source.departureFrom().toLocalDate(), source.departureUntil().toLocalDate(), source.stayingNights());
-        var dates = JournalDates.resolve(today(), request.startDate(), request.endDate(), window, request.startMode(), request.keepNights());
+        var dates = JournalDates.resolve(request.startDate(), request.endDate(), window, request.startMode(), request.keepNights());
         return new JournalTrip(request.requestId(), title, description, city, code, country.getName(), dates.start(), dates.end(),
                 current != null ? current.sourcePlanId() : request.sourcePlanId(), null, null);
     }

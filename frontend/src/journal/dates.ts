@@ -11,14 +11,14 @@ export function addNights(start: string, nights: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function departureWindow(from: string, until: string, today: string) {
-  const minimum = from.slice(0, 10) > today ? from.slice(0, 10) : today;
+export function departureWindow(from: string, until: string) {
+  const minimum = from.slice(0, 10);
   const maximum = until.slice(0, 10);
   return { minimum, maximum, available: minimum <= maximum };
 }
 
-export function dateError(today: string, start: string, end: string): string | null {
-  if (!isDate(start) || start < today) return 'Choose a start date of today or later.';
+export function dateError(start: string, end: string): string | null {
+  if (!isDate(start)) return 'Choose a valid start date.';
   if (!isDate(end) || end < start) return 'Choose an end date on or after the start date.';
   return null;
 }

@@ -56,6 +56,19 @@ class JournalTripServiceTest {
     }
 
     @Test
+    void manualCreationAllowsHistoricalTravelDates() {
+        LocalDate start = today.minusDays(8);
+        LocalDate end = start.plusDays(3);
+        var request = new JournalTripRequest(id, "Past trip", "Trip notes", "Cluj-Napoca", "RO",
+                start, end, null, null, null);
+
+        var saved = service.create(owner, request);
+
+        assertThat(saved.startDate()).isEqualTo(start);
+        assertThat(saved.endDate()).isEqualTo(end);
+    }
+
+    @Test
     void descriptionIsMandatoryAndUnsupportedDestinationsAreRejected() {
         status(() -> service.create(owner, input(id, "Weekend", " ", null, null, null)), 400);
         when(countries.findByCode("RO")).thenReturn(Optional.empty());

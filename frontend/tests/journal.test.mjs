@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { addNights, dateError, departureWindow, isDate } from '../src/journal/dates.ts';
 import { createJournalApi } from '../src/journal/api.ts';
 
-test('journal dates allow same-day trips and reject past, reversed and invalid dates', () => {
-  assert.equal(dateError('2028-02-28', '2028-02-28', '2028-02-28'), null);
-  assert.match(dateError('2028-02-28', '2028-02-27', '2028-03-01'), /today/);
-  assert.match(dateError('2028-02-28', '2028-03-01', '2028-02-28'), /end date/);
+test('journal dates allow past and same-day trips and reject reversed or invalid dates', () => {
+  assert.equal(dateError('2028-02-20', '2028-02-20'), null);
+  assert.equal(dateError('2028-02-28', '2028-02-28'), null);
+  assert.match(dateError('2028-03-01', '2028-02-28'), /end date/);
+  assert.match(dateError('not a date', '2028-03-01'), /start date/);
   assert.equal(isDate('2028-02-30'), false);
   assert.equal(isDate('not a date'), false);
 });
@@ -18,10 +19,10 @@ test('saved nights use calendar dates across leap years, new years and daylight 
   assert.equal(addNights('', 2), '');
 });
 
-test('departure windows remove past dates but expired plans can be shown for custom-date imports', () => {
-  assert.deepEqual(departureWindow('2028-02-25T10:00:00', '2028-03-01T22:00:00', '2028-02-28'),
-    { minimum: '2028-02-28', maximum: '2028-03-01', available: true });
-  assert.equal(departureWindow('2025-01-01', '2025-01-03', '2028-02-28').available, false);
+test('departure windows retain historical plan dates for journal imports', () => {
+  assert.deepEqual(departureWindow('2028-02-25T10:00:00', '2028-03-01T22:00:00'),
+    { minimum: '2028-02-25', maximum: '2028-03-01', available: true });
+  assert.equal(departureWindow('2025-01-01', '2025-01-03').available, true);
 });
 
 test('journal requests use private endpoints, stable create request IDs and owner-scoped PUT/DELETE routes', async () => {

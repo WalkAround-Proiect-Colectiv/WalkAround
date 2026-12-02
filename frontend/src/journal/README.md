@@ -6,16 +6,16 @@ Open **Private journal** from the map's features menu. `/journal` lists only the
 
 Name, description, a selected destination, and start/end dates are mandatory. Names allow 120 characters and descriptions 2000, matching the planner's field sizes. Destination search uses the planner's `searchCities` client and its existing GeoNames/country-catalog validation. There is no separate geographic provider or additional API key. The allowed countries are the planner's currently imported EU-only catalog, not all geographic Europe.
 
-Manual creation requires choosing both dates; the end can equal the start. Past starts are rejected. The journal settings endpoint supplies the current UTC calendar date and the shared CalendarPicker accepts that reference day, so device time zones cannot shift the journal's minimum date. CalendarPicker's existing planner defaults are unchanged.
+Manual creation requires choosing both dates; the end can equal the start. Past dates are supported for recording trips after travel. The end date must be the same as or later than the start date. The journal settings endpoint supplies today's UTC calendar date for the initial calendar view; journal date selection can navigate into the past without changing CalendarPicker's defaults in other planner flows.
 
 Import lists all personal saved plans with pagination, including expired windows and empty descriptions. Group plans are excluded. Selecting a plan prefills its name, description, and destination, all of which remain editable. Missing descriptions must be entered. The user explicitly chooses:
 
-- **Saved departure dates**: start must fall in the departure window on or after today. Expired windows disable this option.
-- **Custom date**: any start of today or later, even when the source window expired.
+- **Saved departure dates**: start must fall within the saved departure window, including past dates.
+- **Custom date**: any valid date, including dates before today and dates outside an expired source window.
 - **Yes, keep N nights**: the UI previews start plus N calendar days; the API computes the authoritative end date.
 - **No, choose an end date**: an explicit end is required; same-day trips are allowed.
 
-Imports are independent snapshots. Editing a journal trip does not modify the source plan and uses normal journal date fields rather than repeating import choices. A plan may be imported repeatedly for different trips. Deleting a source plan does not delete journal trips. Existing journal records remain readable after their dates pass; creation and edits enforce the no-past-start rule.
+Imports are independent snapshots. Editing a journal trip does not modify the source plan and uses normal journal date fields rather than repeating import choices. A plan may be imported repeatedly for different trips. Deleting a source plan does not delete journal trips. Existing journal records remain readable after their dates pass.
 
 ## Reliability And Privacy
 
@@ -25,4 +25,4 @@ A create attempt gets a client UUID. Retrying an unchanged failed submission reu
 
 ## Checks
 
-From `frontend/`: `npm run lint`, `npm run typecheck`, `npm test`. Focused date/API tests: `node --test tests/journal.test.mjs`. Browser checks cover manual and imported creation, mandatory descriptions, past/window date bounds, saved-night confirmation, editable fields, retry IDs, owner edit/delete UI, and desktop/mobile overflow. Database and ownership integration tests live under the Application API's `journal` tests and require Docker.
+From `frontend/`: `npm run lint`, `npm run typecheck`, `npm test`. Focused date/API tests: `node --test tests/journal.test.mjs`. Browser checks cover manual and imported creation, mandatory descriptions, past/window date selection, saved-night confirmation, editable fields, retry IDs, owner edit/delete UI, and desktop/mobile overflow. Database and ownership integration tests live under the Application API's `journal` tests and require Docker.
