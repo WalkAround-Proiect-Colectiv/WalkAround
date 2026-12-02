@@ -12,11 +12,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
-class WikipediaSummaryClientTest {
+class WikipediaPlaceMediaProviderTest {
 
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-    private final WikipediaSummaryClient client = new WikipediaSummaryClient(builder.build());
+    private final WikipediaPlaceMediaProvider client = new WikipediaPlaceMediaProvider(builder.build());
 
     @Test
     void readsAndCachesTheArticleSummary() {
@@ -29,7 +29,7 @@ class WikipediaSummaryClientTest {
                         """, MediaType.APPLICATION_JSON));
 
         var summary = client.summary("ro:Muzeul de Artă");
-        assertThat(summary).isEqualTo(new WikipediaSummaryClient.Summary(
+        assertThat(summary).isEqualTo(new PlaceMediaProvider.Summary(
                 "Un muzeu.", "https://ro.wikipedia.org/wiki/Muzeul_de_Art%C4%83",
                 "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/M.jpg/320px-M.jpg",
                 "https://upload.wikimedia.org/wikipedia/commons/a/ab/M.jpg"));
@@ -61,7 +61,7 @@ class WikipediaSummaryClientTest {
                 .andRespond(withSuccess("{\"type\":\"standard\",\"extract\":\"Un castel.\"}", MediaType.APPLICATION_JSON));
 
         assertThat(client.summary("ro:Castel")).isNull();
-        assertThat(client.summary("ro:Castel")).isEqualTo(new WikipediaSummaryClient.Summary("Un castel.", null, null));
+        assertThat(client.summary("ro:Castel")).isEqualTo(new PlaceMediaProvider.Summary("Un castel.", null, null));
         server.verify();
     }
 
@@ -92,12 +92,12 @@ class WikipediaSummaryClientTest {
                         """, MediaType.APPLICATION_JSON));
 
         assertThat(client.summary("ro:Statuie"))
-                .isEqualTo(new WikipediaSummaryClient.Summary(null, null, "https://upload.wikimedia.org/s.jpg"));
-        assertThat(client.summary("ro:Universitate")).isEqualTo(new WikipediaSummaryClient.Summary("O universitate.", null,
+                .isEqualTo(new PlaceMediaProvider.Summary(null, null, "https://upload.wikimedia.org/s.jpg"));
+        assertThat(client.summary("ro:Universitate")).isEqualTo(new PlaceMediaProvider.Summary("O universitate.", null,
                 "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/U.svg/330px-U.svg.png?utm_source=ro.wikipedia.org"));
-        assertThat(client.summary("ro:Pod")).isEqualTo(new WikipediaSummaryClient.Summary("Un pod.", null, null));
-        assertThat(client.summary("ro:Turn")).isEqualTo(new WikipediaSummaryClient.Summary("Un turn.", null, null));
-        assertThat(client.summary("ro:Lac")).isEqualTo(new WikipediaSummaryClient.Summary("Un lac.", null, null));
+        assertThat(client.summary("ro:Pod")).isEqualTo(new PlaceMediaProvider.Summary("Un pod.", null, null));
+        assertThat(client.summary("ro:Turn")).isEqualTo(new PlaceMediaProvider.Summary("Un turn.", null, null));
+        assertThat(client.summary("ro:Lac")).isEqualTo(new PlaceMediaProvider.Summary("Un lac.", null, null));
         server.verify();
     }
 
@@ -125,7 +125,7 @@ class WikipediaSummaryClientTest {
 
         var photos = client.photos("ro:Universitatea Babeș-Bolyai");
         assertThat(photos).containsExactly(
-                new WikipediaSummaryClient.Photo("https://thumb.wikimedia.org/w/thumb/C.jpg/500px-C.jpg",
+                new PlaceMediaProvider.Photo("https://thumb.wikimedia.org/w/thumb/C.jpg/500px-C.jpg",
                         "https://thumb.wikimedia.org/w/thumb/C.jpg/1280px-C.jpg", "Clădirea centrală",
                         "https://ro.wikipedia.org/wiki/Fi%C8%99ier:Cladire.jpg"));
         assertThat(client.photos("ro:Universitatea Babeș-Bolyai")).isEqualTo(photos);
@@ -147,7 +147,7 @@ class WikipediaSummaryClientTest {
                 {"Fișier:Muzeul_Judetean_din_Suceava12.jpg",
                         "Modulul arhitectural central al clădirii, cu altorelief reprezentând stema Moldovei."},
                 {"/wikipedia/commons/thumb/a/ab/Rupea.jpg/330px-Rupea.jpg", null}}) {
-            assertThat(WikipediaSummaryClient.showsPlace(kept[0], kept[1])).as(kept[0]).isTrue();
+            assertThat(WikipediaPlaceMediaProvider.showsPlace(kept[0], kept[1])).as(kept[0]).isTrue();
         }
         for (String[] dropped : new String[][]{
                 {"Fișier:Logo_Universitatea_Babes-Bolyai_UBB_2021.svg", null},
@@ -163,20 +163,41 @@ class WikipediaSummaryClientTest {
                 {"/wikipedia/commons/thumb/9/9d/Logo.svg/330px-Logo.svg.png", null},
                 {"Fișier:NoExtension", null},
                 {null, null}}) {
-            assertThat(WikipediaSummaryClient.showsPlace(dropped[0], dropped[1])).as(String.valueOf(dropped[0])).isFalse();
+            assertThat(WikipediaPlaceMediaProvider.showsPlace(dropped[0], dropped[1])).as(String.valueOf(dropped[0])).isFalse();
         }
     }
 
     @Test
-    void returnsNoPhotosForMissingArticlesOrFailures() {
-        server.expect(once(), requestTo("https://ro.wikipedia.org/api/rest_v1/page/media-list/Lipsa"))
-                .andRespond(withResourceNotFound());
-        server.expect(once(), requestTo("https://ro.wikipedia.org/api/rest_v1/page/media-list/Castel"))
-                .andRespond(withServerError());
+    void fallsBackToTheLeadImageOnlyWhenItShowsThePlace() {
+        String api = "https://ro.wikipedia.org/api/rest_v1/page/";
+        // Missing article: both lookups are cached, so asking again makes no requests.
+        server.expect(once(), requestTo(api + "media-list/Lipsa")).andRespond(withResourceNotFound());
+        server.expect(once(), requestTo(api + "summary/Lipsa")).andRespond(withResourceNotFound());
+        // Photo list unavailable: the summary's photo is used instead.
+        server.expect(once(), requestTo(api + "media-list/Castel")).andRespond(withServerError());
+        server.expect(once(), requestTo(api + "summary/Castel")).andRespond(withSuccess("""
+                {"type":"standard","extract":"Un castel.",
+                 "thumbnail":{"source":"https://upload.wikimedia.org/w/thumb/C.jpg/330px-C.jpg"},
+                 "originalimage":{"source":"https://upload.wikimedia.org/w/C.jpg"},
+                 "content_urls":{"desktop":{"page":"https://ro.wikipedia.org/wiki/Castel"}}}
+                """, MediaType.APPLICATION_JSON));
+        // Only a logo in the article, and the lead image is that logo: no photos at all.
+        server.expect(once(), requestTo(api + "media-list/Firma")).andRespond(withSuccess("""
+                {"items":[{"title":"Fișier:Logo.svg","type":"image","showInGallery":true,
+                  "srcset":[{"src":"//thumb.wikimedia.org/w/thumb/Logo.svg/500px-Logo.svg.png","scale":"1x"}]}]}
+                """, MediaType.APPLICATION_JSON));
+        server.expect(once(), requestTo(api + "summary/Firma")).andRespond(withSuccess("""
+                {"type":"standard","extract":"O firmă.",
+                 "thumbnail":{"source":"https://thumb.wikimedia.org/w/thumb/Logo.svg/330px-Logo.svg.png?utm_source=x"}}
+                """, MediaType.APPLICATION_JSON));
 
         assertThat(client.photos("ro:Lipsa")).isEmpty();
         assertThat(client.photos("ro:Lipsa")).isEmpty();
-        assertThat(client.photos("ro:Castel")).isEmpty();
+        assertThat(client.photos("ro:Castel")).containsExactly(new PlaceMediaProvider.Photo(
+                "https://upload.wikimedia.org/w/thumb/C.jpg/330px-C.jpg", "https://upload.wikimedia.org/w/C.jpg",
+                null, "https://ro.wikipedia.org/wiki/Castel"));
+        assertThat(client.photos("ro:Firma")).isEmpty();
+        assertThat(client.sourceName()).isEqualTo("Wikipedia");
         server.verify();
     }
 }

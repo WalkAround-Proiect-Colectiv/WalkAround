@@ -29,27 +29,14 @@ import services.applicationapi.placesearch.config.PlaceSearchProperties;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Reads the Wikipedia article named by an OSM {@code wikipedia} tag ("lang:Title"): its short summary and the
- * photos shown in it. Results, including missing articles, are kept in small in-memory caches; transport
- * failures are not cached so a later request can retry.
+ * {@link PlaceMediaProvider} backed by the Wikipedia article named by an OSM {@code wikipedia} tag
+ * ("lang:Title"): its short summary and the photos shown in it. Results, including missing articles, are kept
+ * in small in-memory caches; transport failures are not cached so a later request can retry.
  */
 @Component
-public class WikipediaSummaryClient {
+public class WikipediaPlaceMediaProvider implements PlaceMediaProvider {
 
-    /**
-     * {@code text} or {@code imageUrl} may be null, but not both. {@code imageUrl} is the article's Wikimedia
-     * thumbnail and {@code fullImageUrl} its larger original image, when Wikipedia provides one.
-     */
-    public record Summary(String text, String url, String imageUrl, String fullImageUrl) {
-        public Summary(String text, String url, String imageUrl) {
-            this(text, url, imageUrl, null);
-        }
-    }
-
-    /** One photo of the article: a thumbnail, a larger version, an optional caption and its file page. */
-    public record Photo(String thumbnailUrl, String fullUrl, String caption, String pageUrl) {}
-
-    private static final Logger log = LoggerFactory.getLogger(WikipediaSummaryClient.class);
+    private static final Logger log = LoggerFactory.getLogger(WikipediaPlaceMediaProvider.class);
     // The language becomes part of the host name, so only plain Wikipedia language codes are accepted.
     private static final Pattern TAG = Pattern.compile("([a-z]{2,3}(?:-[a-z]{2,8})?):(.{1,255})");
     private static final int CACHE_SIZE = 500;
@@ -74,22 +61,39 @@ public class WikipediaSummaryClient {
     private final Map<String, Optional<List<Photo>>> photos = lruCache();
 
     @Autowired
-    public WikipediaSummaryClient(PlaceSearchProperties properties) {
+    public WikipediaPlaceMediaProvider(PlaceSearchProperties properties) {
         this(restClient(properties));
     }
 
-    WikipediaSummaryClient(RestClient restClient) {
+    WikipediaPlaceMediaProvider(RestClient restClient) {
         this.restClient = restClient;
     }
 
+    @Override
+    public String sourceName() {
+        return "Wikipedia";
+    }
+
+    @Override
     public Summary summary(String wikipediaTag) {
         return fetch(wikipediaTag, "summary", summaries, (article, response) -> readSummary(response));
     }
 
-    /** The article's photos in page order (at most 20), or an empty list. */
+    /**
+     * The article's photos of the place in page order (at most 20). If the article has none that pass
+     * {@link #showsPlace} or its photo list is unavailable, the summary's lead image on its own, if it passes
+     * the same check; otherwise an empty list.
+     */
+    @Override
     public List<Photo> photos(String wikipediaTag) {
-        List<Photo> result = fetch(wikipediaTag, "media-list", photos, WikipediaSummaryClient::readPhotos);
-        return result == null ? List.of() : result;
+        List<Photo> result = fetch(wikipediaTag, "media-list", photos, WikipediaPlaceMediaProvider::readPhotos);
+        if (result != null && !result.isEmpty()) return result;
+        Summary summary = summary(wikipediaTag);
+        // The lead image is often a logo or coat of arms, so it gets the same check as the article's photos.
+        if (summary == null || summary.imageUrl() == null
+                || !showsPlace(URI.create(summary.imageUrl()).getPath(), null)) return List.of();
+        String full = summary.fullImageUrl() != null ? summary.fullImageUrl() : summary.imageUrl();
+        return List.of(new Photo(summary.imageUrl(), full, null, summary.url()));
     }
 
     private record Article(String language, String title) {}
