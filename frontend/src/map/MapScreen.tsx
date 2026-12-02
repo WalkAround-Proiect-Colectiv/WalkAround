@@ -9,6 +9,7 @@ import { Bell, CloudSun, CalendarDays, Compass, LocateFixed, Menu, Minus, Plus, 
 import type { StyleSpecification } from 'maplibre-gl';
 import MapCanvas from './MapCanvas';
 import PoiFilters from './PoiFilters';
+import PoiDetails from './PoiDetails';
 import PoiPhotos from '../poiimages/components/PoiPhotos';
 import { canHavePhotos } from '../poiimages/limits';
 import type { PoiFilter, EventTypeFilter } from './filters';
@@ -26,7 +27,7 @@ import DangerousZoneModal from '../dangerous-zone/components/DangerousZoneModal'
 import { cellToBoundary } from 'h3-js';
 import { fetchDangerousZonesHeatmap } from '../dangerous-zone/api/dangerousZoneApi';
 import { environment } from '../config/environment';
-import { authenticatedRequest } from '../login/api/session';
+import { authenticatedFetch, authenticatedRequest, refreshSession } from '../login/api/session';
 import { jsonPost } from '../login/api/http';
 import SavedRoutesModal from '../saved-routes/components/SavedRoutesModal';
 import type { RouteInstruction } from '../audio-directions/phrases';
@@ -54,7 +55,7 @@ async function lookupPlaces(query: string, camera: { center: [number, number]; z
     lon: String(camera.center[0]),
     zoom: String(Math.round(camera.zoom)),
   });
-  const response = await fetch(`${environment.apiBaseUrl}/api/places/search?${params.toString()}`, { signal });
+  const response = await authenticatedFetch(`${environment.apiBaseUrl}/api/places/search?${params.toString()}`, { signal });
   if (!response.ok) throw new Error('Place search unavailable');
   const result = await response.json();
   return (result as { name: string; detail: string; latitude: number; longitude: number }[])
@@ -465,6 +466,7 @@ export default function MapScreen() {
     setCoordinateQuery(result.name);
     map.current?.goTo({ center: result.coordinates, zoom: 15 });
     setSelectedPoi({
+      id: 'selected-coordinate',
       name: result.name,
       category: result.detail || 'Search Result',
       coordinates: result.coordinates
@@ -577,70 +579,96 @@ export default function MapScreen() {
     loadZones();
   }, [session, style]);
 
+  const accessToken = session?.accessToken ?? null;
+  const expiresAt = session?.expiresAt ?? null;
+
   useEffect(() => {
     const wsBaseUrl = process.env.EXPO_PUBLIC_WS_URL?.trim();
     if (!wsBaseUrl) {
       console.warn("EXPO_PUBLIC_WS_URL is not defined in .env");
       return;
     }
-    const wsUrl = `${wsBaseUrl.replace(/\/+$/, '').replace(/\/ws\/dangerous-zones$/, '')}/ws/dangerous-zones`;
-    const ws = new WebSocket(wsUrl);
-    ws.onopen = () => {
-      console.log('Connected to real-time service');
-    };
-    ws.onmessage = (event) => {
-      try {
-        const newZoneEvent = JSON.parse(event.data);
-        setDangerousZonesData((prevData: any) => {
-          const currentFeatures = prevData?.features ? [...prevData.features] : [];
-          const existingFeatureIndex = currentFeatures.findIndex(
-              (f: any) => f.properties.h3Index === newZoneEvent.h3Index
-          );
+    if (!accessToken || !expiresAt) {
+      return;
+    }
+    const wsBase = wsBaseUrl.replace(/\/+$/, '').replace(/\/ws\/dangerous-zones$/, '');
+    const wsEndpoint = `${wsBase}/ws/dangerous-zones`;
+    const wsUrl = `${wsEndpoint}?token=${encodeURIComponent(accessToken)}`;
+    let ws: WebSocket | null = null;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    let closed = false;
 
-          if (existingFeatureIndex !== -1) {
-            const existingFeature = { ...currentFeatures[existingFeatureIndex] };
-            existingFeature.properties = { ...existingFeature.properties };
-            existingFeature.properties.intensity += 1;
-
-            if (newZoneEvent.topCategories && newZoneEvent.topCategories.length > 0) {
-              const newCategories = newZoneEvent.topCategories[0];
-              if (!existingFeature.properties.topCategories.includes(newCategories)) {
-                existingFeature.properties.topCategories.push(newCategories);
-              }
-            }
-            currentFeatures[existingFeatureIndex] = existingFeature;
-          } else {
-            const boundary = cellToBoundary(newZoneEvent.h3Index, true);
-            const newFeature = {
-              type: 'Feature',
-              geometry: { type: 'Polygon', coordinates: [boundary] },
-              properties: {
-                h3Index: newZoneEvent.h3Index,
-                intensity: newZoneEvent.intensity || 1,
-                topCategories: newZoneEvent.topCategories
-              }
-            };
-            currentFeatures.push(newFeature);
-          }
-          return {
-            type: 'FeatureCollection',
-            features: currentFeatures
-          };
-        });
-      } catch (e) {
-        console.error("Error when processing realtime event", e);
+    const connect = () => {
+      if (Date.parse(expiresAt) <= Date.now() + 30_000) {
+        refreshSession().catch(() => { if (!closed) retry = setTimeout(connect, 5000); });
+        return;
       }
+      ws = new WebSocket(wsUrl);
+      ws.onopen = () => {
+        console.log('Connected to real-time service');
+      };
+      ws.onmessage = (event) => {
+        try {
+          const newZoneEvent = JSON.parse(event.data);
+          setDangerousZonesData((prevData: any) => {
+            const currentFeatures = prevData?.features ? [...prevData.features] : [];
+            const existingFeatureIndex = currentFeatures.findIndex(
+                (f: any) => f.properties.h3Index === newZoneEvent.h3Index
+            );
+
+            if (existingFeatureIndex !== -1) {
+              const existingFeature = { ...currentFeatures[existingFeatureIndex] };
+              existingFeature.properties = { ...existingFeature.properties };
+              existingFeature.properties.intensity += 1;
+
+              if (newZoneEvent.topCategories && newZoneEvent.topCategories.length > 0) {
+                const newCategories = newZoneEvent.topCategories[0];
+                if (!existingFeature.properties.topCategories.includes(newCategories)) {
+                  existingFeature.properties.topCategories.push(newCategories);
+                }
+              }
+              currentFeatures[existingFeatureIndex] = existingFeature;
+            } else {
+              const boundary = cellToBoundary(newZoneEvent.h3Index, true);
+              const newFeature = {
+                type: 'Feature',
+                geometry: { type: 'Polygon', coordinates: [boundary] },
+                properties: {
+                  h3Index: newZoneEvent.h3Index,
+                  intensity: newZoneEvent.intensity || 1,
+                  topCategories: newZoneEvent.topCategories
+                }
+              };
+              currentFeatures.push(newFeature);
+            }
+            return {
+              type: 'FeatureCollection',
+              features: currentFeatures
+            };
+          });
+        } catch (e) {
+          console.error("Error when processing realtime event", e);
+        }
+      };
+
+      ws.onerror = () => {
+        // The realtime feed is optional; avoid console.error, which shows a red error toast in development.
+        console.warn(`Realtime danger-zone updates are unavailable (could not reach ${wsEndpoint}).`);
+      };
+
+      ws.onclose = () => {
+        if (!closed) retry = setTimeout(connect, 5000);
+      };
     };
 
-    ws.onerror = () => {
-      // The realtime feed is optional; avoid console.error, which shows a red error toast in development.
-      console.warn(`Realtime danger-zone updates are unavailable (could not reach ${wsUrl}).`);
-    };
+    connect();
 
     return () => {
-      ws.close();
+      closed = true;
+      if (retry) clearTimeout(retry);
+      ws?.close();
     };
-  }, []);
+  }, [accessToken, expiresAt]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -673,7 +701,7 @@ export default function MapScreen() {
 
     const calculateRoute = async () => {
       try {
-        const res = await fetch(`${baseUrl}/api/v1/routes/pedestrian`, {
+        const res = await authenticatedFetch(`${baseUrl}/api/v1/routes/pedestrian`, {
           method: 'POST',
           signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
@@ -890,10 +918,6 @@ export default function MapScreen() {
 
   function handleReportPress() {
     setPoliceOpen(false);
-    if (!session) {
-      router.push('/login');
-      return;
-    }
     setSelectedPoi(null);
     setSelectedZoneInfo(null);
     mapEvents.clearSelection();
@@ -1093,19 +1117,8 @@ export default function MapScreen() {
           </View>
       )}
 
-      {isNavigating && !session && !policeOpen && (
-          <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Sign in to hear audio directions"
-              style={[styles.audioSignInHint, { top: Math.max(insets.top, 12) + 68 }]}
-              onPress={() => router.push('/login')}>
-            <VolumeX size={15} color="#0065EB" />
-            <Text style={styles.audioSignInHintText}>Sign in to hear audio directions</Text>
-          </Pressable>
-      )}
-
         <View style={[styles.leftControlsOverlay, { bottom: searchPanelOffset }]}>
-            {isNavigating && session && (
+            {isNavigating && (
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={
@@ -1150,7 +1163,7 @@ export default function MapScreen() {
             </Pressable>
         </View>
 
-      <PoiFilters visible={filtersOpen} poiFilter={poiFilter} eventType={eventType} signedIn={Boolean(session)}
+      <PoiFilters visible={filtersOpen} poiFilter={poiFilter} eventType={eventType}
         onClose={() => setFiltersOpen(false)} onChange={(poi, type) => {
           setPoiFilter(poi); setEventType(type); setSelectedPoi(null); mapEvents.clearSelection();
         }} />
@@ -1188,13 +1201,13 @@ export default function MapScreen() {
             <CalendarDays size={20} color="#0065EB" /><Text style={styles.menuItemText}>Calendar</Text>
           </Pressable>
           <Pressable accessibilityRole="button"
-            accessibilityLabel={session && unreadCount !== null
+            accessibilityLabel={unreadCount !== null
               ? `Inbox, ${unreadCount} unread notifications` : 'Inbox'}
-            onPress={() => { setMenuOpen(false); router.push(session ? '/notifications' : '/login'); }}
+            onPress={() => { setMenuOpen(false); router.push('/notifications'); }}
             style={styles.menuItem}>
             <Bell size={20} color="#0065EB" />
             <Text style={[styles.menuItemText, styles.inboxMenuText]}>Inbox</Text>
-            {session && unreadCount !== null && <View style={[styles.inboxCountBadge,
+            {unreadCount !== null && <View style={[styles.inboxCountBadge,
               unreadCount === 0 && styles.inboxCountBadgeZero]}>
               <Text style={[styles.inboxCountText, unreadCount === 0 && styles.inboxCountTextZero]}>
                 {unreadCount > 99 ? '99+' : unreadCount}
@@ -1222,14 +1235,12 @@ export default function MapScreen() {
           }} style={styles.menuItem}>
             <MapIcon size={20} color="#0065EB" /><Text style={styles.menuItemText}>Route Search</Text>
           </Pressable>
-          {session && (
-              <Pressable accessibilityRole="button" onPress={() => {
-                setMenuOpen(false);
-                setShowSavedRoutes(true);
-              }} style={styles.menuItem}>
-                <Route size={20} color="#0065EB" /><Text style={styles.menuItemText}>My Routes</Text>
-              </Pressable>
-          )}
+          <Pressable accessibilityRole="button" onPress={() => {
+            setMenuOpen(false);
+            setShowSavedRoutes(true);
+          }} style={styles.menuItem}>
+            <Route size={20} color="#0065EB" /><Text style={styles.menuItemText}>My Routes</Text>
+          </Pressable>
           <Pressable accessibilityRole="button" onPress={() => {
             setMenuOpen(false);
             // The map centre is the fallback position when location access is unavailable.
@@ -1237,15 +1248,15 @@ export default function MapScreen() {
           }} style={styles.menuItem}>
             <CalendarDays size={20} color="#0065EB" /><Text style={styles.menuItemText}>Upcoming events</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={session ? 'Account' : 'Sign in'}
-                     onPress={() => { setMenuOpen(false); router.push(session ? '/account' : '/login'); }} style={styles.menuItem}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Account"
+                     onPress={() => { setMenuOpen(false); router.push('/account'); }} style={styles.menuItem}>
             <UserRound size={20} color="#0065EB" />
-            <Text style={styles.menuItemText}>{session ? 'Account' : 'Sign in'}</Text>
+            <Text style={styles.menuItemText}>Account</Text>
           </Pressable>
         </View>}
       </View>
 
-      {session && showPopup && unreadCount !== null && unreadCount > 0
+      {showPopup && unreadCount !== null && unreadCount > 0
         && !menuOpen && !routeMode && !isNavigating && (
         <MapInboxNotice
           count={unreadCount}
@@ -1374,7 +1385,8 @@ export default function MapScreen() {
         {selectedPoliceDistance !== undefined && <Text style={styles.poiMetadata}>
           {policeDistance(selectedPoliceDistance)} straight-line from your searched position
         </Text>}
-        {!!selectedPoi.sources && <Text style={styles.poiMetadata}>{selectedPoi.sources}</Text>}
+        <PoiDetails key={`details:${selectedPoi.id}`} poiId={selectedPoi.id} />
+        {!!selectedPoi.sources &&<Text style={styles.poiMetadata}>{selectedPoi.sources}</Text>}
         {!!selectedPoi.attribution && <Text style={styles.poiMetadata}>{selectedPoi.attribution}</Text>}
         {!!selectedPoi.licenses && <Text style={styles.poiMetadata}>{selectedPoi.licenses}</Text>}
         {canHavePhotos(selectedPoi.id) && <PoiPhotos key={selectedPoi.id} poiId={selectedPoi.id} poiName={selectedPoi.name} />}
@@ -1516,13 +1528,11 @@ export default function MapScreen() {
         {locating && <ActivityIndicator size="small" color="#0065EB" accessibilityLabel="Finding your location" />}
       </View>
     )}
-    {session && (
-        <SavedRoutesModal
-            visible={showSavedRoutes}
-            onClose={() => setShowSavedRoutes(false)}
-            onSelectRoute={handleResumeSavedRoute}
-        />
-    )}
+    <SavedRoutesModal
+        visible={showSavedRoutes}
+        onClose={() => setShowSavedRoutes(false)}
+        onSelectRoute={handleResumeSavedRoute}
+    />
   </View>;
 }
 

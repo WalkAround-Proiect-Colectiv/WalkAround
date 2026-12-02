@@ -6,18 +6,18 @@ export class ApiError extends Error {
 
 export async function request<T>(path: string, options: RequestInit = {},
                                  responseType: 'json' | 'blob' = 'json', timeoutMs = 15000): Promise<T> {
-  if (!environment.apiBaseUrl) throw new Error('Sign-in is currently unavailable.');
+  if (!environment.apiBaseUrl) throw new Error('WalkAround is currently unavailable.');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(environment.apiBaseUrl + path, { ...options, signal: controller.signal });
     if (!response.ok) {
       const messages: Record<number, string> = {
-        400: 'Please try signing in again.',
+        400: 'The request could not be processed. Please check your input and try again.',
         401: 'Your session has expired. Please sign in again.',
-        403: 'Sign-in is not available from this address.',
-        404: 'No account found. Please create your WalkAround account first.',
-        503: 'Sign-in is currently unavailable. Please try again later.',
+        403: 'You do not have permission to perform this action.',
+        404: 'The requested resource was not found.',
+        503: 'WalkAround is temporarily unavailable. Please try again later.',
       };
       const problem = await response.json().catch(() => null);
       throw new ApiError(response.status, messages[response.status] ?? 'The request failed. Please try again.',

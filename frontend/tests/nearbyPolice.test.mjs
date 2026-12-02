@@ -96,3 +96,24 @@ test('police pins use the existing POI selection contract and preserve exact rou
   assert.equal(hit.name, 'Police station');
   assert.equal(hit.sources, 'OpenStreetMap');
 });
+
+test('uses an injected custom fetcher instead of global fetch', async t => {
+  t.mock.method(globalThis, 'fetch', async () => {
+    assert.fail('global fetch must not be called when a custom fetcher is provided');
+  });
+  const calls = [];
+  const customFetcher = async (url, init) => {
+    calls.push({ url, init });
+    return Response.json({ items: [station('n:7', 150)], nextPage: null });
+  };
+  const results = await fetchNearbyPolice(
+    'https://api.example.test',
+    [23.59, 46.77],
+    3000,
+    new AbortController().signal,
+    customFetcher,
+  );
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /^https:\/\/api\.example\.test\/api\/places\/nearby\?/);
+  assert.deepEqual(results.map(value => value.id), ['n:7']);
+});

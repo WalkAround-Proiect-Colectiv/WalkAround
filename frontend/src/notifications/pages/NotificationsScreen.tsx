@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, Pressable, StyleSheet, Text, View, type FlatListProps } from 'react-native';
-import { Redirect, useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Bell, ChevronRight, Trash2 } from 'lucide-react-native';
 import { useSession } from '../../login/components/SessionProvider';
@@ -9,7 +9,7 @@ import { openNotificationTarget } from '../navigation';
 import { subscribeToInboxChanges } from '../liveInbox';
 
 export default function NotificationsScreen() {
-  const { session, ready } = useSession();
+  const { session } = useSession();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<InboxNotification[]>([]);
@@ -93,9 +93,6 @@ export default function NotificationsScreen() {
   // Reload-key changes intentionally rerun this focused fetch for inbox events and retries.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, reloadKey]));
-
-  if (!ready) return <View style={styles.center}><ActivityIndicator color="#0065EB" /></View>;
-  if (!session) return <Redirect href="/login" />;
 
   async function loadMore() {
     if (!cursor || loadingMore) return;

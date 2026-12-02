@@ -35,7 +35,7 @@ class NearbyPlaceRepositoryTest {
         jdbc.execute("""
                 CREATE TABLE osm.features (
                     osm_type text, osm_id bigint, kind text, class text, name text,
-                    geom geometry(Point,3857))
+                    geom geometry(Point,3857), opening_hours text, description text, wikipedia text)
                 """);
         var database = mock(MapPoiDatabase.class);
         when(database.jdbcTemplate()).thenReturn(new NamedParameterJdbcTemplate(source));
@@ -58,6 +58,22 @@ class NearbyPlaceRepositoryTest {
         assertThat(stations.getFirst().latitude()).isCloseTo(46.77, org.assertj.core.data.Offset.offset(0.000001));
         assertThat(repository.findPolice(46.77, 23.59, 3000, 1, 1)).containsExactly(stations.getLast());
         assertThat(repository.findPolice(46.77, 23.59, 100, 0, 51)).isEmpty();
+    }
+
+    @Test
+    void findsDetailTagsOfOsmPoi() {
+        jdbc.update("""
+                INSERT INTO osm.features VALUES ('N', 7, 'poi', 'cafe', 'Cafe',
+                    ST_Transform(ST_SetSRID(ST_MakePoint(23.59, 46.77),4326),3857),
+                    ' Mo-Fr 08:00-18:00 ', ' Cosy cafe ', 'ro:Cafenea')
+                """);
+        insert(8, "cafe", "No tags", 46.77, 23.59);
+
+        assertThat(repository.findPoiTags("N", 7))
+                .isEqualTo(new NearbyPlaceRepository.PoiTags("Mo-Fr 08:00-18:00", "Cosy cafe", "ro:Cafenea"));
+        assertThat(repository.findPoiTags("n", 8))
+                .isEqualTo(new NearbyPlaceRepository.PoiTags(null, null, null));
+        assertThat(repository.findPoiTags("W", 7)).isNull();
     }
 
     private void insert(long id, String type, String name, double lat, double lon) {

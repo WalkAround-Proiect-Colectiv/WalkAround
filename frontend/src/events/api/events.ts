@@ -1,5 +1,6 @@
 import { environment } from '../../config/environment';
-import { getSession, refreshSession } from '../../login/api/session';
+import { ApiError } from '../../login/api/http';
+import { authenticatedFetch } from '../../login/api/session';
 
 export type TicketLinkKind = 'TICKETS' | 'INFO';
 
@@ -116,16 +117,11 @@ const TIMEOUT_MS = 60_000;
 
 async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!environment.apiBaseUrl) throw new Error('Events are not configured yet.');
-  let session = getSession();
-  if (!session || Date.parse(session.expiresAt) <= Date.now() + 30_000) session = await refreshSession();
-  if (!session) throw new Error('Please sign in to see upcoming events.');
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const headers = new Headers(init.headers);
-    headers.set('Authorization', `Bearer ${session.accessToken}`);
-    const response = await fetch(`${environment.apiBaseUrl}${path}`, { ...init, headers, signal: controller.signal });
+    const response = await authenticatedFetch(`${environment.apiBaseUrl}${path}`, { ...init, signal: controller.signal });
     if (response.status === 401) {
       throw new EventsApiError('Your session has expired. Please sign in again.', 401);
     }
@@ -138,6 +134,9 @@ async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
     return response.status === 204 ? undefined as T : await response.json() as T;
   } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      throw new EventsApiError('Your session has expired. Please sign in again.', 401);
+    }
     if (controller.signal.aborted) throw new Error('The request took too long. Please try again.');
     if (error instanceof TypeError) throw new Error('Could not reach WalkAround. Check your connection.');
     throw error;
