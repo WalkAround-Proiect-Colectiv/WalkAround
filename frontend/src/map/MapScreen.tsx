@@ -1184,6 +1184,9 @@ export default function MapScreen() {
           <Pressable accessibilityRole="button" onPress={() => { setMenuOpen(false); router.push('/journal'); }} style={styles.menuItem}>
             <BookOpen size={20} color="#0065EB" /><Text style={styles.menuItemText}>Private journal</Text>
           </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => { setMenuOpen(false); router.push('/calendar'); }} style={styles.menuItem}>
+            <CalendarDays size={20} color="#0065EB" /><Text style={styles.menuItemText}>Calendar</Text>
+          </Pressable>
           <Pressable accessibilityRole="button"
             accessibilityLabel={session && unreadCount !== null
               ? `Inbox, ${unreadCount} unread notifications` : 'Inbox'}
