@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,6 +21,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import services.applicationapi.login.configurations.LoginProperties;
 import services.applicationapi.tripplan.controllers.GroupChatController;
 import services.applicationapi.tripplan.dto.GroupChatMessageResponse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -39,13 +41,22 @@ class GroupChatReplyTest {
     private final UUID author = UUID.randomUUID();
     private final UUID parentId = UUID.randomUUID();
     private final UUID messageId = UUID.randomUUID();
+
     private final GroupChatRepository repository = mock(GroupChatRepository.class);
     private final GroupChatPollRepository polls = mock(GroupChatPollRepository.class);
+
     private final GroupChatImageRepository images = mock(GroupChatImageRepository.class);
+    private final GroupChatVideoRepository videos = mock(GroupChatVideoRepository.class);
+
     private final GroupChatImageStorage storage = mock(GroupChatImageStorage.class);
+    private final GroupChatVideoStorage videoStorage = mock(GroupChatVideoStorage.class);
+
     private final GroupChatImageNormalizer normalizer = mock(GroupChatImageNormalizer.class);
+    private final GroupChatVideoNormalizer videoNormalizer = mock(GroupChatVideoNormalizer.class);
+
     private final TripPlanGroupMemberRepository members = mock(TripPlanGroupMemberRepository.class);
     private final JsonMapper json = JsonMapper.builder().build();
+
     private GroupChatServiceImpl service;
 
     @BeforeEach
@@ -59,8 +70,22 @@ class GroupChatReplyTest {
         when(repository.findById(any())).thenReturn(Optional.empty());
         when(repository.findById(parentId)).thenReturn(Optional.of(new GroupChatMessage(
                 parentId, group, 1, author, "Walker", "Meet at the entrance", "TEXT", Instant.EPOCH)));
-        service = new GroupChatServiceImpl(repository, polls, images, storage, normalizer,
-                transactions, members, properties, null, null, json);
+        service = new GroupChatServiceImpl(
+                repository,
+                polls,
+                images,
+                videos,
+                storage,
+                videoStorage,
+                normalizer,
+                videoNormalizer,
+                transactions,
+                members,
+                properties,
+                mock(LoginProperties.class),
+                mock(JwtEncoder.class),
+                json
+        );
     }
 
     @Test

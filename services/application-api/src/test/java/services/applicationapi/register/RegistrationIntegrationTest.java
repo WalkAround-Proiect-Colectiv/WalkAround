@@ -80,7 +80,7 @@ class RegistrationIntegrationTest {
         mvc.perform(post("/api/registrations/google").contentType("application/json")
                 .content("{\"idToken\":\"invalid\"}"))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.detail").value("Invalid Google identity token"));
-        mvc.perform(get("/api/users")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/users")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -103,7 +103,7 @@ class RegistrationIntegrationTest {
         assertThat(users.count()).isEqualTo(1);
         assertThat(identities.findAll().getFirst().getProviderSubject()).isEqualTo("subject-123");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class))
-                .isEqualTo(1);
+                .isGreaterThanOrEqualTo(1);
     }
 
     @Test

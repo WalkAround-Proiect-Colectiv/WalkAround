@@ -20,7 +20,7 @@ Names are display metadata only. Routing requests and saved-route payloads conti
 
 The web canvas still registers MapLibre's metric `ScaleControl` so it continues to update its scale calculation as the map moves. `mapCanvas.web.css` hides only that control's visual element. The native canvas has no scale control.
 
-The map fills the screen. The former brand, preset-city strip, and footer are removed. The features menu remains a floating control at the top left with safe-area spacing. It opens vertically over the map without changing its layout. **Explore map** closes the panel, **Plan a trip** opens `/trip-plan`, **Upcoming events** opens `/events` (passing the map centre as a fallback position; see [`src/events`](../events/README.md)), and **Account** (or **Sign in**) opens the corresponding page. Zoom, north, and current-location controls remain on the right. A compact, noninteractive badge near the bottom shows map-center coordinates and zoom without reserving map space; reporting and route overlays remain available.
+The map fills the screen. The former brand, preset-city strip, and footer are removed. The features menu remains a floating control at the top left with safe-area spacing. It opens vertically over the map without changing its layout. **Explore map** closes the panel, **Plan a trip** opens `/trip-plan`, **Calendar** opens `/calendar` (see [`src/calendar`](../calendar/README.md)), **Upcoming events** opens `/events` (passing the map centre as a fallback position; see [`src/events`](../events/README.md)), and **Account** (or **Sign in**) opens the corresponding page. Zoom, north, and current-location controls remain on the right. A compact, noninteractive badge near the bottom shows map-center coordinates and zoom without reserving map space; reporting and route overlays remain available.
 
 The **Inbox** menu entry shows the authenticated user's unread count on its right side. A small reminder appears near the top when the map opens with unread notifications; it links to the inbox, can be dismissed, and disappears after the configured notification display interval. The count refreshes when the map regains focus and on live inbox signals. The reminder is suppressed while the features menu or route planner is open. See [`src/notifications`](../notifications/README.md) for the inbox API and live refresh flow.
 
@@ -37,6 +37,31 @@ The features menu's **Nearby police stations** option requests a fresh foregroun
 The results have their own GeoJSON circle layer on both map adapters, including hosted basemaps and low zoom levels. Markers do not depend on loaded basemap POIs or existing POI filters. Selecting a marker or list entry uses the normal place-detail band and **Calculate Route** action with the station's exact coordinates. Police route starts use the live device position, or the successful search's device position if tracking is unavailable, never the map centre. The existing route is only replaced when the user explicitly calculates a new route.
 
 The panel credits OpenStreetMap/ODbL and describes recorded data rather than promising every real-world police station. Search requires the Application API and its read-only `POI_DATABASE_*` connection to a completed local map import; it needs no sign-in or paid search provider. Tests in `tests/nearbyPolice.test.mjs` cover paging, sorting, cancellation, service failures, malformed responses, and the map-selection coordinate contract.
+
+## POI photos, description and opening hours
+
+For OpenStreetMap POIs (`osm:n/…`, `osm:w/…`, `osm:r/…`), the details card shows photos, a description and the raw OSM `opening_hours` value (one `;`-separated rule per line) when they are known. `PoiDetails.tsx` loads all three from `GET /api/places/details?id=osm:n/123`, which reads the POI's `opening_hours`, `description` (preferring `description:ro`) and `wikipedia` tags from `osm.features` over the read-only `POI_DATABASE_*` connection.
+
+The photos are the images of the Wikipedia article linked by the POI's `wikipedia` tag (up to 20), so only Wikipedia-linked POIs (about 1,200 in Romania) get them. The Application API leaves out logos, coats of arms, maps, diagrams and scanned documents, so the row shows views of the place itself (see the [Application API README](../../../services/application-api/README.md)).
+- **In the card:** they show at the top of the section as a horizontally scrolling row of 160×160 px thumbnails. Each fits the whole image without cropping. Under the row, a line such as "8 photos from Wikipedia · tap to enlarge" is shown.
+- **Full-screen viewer:** tapping a thumbnail opens it at that photo.
+  - It loads the larger version (`fullUrl`), falling back to the thumbnail if that fails.
+  - It shows the photo's caption and a "Photo: Wikipedia" credit linking to that image's file page, with its author and licence.
+  - When there are several photos, Previous/Next buttons (wrapping around) and an `n/m` counter page through them.
+  - The X button, the back button or a tap on the backdrop closes it.
+
+Only `https://` URLs are loaded, and a thumbnail that fails to load is dropped from the row. This is separate from the user-uploaded **Photos** section below it (see [`src/poiimages`](../poiimages/README.md)).
+
+The description is the OSM `description` tag when present. Otherwise, if the POI has a `wikipedia` tag (`lang:Title`), the Application API fetches that article's short summary from Wikipedia's public REST API (`https://<lang>.wikipedia.org/api/rest_v1/page/summary/<title>`). It reuses the place-search timeout and keeps up to 500 results in memory; failed lookups are retried on a later request. The card credits the source, and a Wikipedia source links to the article (text under CC BY-SA).
+
+The photos, description and opening hours sit in that order below the POI category. `MapScreen.tsx` only renders `<PoiDetails>` with a `details:<poi id>` key, so the component starts fresh for each selected POI and its key never clashes with the photos section's.
+
+The request uses the signed-in session, like the other place lookups in this screen. The section stays hidden in these cases:
+- signed-out users,
+- curated (UUID) POIs,
+- POIs with no photos, description or opening hours,
+- any failed request,
+- a map database imported before these columns were added (see [POI detail tags](../../../services/map-data/README.md#poi-detail-tags)).
 
 ## POI photos
 

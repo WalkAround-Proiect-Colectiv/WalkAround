@@ -6,12 +6,11 @@ type Props = {
   visible: boolean;
   poiFilter: PoiFilter;
   eventType: EventTypeFilter;
-  signedIn: boolean;
   onChange(poi: PoiFilter, event: EventTypeFilter): void;
   onClose(): void;
 };
 
-export default function PoiFilters({ visible, poiFilter, eventType, signedIn, onChange, onClose }: Props) {
+export default function PoiFilters({ visible, poiFilter, eventType, onChange, onClose }: Props) {
   function option(label: string, selected: boolean, onPress: () => void) {
     return <Pressable key={label} accessibilityRole="radio" accessibilityState={{ checked: selected }} aria-checked={selected}
       onPress={onPress} style={[styles.option, selected && styles.selected]}>
@@ -39,7 +38,6 @@ export default function PoiFilters({ visible, poiFilter, eventType, signedIn, on
                 option(label, eventType === value, () => onChange(poiFilter, value)))}
             </View>
             <Text style={styles.hint}>Types are inferred from event titles and descriptions. Unclassified events appear under Other.</Text>
-            {!signedIn && <Text style={styles.hint}>Sign in to see nearby events.</Text>}
           </>}
           {poiFilter === 'attractions' && <Text style={styles.hint}>Tourism and cultural places, including museums and theatres. Zoom in to see individual places.</Text>}
           <Pressable accessibilityRole="button" onPress={() => onChange('all', 'all')} style={styles.option}><Text style={styles.optionText}>Reset filters</Text></Pressable>

@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { ArrowLeft, Camera, Check, UsersRound, X } from 'lucide-react-native';
-import { useSession } from '../../login/components/SessionProvider';
 import { createTripGroup, type CreatedTripGroup } from '../api/tripGroups';
 import GroupPicture from '../components/GroupPicture';
 
@@ -13,7 +12,6 @@ const BLUE = '#0065EB';
 const INK = '#202632';
 
 export default function CreateTripGroupScreen() {
-  const { session, ready } = useSession();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
@@ -23,9 +21,6 @@ export default function CreateTripGroupScreen() {
   const submitting = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedTripGroup | null>(null);
-
-  if (!ready) return <View style={styles.center}><ActivityIndicator color={BLUE} /></View>;
-  if (!session) return <Redirect href="/login" />;
 
   async function choosePicture() {
     if (submitting.current || created) return;

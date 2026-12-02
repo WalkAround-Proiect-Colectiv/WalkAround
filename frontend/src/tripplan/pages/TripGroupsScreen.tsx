@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import * as Linking from 'expo-linking';
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Link2, MessageCircle, Pencil, Plus, RefreshCw, UsersRound } from 'lucide-react-native';
 import { useSession } from '../../login/components/SessionProvider';
@@ -26,7 +26,7 @@ function invitationStatus(invite: TripGroupInviteSummary): string {
 }
 
 export default function TripGroupsScreen() {
-  const { session, ready } = useSession();
+  const { session } = useSession();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ groupId?: string; tab?: string; planId?: string }>();
@@ -183,9 +183,6 @@ export default function TripGroupsScreen() {
       setRefreshingPlans(false);
     }
   }
-
-  if (!ready) return <View style={styles.center}><ActivityIndicator color={BLUE} /></View>;
-  if (!session) return <Redirect href="/login" />;
 
   const link = newInvite ? Linking.createURL('/trip-group-invite') + '#token=' + newInvite.token : null;
   const currentPlan = plans.find((plan) => plan.current);

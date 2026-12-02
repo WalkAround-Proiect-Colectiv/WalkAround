@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import services.applicationapi.placesearch.dto.PlaceSearchResult;
 import services.applicationapi.placesearch.dto.NearbyPlacePage;
+import services.applicationapi.placesearch.dto.PlaceDetails;
 import services.applicationapi.placesearch.service.NearbyPlaceService;
 import services.applicationapi.placesearch.service.PlaceSearchService;
 
@@ -34,6 +35,11 @@ public class PlaceSearchController {
     ) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(nearbyService.search(type, lat, lon, radiusMeters, page));
+    }
+
+    @GetMapping("/details")
+    public PlaceDetails details(@RequestParam String id) {
+        return nearbyService.details(id);
     }
 
     @GetMapping("/search")

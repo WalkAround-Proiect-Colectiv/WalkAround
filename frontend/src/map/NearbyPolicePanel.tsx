@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import * as Location from 'expo-location';
 import { MapPin, RotateCcw, X } from 'lucide-react-native';
 import { environment } from '../config/environment';
+import { authenticatedFetch } from '../login/api/session';
 import { isInCoverage } from './config';
 import { fetchNearbyPolice, policeDistance, type PoliceSearchResult, type PoliceStation } from './nearbyPolice';
 
@@ -58,7 +59,7 @@ export default function NearbyPolicePanel({ maxHeight, onResults, onSelect, onCl
         }
         setLoading('Finding police stations...');
         const origin: [number, number] = [longitude, latitude];
-        const results = await fetchNearbyPolice(environment.apiBaseUrl, origin, radius, controller.signal);
+        const results = await fetchNearbyPolice(environment.apiBaseUrl, origin, radius, controller.signal, authenticatedFetch);
         if (controller.signal.aborted) return;
         setStations(results);
         onResults({ stations: results, origin, radiusMeters: radius });

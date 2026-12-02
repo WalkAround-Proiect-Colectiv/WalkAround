@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -81,6 +82,16 @@ public class JdbcNotificationInboxRepository implements NotificationInboxReposit
                 ORDER BY created_at DESC, id DESC
                 LIMIT :limit
                 """, params, rowMapper());
+    }
+
+    @Override
+    public Optional<InboxNotification> findById(UUID userId, UUID notificationId) {
+        return jdbc.query("""
+                SELECT id, category, title, body, target_key, target_params, created_at, read_at
+                FROM notification_inbox
+                WHERE id = :id AND recipient_user_id = :userId AND deleted_at IS NULL
+                """, Map.of("id", notificationId, "userId", userId), rowMapper())
+                .stream().findFirst();
     }
 
     @Override
