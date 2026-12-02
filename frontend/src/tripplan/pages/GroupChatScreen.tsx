@@ -141,6 +141,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   const signedInUserId = session?.user.id;
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [mediaOpen, setMediaOpen] = useState(false);
   const [replyTarget, setReplyTarget] = useState<GroupChatReply | null>(null);
   const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
   const [videoAsset, setVideoAsset] = useState<ImagePickerAsset | null>(null);
@@ -649,8 +650,10 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
           onPress={() => router.replace({ pathname: '/trip-groups', params: { groupId: group.id } })}
           style={styles.back}><ArrowLeft size={20} color="#202632" /></Pressable>
         <Text style={styles.pageTitle}>Messages</Text>
-        <View style={styles.headerBadge}><MessageCircle size={14} color="#23012C" />
-          <Text style={styles.headerBadgeText}>GROUP</Text></View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Open shared media"
+          onPress={() => { Keyboard.dismiss(); setMediaOpen(true); }} style={styles.mediaButton}>
+          <FolderOpen size={19} color={BLUE} /><Text style={styles.mediaButtonText}>Media</Text>
+        </Pressable>
       </View>
       <View style={styles.groupBanner}>
         {group.pictureUrl ? <GroupPicture groupId={group.id} size={46} />
@@ -952,6 +955,8 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
 }
 
 const styles = StyleSheet.create({
+  mediaButton: { minHeight: 44, paddingHorizontal: 10, borderRadius: 12, backgroundColor: '#EAF3FF', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  mediaButtonText: { color: BLUE, fontSize: 12, fontWeight: '700' },
   messageEntry: { gap: 10, borderRadius: 20 },
   highlightedMessage: { backgroundColor: '#DDEBFF' },
   replyNavigation: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 16 },

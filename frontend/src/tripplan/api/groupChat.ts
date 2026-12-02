@@ -198,3 +198,16 @@ export function getGroupChatEvents(groupId: string, afterEventSequence: number,
   const query = new URLSearchParams({ afterEventSequence: String(afterEventSequence), limit: String(limit) });
   return chatRequest(`${chatPath(groupId)}/events?${query.toString()}`);
 }
+
+export type GroupChatMediaType = 'IMAGE' | 'VIDEO' | 'DOCUMENT';
+export interface GroupChatMediaPage {
+  items: GroupChatMessage[];
+  nextBeforeSequence: number | null;
+}
+
+export function getGroupChatMedia(groupId: string, type: GroupChatMediaType,
+                                  beforeSequence?: number): Promise<GroupChatMediaPage> {
+  const query = new URLSearchParams({ type, limit: '24' });
+  if (beforeSequence !== undefined) query.set('beforeSequence', String(beforeSequence));
+  return chatRequest(`${chatPath(groupId)}/media?${query}`);
+}

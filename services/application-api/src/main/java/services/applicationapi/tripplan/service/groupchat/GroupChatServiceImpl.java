@@ -1,5 +1,6 @@
 package services.applicationapi.tripplan.service.groupchat;
 
+import services.applicationapi.tripplan.dto.GroupChatMediaPage;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -336,6 +337,23 @@ public class GroupChatServiceImpl implements GroupChatService {
                 ? messages.before(groupId, beforeSequence, pageSize)
                 : messages.latest(groupId, pageSize);
         return page.stream().map(message -> response(message, userId)).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public GroupChatMediaPage media(UUID groupId, UUID userId,
+            String type, Long beforeSequence, Integer limit) {
+        requireMember(groupId, userId);
+        if (type == null || !List.of("IMAGE", "VIDEO", "DOCUMENT").contains(type)) {
+            throw new GroupChatInvalidMessageException("Choose images, videos or documents");
+        }
+        if (beforeSequence != null && beforeSequence < 1) throw new GroupChatInvalidMessageException("Media cursor is invalid");
+        int pageSize = limit == null ? Math.min(24, properties.pageSize()) : limit;
+        if (pageSize < 1 || pageSize > properties.pageSize()) throw new GroupChatInvalidMessageException("Media page size is invalid");
+        var found = messages.media(groupId, type, beforeSequence, pageSize + 1);
+        var page = found.stream().limit(pageSize).map(message -> response(message, userId)).toList();
+        Long next = found.size() > pageSize ? page.getLast().sequence() : null;
+        return new GroupChatMediaPage(page, next);
     }
 
     @Override
