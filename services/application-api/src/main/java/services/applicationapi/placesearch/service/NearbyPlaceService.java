@@ -1,5 +1,6 @@
 package services.applicationapi.placesearch.service;
 
+import java.net.URI;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;

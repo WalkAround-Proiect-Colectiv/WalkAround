@@ -133,7 +133,7 @@ export default function CreateActivityModal({ slot, onSave, onClose }: {
           <Text style={styles.label}>Reminders</Text>
           <View style={styles.setting}><Text style={styles.settingText}>In-app</Text>
             <Switch value={inApp} onValueChange={setInApp} /></View>
-          <View style={styles.setting}><Text style={styles.settingText}>Email (coming soon)</Text>
+          <View style={styles.setting}><Text style={styles.settingText}>Email reminders</Text>
             <Switch value={email} onValueChange={setEmail} /></View>
           {error && <Text style={styles.error}>{error}</Text>}
           <Pressable accessibilityRole="button" accessibilityLabel="Save activity" disabled={saving}
