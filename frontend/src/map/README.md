@@ -6,6 +6,45 @@ The search field below the map accepts `latitude, longitude` coordinates or a pl
 
 POI and coordinate interaction uses two platform gestures: native and web support a long press, while web also supports a single click. The target check uses the 15-meter physical radius around the gesture, converts it to screen pixels using the current zoom and latitude, and clamps the hit area to 8–24 px. A hit places or selects a POI pin. When several POIs match the same area, the detail panel exposes Previous/Next buttons and an `n/m` counter to cycle through the nearby cluster. If no POI is close enough, the gesture falls back to a coordinate-only selection named "Selected location". Double-click/double-tap can place the marker directly, and the X control is the explicit marker-removal action.
 
+## Map filters
+
+The features menu's **Map filters** entry opens `PoiFilters.tsx`, where users can tick one or more filters: **Events**, **Tourist attractions** and the place filters in the table below. **Show all** and **Reset filters** clear the selection.
+
+The panel shows only the first four filters (Events, Tourist attractions, Hotels, Restaurants) at first, so it stays short however many filters exist. A **See more (N)** button lists the rest and becomes **See less**. A filter that is ticked stays visible while the list is collapsed, so the current selection is always on screen. `POI_OPTIONS` in `filters.ts` holds the options in display order with their labels, `COLLAPSED_POI_OPTIONS` sets how many show at first, and `visiblePoiOptions` picks the ones to draw. `MapScreen` keeps the selection as a `PoiFilter[]`; an empty list (or the single value `'all'`, which `PoiFilterSelection` still accepts) shows everything. `filters.ts` turns the selection into MapLibre layer filters (`filterPoiStyle`), which both map adapters apply to the POI layers. Several selected place filters are combined with `any`, so the map shows places matching at least one of them. Filtering runs only on the client and uses fields the POI tiles already carry, so it needs no backend change or SQL migration.
+
+| Filter | Self-hosted `pois` layer (`subtype`) | Hosted OpenFreeMap `poi` layer (`subclass`) |
+| --- | --- | --- |
+| Hotels | `hotel`, `motel`, `hostel`, `guest_house` | same values |
+| Restaurants | `restaurant` | `restaurant` |
+| Coffee shops (`cafes`) | `cafe` | `cafe` |
+| Markets | `supermarket`, `convenience`, `marketplace` | same values |
+| Bars | `bar`, `pub` | same values |
+| Pharmacies | `pharmacy` | `pharmacy` |
+| ATMs (`atms`) | `atm` | `atm` |
+| Hospitals | `hospital` | `hospital` |
+| Education | `school`, `university`, `college`, `kindergarten` | same values |
+| Museums | `museum` | `museum` |
+| Places of worship (`worship`) | `place_of_worship` | same value |
+| Banks | `bank` | `bank` |
+| Fast food (`fastFood`) | `fast_food` | same value |
+| Bakeries | `bakery`, `pastry`, `confectionery` | same values |
+| Gas stations (`gasStations`) | `fuel` | `fuel` |
+| Clinics & doctors (`clinics`) | `clinic`, `doctors`, `dentist` | same values |
+| Post offices (`postOffices`) | `post_office`, `parcel_locker` | same values |
+| Tourist info (`touristInfo`) | `information`, `viewpoint` | same values |
+
+`subtype` is the OSM `tourism=*` or `amenity=*` value stored by the map importer. Camp sites are not counted as hotels. Cafés, bars and fast food are not counted as restaurants; cafés have their own **Coffee shops** filter (OSM `amenity=cafe`) and bars and pubs their own **Bars** filter. **Markets** covers supermarkets, convenience stores (`shop=*`) and open-air marketplaces (`amenity=marketplace`). **Pharmacies** is `amenity=pharmacy`; drugstores (`shop=chemist`) are not included. **ATMs** is `amenity=atm` only; banks are not included. **Hospitals** is `amenity=hospital`; clinics, doctors and dentists are under **Clinics & doctors**. **Banks** is bank branches; standalone ATMs are under **ATMs**. **Museums** is `tourism=museum`; museums are also part of **Tourist attractions**, which matches the wider `culture` category.
+
+There is no airports filter. Airports are tagged `aeroway=aerodrome` in OSM, and the map importer only stores `amenity`, `tourism` and `shop` POIs, so the map tiles contain no airports. The Application API's `airports` table (filled by `scripts/airports_data`) has only large EU airports and no Romanian ones. Adding airports would need an importer change and a new map import.
+
+The map importer (`services/map-data/importer/flex.lua`) stores a POI only if it has a name, except police stations. Most ATMs have no name in OSM, so a full Romania import holds only about 500 of them, and the **ATMs** filter shows just those. The panel says so. Showing every ATM would need a change to the importer and a new map import, not a SQL migration.
+
+Parking and police have deliberately no filter: parking matters little to people walking, and police stations already have the **Nearby police stations** panel and its own markers.
+
+To add another place filter, add its value to `PoiFilter`, its OSM types to `PLACE_FILTERS` and its label to `POI_OPTIONS` in `filters.ts`, and a one-line hint in `PoiFilters.tsx`.
+
+Selecting any place filter (every option except **Events**) hides the zoom 10–14 POI cluster bubbles, because cluster counts include every category. Places therefore appear from zoom 15. Event pins stay visible only when **Events** is ticked or nothing is selected, and the **Event type** choice is shown in those cases. Ticking only **Events** hides all POI layers, as before. Tapping the map only selects POIs that are still drawn. `tests/mapFilters.test.mjs` covers the filters.
+
 ## Shared location redirect
 
 When a user taps a shared location card in the group chat, the app stores the coordinates, title, and description in an exported in-memory `mapRedirectState` and navigates to `/map` with a clean URL. This approach prevents infinite recentering loops if the user reloads the page. Upon mounting, `MapScreen` consumes and clears this state, automatically zooming to the shared coordinates. It suppresses the initial device auto-localization to prevent pulling the user away from the shared point. If the shared location has a valid name, the map triggers a background POI lookup to open the rich details panel (with photos and routing); otherwise, it falls back to a simplified pinned location panel.

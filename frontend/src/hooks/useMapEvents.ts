@@ -8,7 +8,7 @@ import {
   type EventPinsFeatureCollection,
 } from '../events/mapPins';
 import { isInCoverage } from '../map/config';
-import { filterEvents, type PoiFilter, type EventTypeFilter } from '../map/filters';
+import { filterEvents, type PoiFilterSelection, type EventTypeFilter } from '../map/filters';
 
 /** Reload nearby events when the map centre moves at least 10 km from the last loaded position. */
 export const EVENT_RELOAD_DISTANCE_KM = 10;
@@ -18,7 +18,7 @@ export interface UseMapEventsOptions {
   center: [longitude: number, latitude: number];
   signedIn: boolean;
   mapReady: boolean;
-  poiFilter?: PoiFilter;
+  poiFilter?: PoiFilterSelection;
   eventType?: EventTypeFilter;
 }
 
