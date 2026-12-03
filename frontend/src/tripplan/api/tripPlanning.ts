@@ -360,12 +360,15 @@ export interface AccommodationSearchInput {
   budget: number;
   adults: number;
   propertyTypes: AccommodationPropertyType[];
+  minimumGuestRating: AccommodationGuestRating | null;
 }
 
 export type AccommodationPropertyType =
   | 'BEACH_HOTEL' | 'BOUTIQUE_HOTEL' | 'HOSTEL' | 'INN' | 'MOTEL'
   | 'RESORT' | 'SPA_HOTEL' | 'BED_AND_BREAKFAST' | 'OTHER'
   | 'APARTMENT_HOTEL' | 'MINSHUKU' | 'JAPANESE_BUSINESS_HOTEL' | 'RYOKAN';
+
+export type AccommodationGuestRating = 'AT_LEAST_3_5' | 'AT_LEAST_4_0' | 'AT_LEAST_4_5';
 
 export interface AccommodationBookingOption {
   source: string;
@@ -407,6 +410,7 @@ export interface SaveTripPlanInput {
   transportBudget: number;
   accommodationBudget: number;
   accommodationPropertyTypes: AccommodationPropertyType[];
+  accommodationMinimumGuestRating: AccommodationGuestRating | null;
   adults: number;
 }
 
@@ -429,6 +433,7 @@ export interface SavedTripPlan {
   transportBudget: number;
   accommodationBudget: number;
   accommodationPropertyTypes: AccommodationPropertyType[];
+  accommodationMinimumGuestRating: AccommodationGuestRating | null;
   current: boolean;
   createdAt: string;
 }

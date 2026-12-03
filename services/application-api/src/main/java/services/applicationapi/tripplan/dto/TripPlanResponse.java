@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Set;
 import java.util.UUID;
+import services.applicationapi.tripplan.model.AccommodationGuestRating;
 import services.applicationapi.tripplan.model.AccommodationPropertyType;
 
 public record TripPlanResponse(
@@ -26,6 +27,7 @@ public record TripPlanResponse(
         BigDecimal transportBudget,
         BigDecimal accommodationBudget,
         Set<AccommodationPropertyType> accommodationPropertyTypes,
+        AccommodationGuestRating accommodationMinimumGuestRating,
         boolean current,
         Instant createdAt
 ) {

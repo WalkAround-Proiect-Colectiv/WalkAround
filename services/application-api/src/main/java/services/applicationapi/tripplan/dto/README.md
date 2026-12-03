@@ -31,10 +31,10 @@ Flight, Bus, Train, accommodation, and saved-plan requests accept `adults` from 
 | `FlightSegmentResponse` | One flight segment, including airport codes, local provider time strings, flight number, and airline. Multiple segments represent connections. |
 | `TicketOption` | `ROUND_TRIP` or `TWO_ONE_WAY`. |
 | `TransportMode` | Saved-plan transport choice: `PLANE`, `BUS`, or `TRAIN`. |
-| `AccommodationSearchRequest` | Selected GeoNames city name and country code, first booked night, staying nights, total EUR budget, 1 to 9 adults, and optional hotel `propertyTypes` array. |
+| `AccommodationSearchRequest` | Selected GeoNames city name and country code, first booked night, staying nights, total EUR budget, 1 to 9 adults, optional hotel `propertyTypes` array, and optional `minimumGuestRating` threshold. |
 | `AccommodationOfferResponse` | Property name and type, full-stay EUR price, dates, optional property website, description, address, rating, review count, amenities, room type names, and booking options. |
 | `AccommodationBookingOptionResponse` | Booking source, tax-and-fee-inclusive full-stay EUR price, and HTTPS booking-site URL. |
-| `SaveTripPlanRequest` | Title, optional description, transport mode, Plane-only origin airport, GeoNames departure and destination cities/country codes, departure interval, nights, 1 to 9 adults, ticket option, EUR transport and accommodation budgets, and optional accommodation property types. It has no accommodation check-in date or selected provider offer. |
+| `SaveTripPlanRequest` | Title, optional description, transport mode, Plane-only origin airport, GeoNames departure and destination cities/country codes, departure interval, nights, 1 to 9 adults, ticket option, EUR transport and accommodation budgets, optional accommodation property types, and optional minimum guest rating. It has no accommodation check-in date or selected provider offer. |
 | `TripPlanResponse` | Saved plan ID, nullable group ID, transport mode, optional origin airport, adult count, current-group-plan marker, other stored preset fields, and creation time. The owner user ID is not exposed or accepted from the client. |
 | `TripGroupResponse` | Group ID, name, optional description, the requesting member's role, optional member-protected picture URL, and creation time. |
 | `TripGroupInviteResponse` | New invitation ID, raw one-use token, and expiry. Returned only at creation. |

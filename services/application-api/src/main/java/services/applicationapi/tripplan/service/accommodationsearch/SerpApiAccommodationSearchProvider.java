@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import services.applicationapi.tripplan.configurations.AccommodationSearchProperties;
+import services.applicationapi.tripplan.model.AccommodationGuestRating;
 import services.applicationapi.tripplan.model.AccommodationPropertyType;
 import services.applicationapi.tripplan.service.exceptions.AccommodationSearchUnavailableException;
 
@@ -47,7 +48,8 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
     @Override
     public List<AccommodationOffer> search(String destination, LocalDate checkInDate,
                                             LocalDate checkOutDate, int adults,
-                                            Set<AccommodationPropertyType> propertyTypes) {
+                                            Set<AccommodationPropertyType> propertyTypes,
+                                            AccommodationGuestRating minimumGuestRating) {
         SerpApiResponse response;
 
         try {
@@ -67,6 +69,8 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
                                             .sorted()
                                             .map(String::valueOf)
                                             .collect(Collectors.joining(","))))
+                            .queryParamIfPresent("rating", Optional.ofNullable(minimumGuestRating)
+                                    .map(this::guestRatingCode))
                             .queryParam("api_key", "{apiKey}")
                             .build(Map.of(
                                     "destination", destination,
@@ -121,6 +125,14 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
             case MINSHUKU -> 22;
             case JAPANESE_BUSINESS_HOTEL -> 23;
             case RYOKAN -> 24;
+        };
+    }
+
+    private int guestRatingCode(AccommodationGuestRating rating) {
+        return switch (rating) {
+            case AT_LEAST_3_5 -> 7;
+            case AT_LEAST_4_0 -> 8;
+            case AT_LEAST_4_5 -> 9;
         };
     }
 

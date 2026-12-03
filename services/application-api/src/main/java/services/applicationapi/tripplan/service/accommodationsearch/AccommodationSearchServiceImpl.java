@@ -63,7 +63,7 @@ public class AccommodationSearchServiceImpl implements AccommodationSearchServic
         String destination = validatedCity.name() + ", " + validatedCity.countryName();
 
         List<AccommodationOffer> candidates = provider.search(destination, checkInDate, checkOutDate,
-                        request.adults(), request.propertyTypes())
+                        request.adults(), request.propertyTypes(), request.minimumGuestRating())
                 .stream()
                 .filter(offer -> offer.totalPrice().compareTo(request.budget()) <= 0)
                 .filter(offer -> offer.propertyToken() != null && !offer.propertyToken().isBlank())
@@ -75,6 +75,12 @@ public class AccommodationSearchServiceImpl implements AccommodationSearchServic
         for (AccommodationOffer offer : candidates) {
             AccommodationDetails details = provider.details(offer.propertyToken(), checkInDate,
                     checkOutDate, request.adults());
+            if (request.minimumGuestRating() != null
+                    && (details.overallRating() == null
+                    || details.overallRating().compareTo(request.minimumGuestRating().minimum()) < 0)) {
+                log.debug("Skipping accommodation below selected guest rating");
+                continue;
+            }
             List<AccommodationBookingOptionResponse> bookingOptions = details.bookingOptions().stream()
                     .filter(option -> option.totalPrice().compareTo(request.budget()) <= 0)
                     .sorted(Comparator.comparing(AccommodationSearchProvider.BookingOption::totalPrice))
