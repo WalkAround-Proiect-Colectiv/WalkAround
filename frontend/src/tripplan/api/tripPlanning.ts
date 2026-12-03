@@ -361,6 +361,7 @@ export interface AccommodationSearchInput {
   adults: number;
   propertyTypes: AccommodationPropertyType[];
   minimumGuestRating: AccommodationGuestRating | null;
+  amenities: AccommodationAmenity[];
 }
 
 export type AccommodationPropertyType =
@@ -369,6 +370,13 @@ export type AccommodationPropertyType =
   | 'APARTMENT_HOTEL' | 'MINSHUKU' | 'JAPANESE_BUSINESS_HOTEL' | 'RYOKAN';
 
 export type AccommodationGuestRating = 'AT_LEAST_3_5' | 'AT_LEAST_4_0' | 'AT_LEAST_4_5';
+
+export type AccommodationAmenity =
+  | 'FREE_PARKING' | 'PARKING' | 'INDOOR_POOL' | 'OUTDOOR_POOL' | 'POOL'
+  | 'FITNESS_CENTER' | 'RESTAURANT' | 'FREE_BREAKFAST' | 'SPA'
+  | 'BEACH_ACCESS' | 'CHILD_FRIENDLY' | 'BAR' | 'PET_FRIENDLY'
+  | 'ROOM_SERVICE' | 'FREE_WIFI' | 'AIR_CONDITIONED'
+  | 'ALL_INCLUSIVE_AVAILABLE' | 'WHEELCHAIR_ACCESSIBLE' | 'EV_CHARGER';
 
 export interface AccommodationBookingOption {
   source: string;
@@ -411,6 +419,7 @@ export interface SaveTripPlanInput {
   accommodationBudget: number;
   accommodationPropertyTypes: AccommodationPropertyType[];
   accommodationMinimumGuestRating: AccommodationGuestRating | null;
+  accommodationAmenities: AccommodationAmenity[];
   adults: number;
 }
 
@@ -434,6 +443,7 @@ export interface SavedTripPlan {
   accommodationBudget: number;
   accommodationPropertyTypes: AccommodationPropertyType[];
   accommodationMinimumGuestRating: AccommodationGuestRating | null;
+  accommodationAmenities: AccommodationAmenity[];
   current: boolean;
   createdAt: string;
 }

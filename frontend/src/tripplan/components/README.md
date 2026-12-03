@@ -37,6 +37,8 @@ Accommodation cards label their prices with the selected adult count. The count 
 
 `AccommodationPropertyTypePicker` offers the hotel categories supported by SerpApi in a mobile-sized multi-select modal. It sends provider-neutral enum values; the backend maps them to provider IDs. Selected types are combined in one search, matching any chosen type along with the other search conditions. Changing the selection clears older accommodation results. An empty selection means any hotel type.
 
+`AccommodationAmenityPicker` offers the documented Google Hotels amenities in a mobile-sized multi-select modal. It sends provider-neutral enum values; the backend maps them to SerpApi IDs. Both it and the property-type picker share `AccommodationMultiSelectPicker` for selection behavior and layout. Changing amenities clears older results and marks the saved preset as changed; an empty selection leaves amenities unfiltered.
+
 `AccommodationGuestRatingPicker` offers no minimum, 3.5+, 4.0+, and 4.5+ as compact mobile choices. Changing the threshold clears older offers and marks the saved preset as changed. The backend applies the threshold together with selected hotel types and verifies the returned rating.
 
 `PlaceRecommendationCard` renders all place categories with an optional image, category, rating, review count, address, description, and external links. It shows a map action only for a Google Maps search URL and allows a separate HTTPS place website without credentials or an API key query parameter. Missing optional fields are hidden; image load failures leave the text card usable.

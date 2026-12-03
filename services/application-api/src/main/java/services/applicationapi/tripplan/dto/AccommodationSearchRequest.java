@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Set;
+import services.applicationapi.tripplan.model.AccommodationAmenity;
 import services.applicationapi.tripplan.model.AccommodationGuestRating;
 import services.applicationapi.tripplan.model.AccommodationPropertyType;
 
@@ -22,7 +23,8 @@ public record AccommodationSearchRequest(
         @NotNull @DecimalMin("0.01") @Digits(integer = 9, fraction = 2) BigDecimal budget,
         @Min(1) @Max(9) Integer adults,
         @Size(max = 13) Set<@NotNull AccommodationPropertyType> propertyTypes,
-        AccommodationGuestRating minimumGuestRating
+        AccommodationGuestRating minimumGuestRating,
+        @Size(max = 19) Set<@NotNull AccommodationAmenity> amenities
 ) {
     public AccommodationSearchRequest {
         if (adults == null) adults = 1;

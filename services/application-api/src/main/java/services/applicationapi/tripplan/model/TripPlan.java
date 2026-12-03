@@ -101,6 +101,12 @@ public class TripPlan {
     @Column(name = "accommodation_minimum_guest_rating", length = 16)
     private AccommodationGuestRating accommodationMinimumGuestRating;
 
+    @ElementCollection
+    @CollectionTable(name = "trip_plan_accommodation_amenities", joinColumns = @JoinColumn(name = "trip_plan_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "amenity", nullable = false, length = 32)
+    private Set<AccommodationAmenity> accommodationAmenities;
+
     @Column(nullable = false)
     private Instant createdAt;
 
@@ -125,6 +131,7 @@ public class TripPlan {
             BigDecimal accommodationBudget,
             Set<AccommodationPropertyType> accommodationPropertyTypes,
             AccommodationGuestRating accommodationMinimumGuestRating,
+            Set<AccommodationAmenity> accommodationAmenities,
             boolean current
     ) {
         this.id = UUID.randomUUID();
@@ -150,6 +157,8 @@ public class TripPlan {
         this.accommodationPropertyTypes = accommodationPropertyTypes == null
                 ? new HashSet<>() : new HashSet<>(accommodationPropertyTypes);
         this.accommodationMinimumGuestRating = accommodationMinimumGuestRating;
+        this.accommodationAmenities = accommodationAmenities == null
+                ? new HashSet<>() : new HashSet<>(accommodationAmenities);
         this.createdAt = Instant.now();
     }
 

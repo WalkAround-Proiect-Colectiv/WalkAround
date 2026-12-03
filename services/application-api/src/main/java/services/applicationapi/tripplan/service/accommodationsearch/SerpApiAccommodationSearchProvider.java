@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import services.applicationapi.tripplan.configurations.AccommodationSearchProperties;
+import services.applicationapi.tripplan.model.AccommodationAmenity;
 import services.applicationapi.tripplan.model.AccommodationGuestRating;
 import services.applicationapi.tripplan.model.AccommodationPropertyType;
 import services.applicationapi.tripplan.service.exceptions.AccommodationSearchUnavailableException;
@@ -49,7 +50,8 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
     public List<AccommodationOffer> search(String destination, LocalDate checkInDate,
                                             LocalDate checkOutDate, int adults,
                                             Set<AccommodationPropertyType> propertyTypes,
-                                            AccommodationGuestRating minimumGuestRating) {
+                                            AccommodationGuestRating minimumGuestRating,
+                                            Set<AccommodationAmenity> amenities) {
         SerpApiResponse response;
 
         try {
@@ -71,6 +73,13 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
                                             .collect(Collectors.joining(","))))
                             .queryParamIfPresent("rating", Optional.ofNullable(minimumGuestRating)
                                     .map(this::guestRatingCode))
+                            .queryParamIfPresent("amenities", Optional.ofNullable(amenities)
+                                    .filter(selected -> !selected.isEmpty())
+                                    .map(selected -> selected.stream()
+                                            .map(this::amenityCode)
+                                            .sorted()
+                                            .map(String::valueOf)
+                                            .collect(Collectors.joining(","))))
                             .queryParam("api_key", "{apiKey}")
                             .build(Map.of(
                                     "destination", destination,
@@ -133,6 +142,30 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
             case AT_LEAST_3_5 -> 7;
             case AT_LEAST_4_0 -> 8;
             case AT_LEAST_4_5 -> 9;
+        };
+    }
+
+    private int amenityCode(AccommodationAmenity amenity) {
+        return switch (amenity) {
+            case FREE_PARKING -> 1;
+            case PARKING -> 3;
+            case INDOOR_POOL -> 4;
+            case OUTDOOR_POOL -> 5;
+            case POOL -> 6;
+            case FITNESS_CENTER -> 7;
+            case RESTAURANT -> 8;
+            case FREE_BREAKFAST -> 9;
+            case SPA -> 10;
+            case BEACH_ACCESS -> 11;
+            case CHILD_FRIENDLY -> 12;
+            case BAR -> 15;
+            case PET_FRIENDLY -> 19;
+            case ROOM_SERVICE -> 22;
+            case FREE_WIFI -> 35;
+            case AIR_CONDITIONED -> 40;
+            case ALL_INCLUSIVE_AVAILABLE -> 52;
+            case WHEELCHAIR_ACCESSIBLE -> 53;
+            case EV_CHARGER -> 61;
         };
     }
 

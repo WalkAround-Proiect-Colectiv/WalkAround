@@ -63,7 +63,7 @@ public class AccommodationSearchServiceImpl implements AccommodationSearchServic
         String destination = validatedCity.name() + ", " + validatedCity.countryName();
 
         List<AccommodationOffer> candidates = provider.search(destination, checkInDate, checkOutDate,
-                        request.adults(), request.propertyTypes(), request.minimumGuestRating())
+                        request.adults(), request.propertyTypes(), request.minimumGuestRating(), request.amenities())
                 .stream()
                 .filter(offer -> offer.totalPrice().compareTo(request.budget()) <= 0)
                 .filter(offer -> offer.propertyToken() != null && !offer.propertyToken().isBlank())

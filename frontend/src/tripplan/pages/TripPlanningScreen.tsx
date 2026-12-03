@@ -14,6 +14,7 @@ import GroupPicture from '../components/GroupPicture';
 import AccommodationOfferCard from '../components/AccommodationOfferCard';
 import AccommodationPropertyTypePicker from '../components/AccommodationPropertyTypePicker';
 import AccommodationGuestRatingPicker from '../components/AccommodationGuestRatingPicker';
+import AccommodationAmenityPicker from '../components/AccommodationAmenityPicker';
 import PlaceRecommendationCard from '../components/PlaceRecommendationCard';
 import SafetyInformationCard from '../components/SafetyInformationCard';
 import CountryHotlinesCard from '../components/CountryHotlinesCard';
@@ -25,7 +26,7 @@ import {
   getCityAirports, getCityNews, getCountryHotlines, getDestinationSafety, getDestinationWeather,
   getHistoricalWeather, getPlaceRecommendations, saveTripPlan,
   searchAccommodations, searchBuses, searchCities, searchFlights, searchTrains,
-  type AccommodationGuestRating, type AccommodationOffer, type AccommodationPropertyType,
+  type AccommodationAmenity, type AccommodationGuestRating, type AccommodationOffer, type AccommodationPropertyType,
   type Airport, type BusItinerary,
   type CitySuggestion, type FlightItinerary, type FlightSegment,
   type CountryHotlines, type DestinationSafety, type DestinationWeather, type HistoricalWeather,
@@ -391,6 +392,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
   const [accommodationBudget, setAccommodationBudget] = useState('');
   const [accommodationPropertyTypes, setAccommodationPropertyTypes] = useState<AccommodationPropertyType[]>([]);
   const [accommodationMinimumGuestRating, setAccommodationMinimumGuestRating] = useState<AccommodationGuestRating | null>(null);
+  const [accommodationAmenities, setAccommodationAmenities] = useState<AccommodationAmenity[]>([]);
   const [accommodations, setAccommodations] = useState<AccommodationOffer[] | null>(null);
   const [accommodationBusy, setAccommodationBusy] = useState(false);
   const [accommodationError, setAccommodationError] = useState<string | null>(null);
@@ -450,6 +452,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
     setAccommodationBudget(String(initialPlan.accommodationBudget));
     setAccommodationPropertyTypes(initialPlan.accommodationPropertyTypes ?? []);
     setAccommodationMinimumGuestRating(initialPlan.accommodationMinimumGuestRating ?? null);
+    setAccommodationAmenities(initialPlan.accommodationAmenities ?? []);
     setFromDate(initialPlan.departureFrom.slice(0, 10));
     setFromTime(initialPlan.departureFrom.slice(11, 16));
     setUntilDate(initialPlan.departureUntil.slice(0, 10));
@@ -833,6 +836,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
         adults: people,
         propertyTypes: accommodationPropertyTypes,
         minimumGuestRating: accommodationMinimumGuestRating,
+        amenities: accommodationAmenities,
       });
       if (accommodationRequestId.current === id) setAccommodations(results);
     } catch (reason) {
@@ -911,6 +915,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
         accommodationBudget: stayAmount,
         accommodationPropertyTypes,
         accommodationMinimumGuestRating,
+        accommodationAmenities,
         adults: people,
       }, group?.id);
       setHasSavedBefore(true);
@@ -1260,6 +1265,11 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
             clearAccommodations();
             clearSavedPlan();
           }} />
+          <AccommodationAmenityPicker value={accommodationAmenities} onChange={(value) => {
+            setAccommodationAmenities(value);
+            clearAccommodations();
+            clearSavedPlan();
+          }} />
           <Text style={styles.helper}>Total budget for {nights || 'your'} night{nights === '1' ? '' : 's'}, including taxes and fees, for {adults || 'your'} adult{adults === '1' ? '' : 's'}.</Text>
           {accommodationError && <Text accessibilityRole="alert" style={styles.errorText}>{accommodationError}</Text>}
           <Pressable accessibilityRole="button" disabled={accommodationBusy} onPress={submitAccommodations}
@@ -1281,7 +1291,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
           </View>}
           {accommodations?.length === 0 && <View style={styles.searchingPanel}>
             <Text style={styles.emptyTitle}>No stays match these filters</Text>
-            <Text style={styles.helper}>Try another date, property type, guest rating, or budget.</Text>
+            <Text style={styles.helper}>Try another date, property type, guest rating, amenity, or budget.</Text>
           </View>}
           {accommodations?.map((offer, index) => <AccommodationOfferCard
             key={`${offer.name}-${offer.checkInDate}-${index}`} offer={offer} index={index} adults={Number(adults)} />)}
