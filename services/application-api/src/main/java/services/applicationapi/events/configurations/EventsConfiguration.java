@@ -13,7 +13,7 @@ import org.springframework.web.client.RestClient;
 
 @Configuration
 @EnableScheduling
-@EnableConfigurationProperties(EventsProperties.class)
+@EnableConfigurationProperties({EventsProperties.class, EventCalendarProperties.class})
 public class EventsConfiguration {
 
     @Bean

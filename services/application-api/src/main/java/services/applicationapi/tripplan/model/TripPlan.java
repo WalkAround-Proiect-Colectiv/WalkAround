@@ -1,7 +1,11 @@
 package services.applicationapi.tripplan.model;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -10,6 +14,8 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -85,6 +91,26 @@ public class TripPlan {
     @Column(nullable = false, precision = 11, scale = 2)
     private BigDecimal accommodationBudget;
 
+    @ElementCollection
+    @CollectionTable(name = "trip_plan_accommodation_property_types", joinColumns = @JoinColumn(name = "trip_plan_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "property_type", nullable = false, length = 32)
+    private Set<AccommodationPropertyType> accommodationPropertyTypes;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "accommodation_minimum_guest_rating", length = 16)
+    private AccommodationGuestRating accommodationMinimumGuestRating;
+
+    @ElementCollection
+    @CollectionTable(name = "trip_plan_accommodation_amenities", joinColumns = @JoinColumn(name = "trip_plan_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "amenity", nullable = false, length = 32)
+    private Set<AccommodationAmenity> accommodationAmenities;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "accommodation_sort_order", nullable = false, length = 16)
+    private AccommodationSortOrder accommodationSortOrder;
+
     @Column(nullable = false)
     private Instant createdAt;
 
@@ -107,6 +133,10 @@ public class TripPlan {
             String ticketOption,
             BigDecimal transportBudget,
             BigDecimal accommodationBudget,
+            Set<AccommodationPropertyType> accommodationPropertyTypes,
+            AccommodationGuestRating accommodationMinimumGuestRating,
+            Set<AccommodationAmenity> accommodationAmenities,
+            AccommodationSortOrder accommodationSortOrder,
             boolean current
     ) {
         this.id = UUID.randomUUID();
@@ -129,6 +159,13 @@ public class TripPlan {
         this.ticketOption = ticketOption;
         this.transportBudget = transportBudget;
         this.accommodationBudget = accommodationBudget;
+        this.accommodationPropertyTypes = accommodationPropertyTypes == null
+                ? new HashSet<>() : new HashSet<>(accommodationPropertyTypes);
+        this.accommodationMinimumGuestRating = accommodationMinimumGuestRating;
+        this.accommodationAmenities = accommodationAmenities == null
+                ? new HashSet<>() : new HashSet<>(accommodationAmenities);
+        this.accommodationSortOrder = accommodationSortOrder == null
+                ? AccommodationSortOrder.LOWEST_PRICE : accommodationSortOrder;
         this.createdAt = Instant.now();
     }
 

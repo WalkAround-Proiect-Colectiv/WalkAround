@@ -18,7 +18,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -36,7 +35,7 @@ import services.applicationapi.events.service.EventInterestService;
 import services.applicationapi.events.service.EventsService;
 import services.applicationapi.events.service.exceptions.EventsAuthenticationException;
 
-/** Upcoming events near the user, marked events and their reminders. All endpoints require sign-in. */
+/** Upcoming events near the user and marked events. All endpoints require sign-in. */
 @RestController
 @Validated
 @RequestMapping("/api/events")
@@ -113,7 +112,7 @@ public class EventsController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(InterestResponse.of(interests.mark(
-                        currentUserId(jwt), request.localityKey(), request.eventKey(), request.remindBeforeMinutes())));
+                        currentUserId(jwt), request.localityKey(), request.eventKey())));
     }
 
     @DeleteMapping("/interests/{eventKey}")
@@ -122,22 +121,6 @@ public class EventsController {
             @PathVariable @Size(max = 64) String eventKey
     ) {
         interests.unmark(currentUserId(jwt), eventKey);
-        return ResponseEntity.noContent().build();
-    }
-
-    @GetMapping("/reminders/unseen")
-    public ResponseEntity<List<InterestResponse>> unseenReminders(@AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(interests.unseenReminders(currentUserId(jwt)).stream().map(InterestResponse::of).toList());
-    }
-
-    @PostMapping("/interests/{eventKey}/reminder-seen")
-    public ResponseEntity<Void> reminderSeen(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable @Size(max = 64) String eventKey
-    ) {
-        interests.markReminderSeen(currentUserId(jwt), eventKey);
         return ResponseEntity.noContent().build();
     }
 

@@ -1,0 +1,5 @@
+# Saved event calendar integration
+
+`EventInterestCalendarSync` is called by `EventInterestService` inside the transaction that saves or removes a marked upcoming event. Its implementation calls the generic `CalendarActivitySync` interface. The source is `upcoming_event`, and the saved `event_interests.id` UUID is the stable source activity ID. Re-marking the same interest updates one calendar entry; unmarking removes it. Calendar writes and live calendar change outbox signals commit with the interest change.
+
+The saved event snapshot supplies title, description, venue/address, start instant and all-day flag. Calendar field limits are applied before calling the shared sync interface. All-day entries end at the next midnight in `EVENTS_TIME_ZONE`, preserving local calendar days across daylight saving changes. Timed entries use `EventCalendarProperties.defaultTimedDuration` because the provider supplies no end instant. Synced calendar entries start with both reminder channels disabled; the user enables them in Calendar.

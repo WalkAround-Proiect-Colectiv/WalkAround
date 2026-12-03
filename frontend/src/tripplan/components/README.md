@@ -14,6 +14,10 @@
 
 `GroupChatVideoPreview` displays a playing chat video in a focused, modal overlay. Flexbox properties ensure the player centers dynamically regardless of device orientation or platform, avoiding layout clipping. Similar to image previews, it transparently refreshes expired member-authorized signed URLs if the primary URI fails playback.
 
+`GroupChatMediaSection` is the chat's shared-media modal. It requests paginated images, videos, or documents through the authenticated group chat API and offers a refresh action. Image and video entries open their respective previews; document entries use the existing document card. The parent chat screen mounts it only while the Media button's open state is true.
+
+Image and video preview components remain mounted inside the media section with distinct keys even while both are closed. Closing a preview returns to the media list; closing the media list returns to the conversation.
+
 `GroupChatDocumentCard` displays a file icon, the original file name, its formatted size, and an optional caption. A secure download action fetches a signed, short-lived ImageKit URL via getGroupChatDocumentUrl, redirecting the user's browser or device handler to safely retrieve the file. It isolates storage concerns, never exposing the backend provider's private details.
 
 `GroupChatLocationCard` renders a map pin, the shared location's title, optional description, and coordinates. Pressing the card navigates the user to the app's main map (`/map`), transferring the location data via an exported in-memory state object (`mapRedirectState`). This approach automatically centers and zooms the map on the shared point and opens its details panel without cluttering the URL with query parameters.
@@ -30,6 +34,14 @@ BusTicketCard shows the total EUR fare, operator name and validated Omio logo, p
 `AccommodationOfferCard` renders every hotel field returned by the backend. Booking options display their own source and full-stay price, while an optional property website is shown separately. It only opens HTTPS links with a host and without credentials or an API key query parameter. It cannot guarantee a displayed price remains available on an external site.
 
 Accommodation cards label their prices with the selected adult count. The count is input on the planner and is sent to both list and details searches; changing it clears older offers before a new request.
+
+`AccommodationPropertyTypePicker` offers the hotel categories supported by SerpApi in a mobile-sized multi-select modal. It sends provider-neutral enum values; the backend maps them to provider IDs. Selected types are combined in one search, matching any chosen type along with the other search conditions. Changing the selection clears older accommodation results. An empty selection means any hotel type.
+
+`AccommodationAmenityPicker` offers the documented Google Hotels amenities in a mobile-sized multi-select modal. It sends provider-neutral enum values; the backend maps them to SerpApi IDs. Both it and the property-type picker share `AccommodationMultiSelectPicker` for selection behavior and layout. Changing amenities clears older results and marks the saved preset as changed; an empty selection leaves amenities unfiltered.
+
+`AccommodationGuestRatingPicker` offers no minimum, 3.5+, 4.0+, and 4.5+ as compact mobile choices. Changing the threshold clears older offers and marks the saved preset as changed. The backend applies the threshold together with selected hotel types and verifies the returned rating.
+
+`AccommodationSortOrderPicker` lets the user order stays by lowest total price, highest guest rating, or most reviews. Its choice is sent with the other filters and restored from personal or group presets. Changing it clears older offers and the saved-plan confirmation.
 
 `PlaceRecommendationCard` renders all place categories with an optional image, category, rating, review count, address, description, and external links. It shows a map action only for a Google Maps search URL and allows a separate HTTPS place website without credentials or an API key query parameter. Missing optional fields are hidden; image load failures leave the text card usable.
 

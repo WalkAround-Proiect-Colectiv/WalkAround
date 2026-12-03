@@ -20,7 +20,6 @@ public record EventResponse(
         String thumbnailUrl,
         List<TicketLinkDto> tickets,
         boolean interested,
-        Integer remindBeforeMinutes,
         EventType eventType
 ) {
 
@@ -42,7 +41,6 @@ public record EventResponse(
                 event.thumbnailUrl(),
                 ticketDtos,
                 interest != null,
-                interest == null ? null : interest.remindBeforeMinutes(),
                 EventType.classify(event.title(), event.description())
         );
     }

@@ -14,6 +14,8 @@ public interface CalendarSyncedActivityRepository {
 
     Optional<CalendarSyncedActivity> remove(UUID userId, String source, String sourceActivityId);
 
+    Optional<CalendarSyncedActivity> findByIdentity(UUID userId, String source, String sourceActivityId);
+
     List<CalendarSyncedActivity> findOverlapping(UUID userId, Instant from, Instant until);
 
     Optional<CalendarSyncedActivity> updateReminders(UUID userId, UUID id, boolean inApp, boolean email);

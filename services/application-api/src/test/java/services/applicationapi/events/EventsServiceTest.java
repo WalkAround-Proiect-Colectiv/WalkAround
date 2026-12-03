@@ -50,7 +50,7 @@ class EventsServiceTest {
     private EventsService newService() {
         EventsProperties properties = new EventsProperties("recorded", null, URI.create("https://serpapi.com"),
                 Duration.ofSeconds(30), Duration.ofHours(24), ZONE, URI.create("https://nominatim.openstreetmap.org"),
-                Duration.ofSeconds(5), "test-agent", false, "event-reminders-topic");
+                Duration.ofSeconds(5), "test-agent");
         return new EventsService((lat, lng) -> locality, source, snapshots, properties,
                 JsonMapper.builder().build(), clock);
     }

@@ -9,6 +9,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -17,6 +20,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import services.applicationapi.tripplan.configurations.AccommodationSearchProperties;
+import services.applicationapi.tripplan.model.AccommodationAmenity;
+import services.applicationapi.tripplan.model.AccommodationGuestRating;
+import services.applicationapi.tripplan.model.AccommodationPropertyType;
+import services.applicationapi.tripplan.model.AccommodationSortOrder;
 import services.applicationapi.tripplan.service.exceptions.AccommodationSearchUnavailableException;
 
 @Component
@@ -42,7 +49,11 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
 
     @Override
     public List<AccommodationOffer> search(String destination, LocalDate checkInDate,
-                                            LocalDate checkOutDate, int adults) {
+                                            LocalDate checkOutDate, int adults,
+                                            Set<AccommodationPropertyType> propertyTypes,
+                                            AccommodationGuestRating minimumGuestRating,
+                                            Set<AccommodationAmenity> amenities,
+                                            AccommodationSortOrder sortOrder) {
         SerpApiResponse response;
 
         try {
@@ -54,7 +65,23 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
                             .queryParam("check_out_date", checkOutDate)
                             .queryParam("currency", "EUR")
                             .queryParam("adults", adults)
-                            .queryParam("sort_by", 3)
+                            .queryParam("sort_by", sortCode(sortOrder))
+                            .queryParamIfPresent("property_types", Optional.ofNullable(propertyTypes)
+                                    .filter(types -> !types.isEmpty())
+                                    .map(types -> types.stream()
+                                            .map(this::propertyTypeCode)
+                                            .sorted()
+                                            .map(String::valueOf)
+                                            .collect(Collectors.joining(","))))
+                            .queryParamIfPresent("rating", Optional.ofNullable(minimumGuestRating)
+                                    .map(this::guestRatingCode))
+                            .queryParamIfPresent("amenities", Optional.ofNullable(amenities)
+                                    .filter(selected -> !selected.isEmpty())
+                                    .map(selected -> selected.stream()
+                                            .map(this::amenityCode)
+                                            .sorted()
+                                            .map(String::valueOf)
+                                            .collect(Collectors.joining(","))))
                             .queryParam("api_key", "{apiKey}")
                             .build(Map.of(
                                     "destination", destination,
@@ -92,6 +119,64 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
 
         log.debug("SerpApi returned {} accommodation offers with complete total prices", offers.size());
         return offers;
+    }
+
+    private int propertyTypeCode(AccommodationPropertyType type) {
+        return switch (type) {
+            case BEACH_HOTEL -> 12;
+            case BOUTIQUE_HOTEL -> 13;
+            case HOSTEL -> 14;
+            case INN -> 15;
+            case MOTEL -> 16;
+            case RESORT -> 17;
+            case SPA_HOTEL -> 18;
+            case BED_AND_BREAKFAST -> 19;
+            case OTHER -> 20;
+            case APARTMENT_HOTEL -> 21;
+            case MINSHUKU -> 22;
+            case JAPANESE_BUSINESS_HOTEL -> 23;
+            case RYOKAN -> 24;
+        };
+    }
+
+    private int guestRatingCode(AccommodationGuestRating rating) {
+        return switch (rating) {
+            case AT_LEAST_3_5 -> 7;
+            case AT_LEAST_4_0 -> 8;
+            case AT_LEAST_4_5 -> 9;
+        };
+    }
+
+    private int amenityCode(AccommodationAmenity amenity) {
+        return switch (amenity) {
+            case FREE_PARKING -> 1;
+            case PARKING -> 3;
+            case INDOOR_POOL -> 4;
+            case OUTDOOR_POOL -> 5;
+            case POOL -> 6;
+            case FITNESS_CENTER -> 7;
+            case RESTAURANT -> 8;
+            case FREE_BREAKFAST -> 9;
+            case SPA -> 10;
+            case BEACH_ACCESS -> 11;
+            case CHILD_FRIENDLY -> 12;
+            case BAR -> 15;
+            case PET_FRIENDLY -> 19;
+            case ROOM_SERVICE -> 22;
+            case FREE_WIFI -> 35;
+            case AIR_CONDITIONED -> 40;
+            case ALL_INCLUSIVE_AVAILABLE -> 52;
+            case WHEELCHAIR_ACCESSIBLE -> 53;
+            case EV_CHARGER -> 61;
+        };
+    }
+
+    private int sortCode(AccommodationSortOrder sortOrder) {
+        return switch (sortOrder) {
+            case LOWEST_PRICE -> 3;
+            case HIGHEST_RATING -> 8;
+            case MOST_REVIEWED -> 13;
+        };
     }
 
     @Override
