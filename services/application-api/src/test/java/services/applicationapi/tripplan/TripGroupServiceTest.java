@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import services.applicationapi.tripplan.configurations.TripGroupProperties;
 import services.applicationapi.tripplan.dto.TripGroupResponse;
+import services.applicationapi.tripplan.model.GroupRole;
 import services.applicationapi.tripplan.model.TripPlanGroup;
 import services.applicationapi.tripplan.model.TripPlanGroupMember;
 import services.applicationapi.tripplan.repository.TripPlanGroupMemberRepository;
@@ -72,7 +73,7 @@ class TripGroupServiceTest {
         TripGroupResponse created = service.create(creator.getId(), "  Alpine Trip  ", "Summer hike", pic);
 
         assertThat(created.name()).isEqualTo("Alpine Trip");
-        assertThat(created.memberRole()).isEqualTo("ADMIN");
+        assertThat(created.memberRole()).isEqualTo(GroupRole.ADMIN);
         assertThat(created.pictureUrl()).startsWith("/api/trip-plan-groups/");
         verify(pictures).save(any());
 
@@ -90,8 +91,8 @@ class TripGroupServiceTest {
         User admin = new User("Alex", "Pop", null);
         User memberUser = new User("Dana", "Ionescu", null);
         TripPlanGroup group = new TripPlanGroup(admin, "Old Name", "Desc");
-        TripPlanGroupMember regularMember = new TripPlanGroupMember(group, memberUser, "MEMBER");
-        TripPlanGroupMember adminMember = new TripPlanGroupMember(group, admin, "ADMIN");
+        TripPlanGroupMember regularMember = new TripPlanGroupMember(group, memberUser, GroupRole.MEMBER);
+        TripPlanGroupMember adminMember = new TripPlanGroupMember(group, admin, GroupRole.ADMIN);
 
         when(groups.findByIdForUpdate(group.getId())).thenReturn(Optional.of(group));
         when(members.findByGroup_IdAndUser_Id(group.getId(), memberUser.getId()))
