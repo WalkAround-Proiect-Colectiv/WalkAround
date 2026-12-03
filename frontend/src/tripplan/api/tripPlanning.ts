@@ -359,7 +359,13 @@ export interface AccommodationSearchInput {
   stayingNights: number;
   budget: number;
   adults: number;
+  propertyTypes: AccommodationPropertyType[];
 }
+
+export type AccommodationPropertyType =
+  | 'BEACH_HOTEL' | 'BOUTIQUE_HOTEL' | 'HOSTEL' | 'INN' | 'MOTEL'
+  | 'RESORT' | 'SPA_HOTEL' | 'BED_AND_BREAKFAST' | 'OTHER'
+  | 'APARTMENT_HOTEL' | 'MINSHUKU' | 'JAPANESE_BUSINESS_HOTEL' | 'RYOKAN';
 
 export interface AccommodationBookingOption {
   source: string;
@@ -400,6 +406,7 @@ export interface SaveTripPlanInput {
   ticketOption: TicketOption;
   transportBudget: number;
   accommodationBudget: number;
+  accommodationPropertyTypes: AccommodationPropertyType[];
   adults: number;
 }
 
@@ -421,6 +428,7 @@ export interface SavedTripPlan {
   ticketOption: TicketOption;
   transportBudget: number;
   accommodationBudget: number;
+  accommodationPropertyTypes: AccommodationPropertyType[];
   current: boolean;
   createdAt: string;
 }

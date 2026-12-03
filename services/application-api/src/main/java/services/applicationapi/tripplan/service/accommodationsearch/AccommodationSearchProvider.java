@@ -3,11 +3,13 @@ package services.applicationapi.tripplan.service.accommodationsearch;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
+import services.applicationapi.tripplan.model.AccommodationPropertyType;
 
 public interface AccommodationSearchProvider {
 
     List<AccommodationOffer> search(String destination, LocalDate checkInDate,
-                                    LocalDate checkOutDate, int adults);
+                                    LocalDate checkOutDate, int adults, Set<AccommodationPropertyType> propertyTypes);
 
     AccommodationDetails details(String propertyToken, LocalDate checkInDate,
                                   LocalDate checkOutDate, int adults);

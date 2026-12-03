@@ -35,6 +35,8 @@ BusTicketCard shows the total EUR fare, operator name and validated Omio logo, p
 
 Accommodation cards label their prices with the selected adult count. The count is input on the planner and is sent to both list and details searches; changing it clears older offers before a new request.
 
+`AccommodationPropertyTypePicker` offers the hotel categories supported by SerpApi in a mobile-sized multi-select modal. It sends provider-neutral enum values; the backend maps them to provider IDs. Selected types are combined in one search, matching any chosen type along with the other search conditions. Changing the selection clears older accommodation results. An empty selection means any hotel type.
+
 `PlaceRecommendationCard` renders all place categories with an optional image, category, rating, review count, address, description, and external links. It shows a map action only for a Google Maps search URL and allows a separate HTTPS place website without credentials or an API key query parameter. Missing optional fields are hidden; image load failures leave the text card usable.
 
 `SafetyInformationCard` shows a compact advisory level and nearby report counts first, then expands to country advisory sources, alert and conflict details, the city-center radius, incomplete-list notices, and explicit empty states. This keeps the trip form reachable on a phone. Source links are opened only over HTTPS without embedded credentials or an API key query parameter. The card receives loading, error, and result state from the page; it never starts a provider request by itself.

@@ -9,6 +9,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -17,6 +20,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import services.applicationapi.tripplan.configurations.AccommodationSearchProperties;
+import services.applicationapi.tripplan.model.AccommodationPropertyType;
 import services.applicationapi.tripplan.service.exceptions.AccommodationSearchUnavailableException;
 
 @Component
@@ -42,7 +46,8 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
 
     @Override
     public List<AccommodationOffer> search(String destination, LocalDate checkInDate,
-                                            LocalDate checkOutDate, int adults) {
+                                            LocalDate checkOutDate, int adults,
+                                            Set<AccommodationPropertyType> propertyTypes) {
         SerpApiResponse response;
 
         try {
@@ -55,6 +60,13 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
                             .queryParam("currency", "EUR")
                             .queryParam("adults", adults)
                             .queryParam("sort_by", 3)
+                            .queryParamIfPresent("property_types", Optional.ofNullable(propertyTypes)
+                                    .filter(types -> !types.isEmpty())
+                                    .map(types -> types.stream()
+                                            .map(this::propertyTypeCode)
+                                            .sorted()
+                                            .map(String::valueOf)
+                                            .collect(Collectors.joining(","))))
                             .queryParam("api_key", "{apiKey}")
                             .build(Map.of(
                                     "destination", destination,
@@ -92,6 +104,24 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
 
         log.debug("SerpApi returned {} accommodation offers with complete total prices", offers.size());
         return offers;
+    }
+
+    private int propertyTypeCode(AccommodationPropertyType type) {
+        return switch (type) {
+            case BEACH_HOTEL -> 12;
+            case BOUTIQUE_HOTEL -> 13;
+            case HOSTEL -> 14;
+            case INN -> 15;
+            case MOTEL -> 16;
+            case RESORT -> 17;
+            case SPA_HOTEL -> 18;
+            case BED_AND_BREAKFAST -> 19;
+            case OTHER -> 20;
+            case APARTMENT_HOTEL -> 21;
+            case MINSHUKU -> 22;
+            case JAPANESE_BUSINESS_HOTEL -> 23;
+            case RYOKAN -> 24;
+        };
     }
 
     @Override

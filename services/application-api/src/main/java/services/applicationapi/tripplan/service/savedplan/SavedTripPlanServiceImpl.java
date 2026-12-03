@@ -162,6 +162,7 @@ public class SavedTripPlanServiceImpl implements SavedTripPlanService {
                 request.ticketOption().name(),
                 request.transportBudget(),
                 request.accommodationBudget(),
+                request.accommodationPropertyTypes(),
                 current
         );
 
@@ -317,6 +318,7 @@ public class SavedTripPlanServiceImpl implements SavedTripPlanService {
                 TicketOption.valueOf(plan.getTicketOption()),
                 plan.getTransportBudget(),
                 plan.getAccommodationBudget(),
+                plan.getAccommodationPropertyTypes(),
                 plan.isCurrent(),
                 plan.getCreatedAt()
         );

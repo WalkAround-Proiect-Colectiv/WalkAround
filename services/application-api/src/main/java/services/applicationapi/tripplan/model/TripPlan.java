@@ -1,7 +1,11 @@
 package services.applicationapi.tripplan.model;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -10,6 +14,8 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -85,6 +91,12 @@ public class TripPlan {
     @Column(nullable = false, precision = 11, scale = 2)
     private BigDecimal accommodationBudget;
 
+    @ElementCollection
+    @CollectionTable(name = "trip_plan_accommodation_property_types", joinColumns = @JoinColumn(name = "trip_plan_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "property_type", nullable = false, length = 32)
+    private Set<AccommodationPropertyType> accommodationPropertyTypes;
+
     @Column(nullable = false)
     private Instant createdAt;
 
@@ -107,6 +119,7 @@ public class TripPlan {
             String ticketOption,
             BigDecimal transportBudget,
             BigDecimal accommodationBudget,
+            Set<AccommodationPropertyType> accommodationPropertyTypes,
             boolean current
     ) {
         this.id = UUID.randomUUID();
@@ -129,6 +142,8 @@ public class TripPlan {
         this.ticketOption = ticketOption;
         this.transportBudget = transportBudget;
         this.accommodationBudget = accommodationBudget;
+        this.accommodationPropertyTypes = accommodationPropertyTypes == null
+                ? new HashSet<>() : new HashSet<>(accommodationPropertyTypes);
         this.createdAt = Instant.now();
     }
 
