@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +24,7 @@ public class CalendarEmailOutboxRelayImpl implements CalendarEmailOutboxRelay {
     private final Clock clock;
 
     public CalendarEmailOutboxRelayImpl(CalendarEmailOutboxRepository repository,
-            CalendarMailSender sender, CalendarMailProperties properties, Clock clock) {
+            CalendarMailSender sender, CalendarMailProperties properties, @Qualifier("calendarClock") Clock clock) {
         this.repository = repository;
         this.sender = sender;
         this.properties = properties;
