@@ -24,6 +24,8 @@ public interface GroupChatRepository {
 
     List<GroupChatMessage> before(UUID conversationId, long sequence, int limit);
 
+    List<GroupChatMessage> media(UUID conversationId, String messageType, Long beforeSequence, int limit);
+
     long eventCursor(UUID conversationId);
 
     long eventSequence(UUID eventId);

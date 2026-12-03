@@ -14,7 +14,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import services.applicationapi.placesearch.controllers.PlaceSearchController;
 import services.applicationapi.placesearch.controllers.PlaceSearchExceptionHandler;
 import services.applicationapi.placesearch.dto.NearbyPlaceResult;
+import services.applicationapi.placesearch.dto.PlaceDetails;
 import services.applicationapi.placesearch.repository.NearbyPlaceRepository;
+import services.applicationapi.placesearch.repository.NearbyPlaceRepository.PoiTags;
+import services.applicationapi.placesearch.service.PlaceMediaProvider;
 import services.applicationapi.placesearch.service.InvalidPlaceSearchException;
 import services.applicationapi.placesearch.service.NearbyPlaceService;
 import services.applicationapi.placesearch.service.PlaceSearchService;
@@ -23,7 +26,52 @@ import services.applicationapi.placesearch.service.PlaceSearchUnavailableExcepti
 class NearbyPlaceServiceTest {
 
     private final NearbyPlaceRepository repository = mock(NearbyPlaceRepository.class);
-    private final NearbyPlaceService service = new NearbyPlaceService(repository);
+    private final PlaceMediaProvider media = mock(PlaceMediaProvider.class);
+    private final NearbyPlaceService service = new NearbyPlaceService(repository, media);
+
+    @Test
+    void returnsOsmDetailsAndRejectsOtherIds() {
+        when(repository.findPoiTags("N", 123)).thenReturn(new PoiTags("Mo-Fr 08:00-18:00", "Old mill", null));
+
+        assertThat(service.details("osm:n/123")).isEqualTo(new PlaceDetails("osm:n/123", "Mo-Fr 08:00-18:00",
+                "Old mill", "OpenStreetMap", null, List.of()));
+        assertThat(service.details("osm:w/5")).isEqualTo(PlaceDetails.empty("osm:w/5"));
+        for (String id : new String[]{"", "n:123", "osm:x/1", "osm:n/0", "osm:n/99999999999999999999",
+                "0a1b2c3d-0000-0000-0000-000000000000"}) {
+            assertThatThrownBy(() -> service.details(id)).isInstanceOf(InvalidPlaceSearchException.class);
+        }
+        when(repository.findPoiTags("R", 1)).thenThrow(new DataAccessResourceFailureException("down"));
+        assertThatThrownBy(() -> service.details("osm:r/1")).isInstanceOf(PlaceSearchUnavailableException.class);
+    }
+
+    @Test
+    void usesTheMediaProviderForWhatOsmDoesNotProvide() {
+        String article = "https://ro.wikipedia.org/wiki/Muzeu";
+        String thumbnail = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Muzeu.jpg/320px-Muzeu.jpg";
+        String original = "https://upload.wikimedia.org/wikipedia/commons/a/ab/Muzeu.jpg";
+        String filePage = "https://ro.wikipedia.org/wiki/Fi%C8%99ier:Sala.jpg";
+        // Any provider name works: the service credits whatever source the provider reports.
+        when(media.sourceName()).thenReturn("Test source");
+        when(media.summary("ro:Muzeu")).thenReturn(new PlaceMediaProvider.Summary("A museum.", article, thumbnail, original));
+        when(media.photos("ro:Muzeu")).thenReturn(List.of(
+                new PlaceMediaProvider.Photo(thumbnail, original, null, article),
+                new PlaceMediaProvider.Photo("https://upload.wikimedia.org/s.jpg", "https://upload.wikimedia.org/s2.jpg",
+                        "Main hall", filePage)));
+        when(repository.findPoiTags("N", 1)).thenReturn(new PoiTags(null, null, "ro:Muzeu"));
+        when(repository.findPoiTags("N", 2)).thenReturn(new PoiTags("24/7", null, "ro:Missing"));
+        // OSM description kept; only the photos come from the provider.
+        when(repository.findPoiTags("N", 3)).thenReturn(new PoiTags(null, "Local text", "ro:Muzeu"));
+
+        List<PlaceDetails.Photo> museumPhotos = List.of(
+                new PlaceDetails.Photo(thumbnail, original, null, "Test source", article),
+                new PlaceDetails.Photo("https://upload.wikimedia.org/s.jpg", "https://upload.wikimedia.org/s2.jpg",
+                        "Main hall", "Test source", filePage));
+        assertThat(service.details("osm:n/1")).isEqualTo(new PlaceDetails("osm:n/1", null, "A museum.",
+                "Test source", article, museumPhotos));
+        assertThat(service.details("osm:n/2")).isEqualTo(new PlaceDetails("osm:n/2", "24/7", null, null, null, List.of()));
+        assertThat(service.details("osm:n/3")).isEqualTo(new PlaceDetails("osm:n/3", null, "Local text",
+                "OpenStreetMap", null, museumPhotos));
+    }
 
     @Test
     void pagesWithoutSilentlyDroppingStations() {

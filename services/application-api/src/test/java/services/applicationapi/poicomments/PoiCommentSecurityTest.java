@@ -63,20 +63,25 @@ class PoiCommentSecurityTest {
     void close() { context.close(); }
 
     @Test
-    void nearbyPoliceLookupRemainsPublicAlongsideComments() throws Exception {
+    void nearbyPoliceLookupRequiresAuthentication() throws Exception {
         NearbyPlaceService nearby = context.getBean(NearbyPlaceService.class);
         when(nearby.search("police", 46.77, 23.59, 3000, 0))
                 .thenReturn(new NearbyPlacePage(List.of(), null));
         mvc.perform(get("/api/places/nearby")
+                .param("type", "police").param("lat", "46.77").param("lon", "23.59"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/places/nearby").with(jwt())
                 .param("type", "police").param("lat", "46.77").param("lon", "23.59"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
         verify(nearby).search("police", 46.77, 23.59, 3000, 0);
     }
 
     @Test
-    void readingIsPublicButAllMutationsAndReportsAreProtected() throws Exception {
+    void readingMutationsAndReportsAllRequireAuthentication() throws Exception {
         when(comments.list("osm:n/123", null)).thenReturn(new PoiCommentService.Page(List.of(), null));
         mvc.perform(get("/api/poi-comments").param("poiId", "osm:n/123"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/poi-comments").with(jwt()).param("poiId", "osm:n/123"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
         mvc.perform(post("/api/poi-comments").contentType("application/json").content("{\"poiId\":\"osm:n/123\",\"body\":\"Tip\"}"))
                 .andExpect(status().is4xxClientError());

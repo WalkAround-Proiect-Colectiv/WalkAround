@@ -2,14 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { commentError, createCommentsApi, mergeComments } from '../src/poi-comments/api.ts';
 
-test('comment reads are public and preserve namespaced POI identities in query parameters', async () => {
+test('comment reads preserve namespaced POI identities in query parameters', async () => {
   const api = createCommentsApi(async path => {
     const url = new URL(path, 'http://localhost');
     assert.equal(url.pathname, '/api/poi-comments');
     assert.equal(url.searchParams.get('poiId'), 'osm:n/123');
     assert.equal(url.searchParams.get('cursor'), 'page+two');
     return { items: [], nextCursor: null };
-  }, async () => assert.fail('Public reads must not refresh or require a session'));
+  }, async () => assert.fail('Reads must use the read sender'));
   assert.deepEqual(await api.list('osm:n/123', 'page+two'), { items: [], nextCursor: null });
 });
 

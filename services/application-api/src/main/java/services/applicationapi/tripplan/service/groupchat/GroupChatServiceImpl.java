@@ -1,5 +1,6 @@
 package services.applicationapi.tripplan.service.groupchat;
 
+import services.applicationapi.tripplan.dto.GroupChatMediaPage;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -31,18 +32,12 @@ import services.applicationapi.tripplan.dto.GroupChatMessageResponse;
 import services.applicationapi.tripplan.dto.GroupChatReplyResponse;
 import services.applicationapi.tripplan.dto.GroupChatPollVoteRequest;
 import services.applicationapi.tripplan.dto.GroupChatSocketTicket;
+import services.applicationapi.tripplan.dto.GroupChatVideoResponse;
 import services.applicationapi.tripplan.model.GroupChatImage;
 import services.applicationapi.tripplan.model.GroupChatMessage;
-import services.applicationapi.tripplan.repository.GroupChatImageRepository;
-import services.applicationapi.tripplan.repository.GroupChatRepository;
-import services.applicationapi.tripplan.repository.GroupChatPollRepository;
-import services.applicationapi.tripplan.repository.TripPlanGroupMemberRepository;
-import services.applicationapi.tripplan.service.exceptions.GroupChatConflictException;
-import services.applicationapi.tripplan.service.exceptions.GroupChatForbiddenException;
-import services.applicationapi.tripplan.service.exceptions.GroupChatImageNotFoundException;
-import services.applicationapi.tripplan.service.exceptions.GroupChatInvalidMessageException;
-import services.applicationapi.tripplan.service.exceptions.GroupChatPollNotFoundException;
-import services.applicationapi.tripplan.service.exceptions.TripGroupNotFoundException;
+import services.applicationapi.tripplan.model.GroupChatVideo;
+import services.applicationapi.tripplan.repository.*;
+import services.applicationapi.tripplan.service.exceptions.*;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
@@ -53,8 +48,11 @@ public class GroupChatServiceImpl implements GroupChatService {
     private final GroupChatRepository messages;
     private final GroupChatPollRepository polls;
     private final GroupChatImageRepository images;
+    private final GroupChatVideoRepository videos;
     private final GroupChatImageStorage imageStorage;
+    private final GroupChatVideoStorage videoStorage;
     private final GroupChatImageNormalizer imageNormalizer;
+    private final GroupChatVideoNormalizer videoNormalizer;
     private final TransactionTemplate transactions;
     private final TripPlanGroupMemberRepository members;
     private final GroupChatProperties properties;
@@ -63,8 +61,9 @@ public class GroupChatServiceImpl implements GroupChatService {
     private final ObjectMapper mapper;
 
     public GroupChatServiceImpl(GroupChatRepository messages, GroupChatPollRepository polls,
-                                GroupChatImageRepository images, GroupChatImageStorage imageStorage,
+                                GroupChatImageRepository images, GroupChatVideoRepository videos, GroupChatImageStorage imageStorage, GroupChatVideoStorage videoStorage,
                                 GroupChatImageNormalizer imageNormalizer,
+                                GroupChatVideoNormalizer videoNormalizer,
                                 PlatformTransactionManager transactionManager,
                                 TripPlanGroupMemberRepository members,
                                 GroupChatProperties properties, LoginProperties loginProperties,
@@ -73,8 +72,11 @@ public class GroupChatServiceImpl implements GroupChatService {
         this.messages = messages;
         this.polls = polls;
         this.images = images;
+        this.videos=videos;
         this.imageStorage = imageStorage;
+        this.videoStorage = videoStorage;
         this.imageNormalizer = imageNormalizer;
+        this.videoNormalizer=videoNormalizer;
         this.transactions = new TransactionTemplate(transactionManager);
         this.members = members;
         this.properties = properties;
@@ -147,6 +149,80 @@ public class GroupChatServiceImpl implements GroupChatService {
                 .orElseThrow(GroupChatImageNotFoundException::new);
         return imageResponse(images.findByMessageId(message.id())
                 .orElseThrow(GroupChatImageNotFoundException::new));
+    }
+
+    @Override
+    public GroupChatMessageResponse sendVideo(UUID groupId, UUID userId, UUID messageId,
+                                              String caption, MultipartFile video, UUID replyToMessageId) {
+        requireMember(groupId, userId);
+        if (messageId == null) throw new GroupChatInvalidMessageException("Message ID is required");
+        String body = caption == null ? "" : caption.strip();
+        if (body.length() > properties.maxMessageLength()
+                || body.codePoints().anyMatch(value -> Character.isISOControl(value)
+                && value != '\n' && value != '\r' && value != '\t')) {
+            throw new GroupChatInvalidMessageException("Video caption is invalid");
+        }
+
+        var normalized = videoNormalizer.normalize(video);
+        var existing = messages.findById(messageId);
+        if (existing.isPresent()) {
+            return sameVideo(existing.get(), groupId, userId, body, normalized.sha256(), replyToMessageId);
+        }
+
+        requireReplyTarget(groupId, replyToMessageId);
+
+        var uploaded = videoStorage.upload(groupId, messageId, normalized.bytes());
+        try {
+            VideoSendResult result = transactions.execute(status -> {
+                requireMember(groupId, userId);
+                requireReplyTarget(groupId, replyToMessageId);
+
+                GroupChatMessage saved = messages.insert(messageId, groupId, userId,
+                        body, "VIDEO", Instant.now(), replyToMessageId);
+
+                var previousVideo = videos.findByMessageId(saved.id());
+                if (previousVideo.isPresent()) {
+                    return new VideoSendResult(sameVideo(saved, groupId, userId,
+                            body, normalized.sha256(), replyToMessageId), false);
+                }
+
+                if (!saved.conversationId().equals(groupId) || !userId.equals(saved.senderId())
+                        || !"VIDEO".equals(saved.messageType()) || !body.equals(saved.body())
+                        || !Objects.equals(saved.replyToMessageId(), replyToMessageId)) {
+                    throw new GroupChatConflictException();
+                }
+
+                videos.insert(new GroupChatVideo(saved.id(), uploaded.fileId(), uploaded.filePath(),
+                        normalized.sha256(), normalized.durationSeconds()));
+
+                GroupChatMessageResponse response = response(saved, userId);
+                messages.setPayload(saved.id(), payload(response, messages.eventSequence(saved.id())));
+                return new VideoSendResult(response, true);
+            });
+
+            if (result == null) throw new IllegalStateException("Video message transaction failed");
+            if (!result.usedUpload()) videoStorage.delete(uploaded.fileId());
+            log.info("Saved group chat video message {} in conversation {}", messageId, groupId);
+            return result.response();
+        } catch (RuntimeException exception) {
+            videoStorage.delete(uploaded.fileId());
+            log.warn("Could not save group chat video message {}: {}", messageId,
+                    exception.getClass().getSimpleName());
+            throw exception;
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public GroupChatVideoResponse videoUrl(UUID groupId, UUID userId, UUID messageId)
+    {
+        requireMember(groupId, userId);
+        GroupChatMessage message = messages.findById(messageId)
+                .filter(found -> groupId.equals(found.conversationId())
+                        && "VIDEO".equals(found.messageType()))
+                .orElseThrow(GroupChatVideoNotFoundException::new);
+        return videoResponse(videos.findByMessageId(message.id())
+                .orElseThrow(GroupChatVideoNotFoundException::new));
     }
 
     @Override
@@ -265,6 +341,23 @@ public class GroupChatServiceImpl implements GroupChatService {
 
     @Override
     @Transactional(readOnly = true)
+    public GroupChatMediaPage media(UUID groupId, UUID userId,
+            String type, Long beforeSequence, Integer limit) {
+        requireMember(groupId, userId);
+        if (type == null || !List.of("IMAGE", "VIDEO", "DOCUMENT").contains(type)) {
+            throw new GroupChatInvalidMessageException("Choose images, videos or documents");
+        }
+        if (beforeSequence != null && beforeSequence < 1) throw new GroupChatInvalidMessageException("Media cursor is invalid");
+        int pageSize = limit == null ? Math.min(24, properties.pageSize()) : limit;
+        if (pageSize < 1 || pageSize > properties.pageSize()) throw new GroupChatInvalidMessageException("Media page size is invalid");
+        var found = messages.media(groupId, type, beforeSequence, pageSize + 1);
+        var page = found.stream().limit(pageSize).map(message -> response(message, userId)).toList();
+        Long next = found.size() > pageSize ? page.getLast().sequence() : null;
+        return new GroupChatMediaPage(page, next);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public GroupChatSocketTicket socketTicket(UUID groupId, UUID userId) {
         requireMember(groupId, userId);
         Instant now = Instant.now();
@@ -334,13 +427,21 @@ public class GroupChatServiceImpl implements GroupChatService {
 
     private GroupChatMessageResponse response(GroupChatMessage message, UUID viewerId) {
         GroupChatReplyResponse reply = message.replyToMessageId() == null ? null
-            : messages.findById(message.replyToMessageId())
+                : messages.findById(message.replyToMessageId())
                 .filter(parent -> parent.conversationId().equals(message.conversationId()))
                 .map(GroupChatReplyResponse::from).orElse(null);
-        return GroupChatMessageResponse.from(message, "POLL".equals(message.messageType())
-                ? polls.snapshot(message.id(), viewerId).orElseThrow() : null,
+
+        return GroupChatMessageResponse.from(
+                message,
+                "POLL".equals(message.messageType())
+                        ? polls.snapshot(message.id(), viewerId).orElseThrow() : null,
                 "IMAGE".equals(message.messageType())
-                        ? imageResponse(images.findByMessageId(message.id()).orElseThrow()) : null, reply);
+                        ? imageResponse(images.findByMessageId(message.id()).orElseThrow()) : null,
+                "VIDEO".equals(message.messageType())
+                        ? videoResponse(videos.findByMessageId(message.id()).orElseThrow()) : null,
+                message.location(),
+                reply
+        );
     }
 
     private GroupChatMessageResponse sameImage(GroupChatMessage message, UUID groupId,
@@ -353,6 +454,24 @@ public class GroupChatServiceImpl implements GroupChatService {
             throw new GroupChatConflictException();
         }
         return response(message, userId);
+    }
+
+    private GroupChatMessageResponse sameVideo(GroupChatMessage message, UUID groupId,
+                                               UUID userId, String body, String sha256, UUID replyToMessageId) {
+        if (!groupId.equals(message.conversationId()) || !userId.equals(message.senderId())
+                || !"VIDEO".equals(message.messageType()) || !body.equals(message.body())
+                || !Objects.equals(message.replyToMessageId(), replyToMessageId)
+                || !videos.findByMessageId(message.id())
+                .map(found -> sha256.equals(found.contentSha256())).orElse(false)) {
+            throw new GroupChatConflictException();
+        }
+        return response(message, userId);
+    }
+
+    private GroupChatVideoResponse videoResponse(GroupChatVideo video)
+    {
+        return new GroupChatVideoResponse(videoStorage.signedUrl(video.imagekitFilePath()),
+                video.durationSeconds());
     }
 
     private GroupChatImageResponse imageResponse(GroupChatImage image) {
@@ -376,7 +495,7 @@ public class GroupChatServiceImpl implements GroupChatService {
         return mapper.writeValueAsString(new PollChatEvent("GROUP_CHAT_MESSAGE", response.id(),
                 response.conversationId(), response.sequence(), eventSequence, response.senderId(),
                 response.senderName(), response.body(), response.createdAt(),
-                response.messageType(), publicPoll, response.image(), response.replyTo()));
+                response.messageType(), publicPoll, response.image(), response.video(), response.replyTo()));
     }
 
     private record PollChatEvent(String type, UUID messageId, UUID conversationId,
@@ -384,7 +503,9 @@ public class GroupChatServiceImpl implements GroupChatService {
                                  String senderName, String body, Instant createdAt,
                                  String messageType,
                                  services.applicationapi.tripplan.dto.GroupChatPollResponse poll,
-                                 GroupChatImageResponse image, GroupChatReplyResponse replyTo) {
+                                 GroupChatImageResponse image,
+                                 GroupChatVideoResponse video,
+                                 GroupChatReplyResponse replyTo) {
     }
 
     private void requireReplyTarget(UUID groupId, UUID messageId) {
@@ -395,6 +516,9 @@ public class GroupChatServiceImpl implements GroupChatService {
     }
 
     private record ImageSendResult(GroupChatMessageResponse response, boolean usedUpload) {
+    }
+
+    private record VideoSendResult(GroupChatMessageResponse response, boolean usedUpload) {
     }
 
     private void requireMember(UUID groupId, UUID userId) {

@@ -37,6 +37,7 @@ export async function fetchNearbyPolice(
   origin: [longitude: number, latitude: number],
   radiusMeters: number,
   signal: AbortSignal,
+  fetcher: (input: string, init?: RequestInit) => Promise<Response> = fetch,
 ): Promise<PoliceStation[]> {
   if (!apiBaseUrl.trim()) {
     throw new Error('Application API is not configured. Set EXPO_PUBLIC_API_BASE_URL in frontend/.env.local, then restart Expo.');
@@ -52,7 +53,7 @@ export async function fetchNearbyPolice(
     });
     let response: Response;
     try {
-      response = await fetch(`${apiBaseUrl}/api/places/nearby?${params}`, { signal, cache: 'no-store' });
+      response = await fetcher(`${apiBaseUrl}/api/places/nearby?${params}`, { signal, cache: 'no-store' });
     } catch (error) {
       if (signal.aborted) throw error;
       throw new Error('Could not reach the Application API. Start it and verify EXPO_PUBLIC_API_BASE_URL in frontend/.env.local.');

@@ -3,7 +3,7 @@ import type { GroupChatMessage } from './groupChat';
 export type GroupChatReply = {
   messageId: string;
   senderName: string;
-  messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'DOCUMENT';
+  messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'DOCUMENT' | 'VIDEO' | 'LOCATION';
   preview: string;
 };
 
@@ -12,7 +12,7 @@ export function readChatReply(value: unknown): GroupChatReply | null {
   const reply = value as Record<string, unknown>;
   if (typeof reply.messageId !== 'string' || !reply.messageId
       || typeof reply.senderName !== 'string' || typeof reply.preview !== 'string'
-      || !['TEXT', 'POLL', 'IMAGE', 'DOCUMENT'].includes(String(reply.messageType))) return null;
+      || !['TEXT', 'POLL', 'IMAGE', 'DOCUMENT', 'VIDEO', 'LOCATION'].includes(String(reply.messageType))) return null;
   return {
     messageId: reply.messageId, senderName: reply.senderName,
     messageType: reply.messageType as GroupChatReply['messageType'],
@@ -21,10 +21,12 @@ export function readChatReply(value: unknown): GroupChatReply | null {
 }
 
 export function quoteMessage(message: { id: string; senderName: string; messageType: GroupChatReply['messageType']; body: string;
-  document?: { fileName: string } | null }): GroupChatReply {
+  document?: { fileName: string } | null; location?: { title: string } | null }): GroupChatReply {
   const text = message.messageType === 'IMAGE' ? 'Photo'
-    : message.messageType === 'DOCUMENT' ? `Document: ${message.document?.fileName ?? 'Attachment'}`
-    : message.messageType === 'POLL' ? `Poll: ${message.body}` : message.body;
+      : message.messageType === 'VIDEO' ? 'Video'
+          : message.messageType === 'LOCATION' ? `Location: ${message.location?.title ?? 'Map pin'}`
+              : message.messageType === 'DOCUMENT' ? `Document: ${message.document?.fileName ?? 'Attachment'}`
+                  : message.messageType === 'POLL' ? `Poll: ${message.body}` : message.body;
   return {
     messageId: message.id, senderName: message.senderName, messageType: message.messageType,
     preview: Array.from(text.replace(/\s+/g, ' ').trim()).slice(0, 160).join(''),

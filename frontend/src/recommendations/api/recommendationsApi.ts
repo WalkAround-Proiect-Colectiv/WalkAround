@@ -1,4 +1,5 @@
-import { ApiError, request } from '../../login/api/http';
+import { ApiError } from '../../login/api/http';
+import { authenticatedRequest } from '../../login/api/session';
 import type { RecommendationResponse } from '../recommendations.types';
 
 export function buildRecommendationsPath(
@@ -24,9 +25,12 @@ export async function fetchActivityRecommendations(
 ): Promise<RecommendationResponse> {
   const path = buildRecommendationsPath(latitude, longitude, radiusMeters);
   try {
-    return await request<RecommendationResponse>(path, signal ? { signal } : {});
+    return await authenticatedRequest<RecommendationResponse>(path, signal ? { signal } : {});
   } catch (error) {
     if (error instanceof ApiError) {
+      if (error.status === 401) {
+        throw new Error('Please sign in again.');
+      }
       if (error.status === 400) {
         throw new Error('Invalid location or search radius.');
       }
