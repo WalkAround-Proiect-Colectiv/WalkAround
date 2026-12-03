@@ -55,6 +55,7 @@ Controllers delegate to service interfaces. The `exceptionhandlers` package cont
 | `GET /api/trip-plan-groups/{id}/chat/messages/{messageId}/video-url` | Group member | A fresh short-lived signed video URL and duration; 404 for an inaccessible video message. |
 | `POST /api/trip-plan-groups/{id}/chat/messages/documents` | Group member and multipart messageId, optional caption, optional replyToMessageId, and document file | 201 Created and the saved DOCUMENT message. Matching retry returns existing message. |
 | `GET /api/trip-plan-groups/{id}/chat/messages/{messageId}/document-url` | Group member | A fresh short-lived signed download URL; 404 for an inaccessible document message. |
+| `POST /api/trip-plan-groups/{id}/chat/messages/locations` | Group member and JSON `messageId`, `latitude`, `longitude`, optional `title`, `description`, and `replyToMessageId` | `201 Created` and the saved `LOCATION` message. Matching retry returns existing message. |
 | `GET /api/trip-plan-groups/{id}/chat/messages` | Group member; optional `afterSequence`, `beforeSequence`, and `limit` | Messages ordered by conversation sequence. Use one cursor at a time. |
 | `GET /api/trip-plan-groups/{id}/chat/socket-ticket` | Group member | Short-lived, conversation-scoped WebSocket ticket and expiry. |
 | `POST /api/trip-plan-groups/{id}/chat/messages/{messageId}/votes` | Group member and `{"optionId":"<UUID>"}` | Updated poll message; one current choice per user. Another choice replaces it while the poll is open. Repeating the same vote is idempotent. |

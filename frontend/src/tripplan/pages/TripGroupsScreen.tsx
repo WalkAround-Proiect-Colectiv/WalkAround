@@ -32,6 +32,7 @@ export default function TripGroupsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ groupId?: string; tab?: string; planId?: string }>();
+  const { pendingLocation } = useLocalSearchParams<{ pendingLocation?: string }>();
   const groupId = typeof params.groupId === 'string' ? params.groupId : null;
   const planning = params.tab === 'plan';
   const chatting = params.tab === 'chat';
@@ -204,16 +205,20 @@ export default function TripGroupsScreen() {
       paddingTop: Math.max(insets.top, 16), paddingBottom: Math.max(insets.bottom, 24) + 24,
     }]}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel={groupId ? 'Back to your groups' : 'Back to trip planner'}
-          onPress={() => groupId ? router.replace('/trip-groups') : router.push('/trip-plan')}
-          style={styles.back}><ArrowLeft size={21} color="#202632" /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={groupId ? 'Back to your groups' : (pendingLocation ? 'Cancel share' : 'Back to trip planner')}
+                   onPress={() => groupId
+                       ? router.replace('/trip-groups')
+                       : (pendingLocation ? router.push('/map') : router.push('/trip-plan'))} // Aici am modificat
+                   style={styles.back}><ArrowLeft size={21} color="#202632" /></Pressable>
         <Text style={styles.brand}>WalkAround</Text><View style={styles.spacer} />
       </View>
 
       <View style={styles.heading}>
         {selected?.pictureUrl ? <GroupPicture groupId={selected.id} size={58} />
-          : <View style={styles.icon}><UsersRound size={25} color={BLUE} /></View>}
-        <Text accessibilityRole="header" style={styles.title}>{selected?.name ?? 'Your groups'}</Text>
+            : <View style={styles.icon}><UsersRound size={25} color={BLUE} /></View>}
+        <Text accessibilityRole="header" style={styles.title}>
+          {selected?.name ?? (pendingLocation ? 'Choose a group to share' : 'Your groups')}
+        </Text>
         <Text style={styles.hint}>{selected ? 'Your shared trip space' : 'Find the people you plan trips with.'}</Text>
       </View>
 
@@ -222,17 +227,26 @@ export default function TripGroupsScreen() {
       {notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
 
       {!groupId && !busy && <>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/trip-group-create')}
-          style={styles.primaryButton}><Plus size={18} color="#fff" /><Text style={styles.primaryText}>Create a group</Text></Pressable>
+        {!pendingLocation && (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/trip-group-create')}
+                       style={styles.primaryButton}><Plus size={18} color="#fff" /><Text style={styles.primaryText}>Create a group</Text></Pressable>
+        )}
+
         {groups.length === 0 ? <View style={styles.card}><Text style={styles.hint}>You are not in a trip group yet.</Text></View>
-          : groups.map((group) => <Pressable key={group.id} accessibilityRole="button"
-            onPress={() => router.push({ pathname: '/trip-groups', params: { groupId: group.id } })}
-            style={styles.groupCard}>
-            {group.pictureUrl ? <GroupPicture groupId={group.id} size={42} />
-              : <View style={styles.groupIcon}><UsersRound size={20} color={BLUE} /></View>}
-            <View style={styles.groupText}><Text style={styles.groupName}>{group.name}</Text>
-              <Text style={styles.hint}>{group.memberRole === 'ADMIN' ? 'Admin' : 'Member'}</Text></View>
-          </Pressable>)}
+            : groups.map((group) => <Pressable key={group.id} accessibilityRole="button"
+                                               onPress={() => {
+                                                 if (pendingLocation) {
+                                                   router.push({ pathname: '/trip-groups', params: { groupId: group.id, tab: 'chat', pendingLocation } });
+                                                 } else {
+                                                   router.push({ pathname: '/trip-groups', params: { groupId: group.id } });
+                                                 }
+                                               }}
+                                               style={styles.groupCard}>
+              {group.pictureUrl ? <GroupPicture groupId={group.id} size={42} />
+                  : <View style={styles.groupIcon}><UsersRound size={20} color={BLUE} /></View>}
+              <View style={styles.groupText}><Text style={styles.groupName}>{group.name}</Text>
+                <Text style={styles.hint}>{group.memberRole === 'ADMIN' ? 'Admin' : 'Member'}</Text></View>
+            </Pressable>)}
       </>}
 
       {!groupId && !busy && <ReceivedGroupInvitations

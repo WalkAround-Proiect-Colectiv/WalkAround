@@ -14,18 +14,22 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+import services.applicationapi.tripplan.dto.GroupChatLocationResponse;
 import services.applicationapi.tripplan.model.GroupChatMessage;
 
 @Repository
 public class JdbcGroupChatRepository implements GroupChatRepository {
 
     private static final String MESSAGE_SELECT = """
-            SELECT m.id, m.conversation_id, m.sequence, m.sender_id, m.body, m.message_type, m.created_at, m.reply_to_message_id, d.file_name, d.content_type, d.size_bytes,
+            SELECT m.id, m.conversation_id, m.sequence, m.sender_id, m.body, m.message_type, m.created_at, m.reply_to_message_id, 
+                   d.file_name, d.content_type, d.size_bytes, 
+                   l.latitude, l.longitude, l.title, l.description,
                    COALESCE(NULLIF(u.username, ''), NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
                             'Former member') AS sender_name
             FROM trip_group_chat_messages m
             LEFT JOIN users u ON u.id = m.sender_id
             LEFT JOIN trip_group_chat_documents d ON d.message_id = m.id
+            LEFT JOIN trip_group_chat_locations l ON l.message_id = m.id
             """;
 
     private static final RowMapper<GroupChatMessage> MESSAGE_MAPPER = (rs, row) -> mapMessage(rs);
@@ -104,6 +108,20 @@ public class JdbcGroupChatRepository implements GroupChatRepository {
     }
 
     @Override
+    public List<GroupChatMessage> media(UUID conversationId, String messageType, Long beforeSequence, int limit) {
+        if (beforeSequence == null) {
+            return jdbc.query(MESSAGE_SELECT + """
+                WHERE m.conversation_id = ? AND m.message_type = ?
+                ORDER BY m.sequence DESC LIMIT ?
+                """, MESSAGE_MAPPER, conversationId, messageType, limit);
+        }
+        return jdbc.query(MESSAGE_SELECT + """
+            WHERE m.conversation_id = ? AND m.message_type = ? AND m.sequence < ?
+            ORDER BY m.sequence DESC LIMIT ?
+            """, MESSAGE_MAPPER, conversationId, messageType, beforeSequence, limit);
+    }
+
+    @Override
     public long eventCursor(UUID conversationId) {
         Long current = jdbc.queryForObject("""
                 SELECT COALESCE(MAX(event_sequence), 0) FROM trip_group_chat_outbox
@@ -128,7 +146,7 @@ public class JdbcGroupChatRepository implements GroupChatRepository {
                 WHERE conversation_id = ? AND event_sequence > ?
                 ORDER BY event_sequence LIMIT ?
                 """, (rs, row) -> new EventReference(
-                rs.getLong("event_sequence"), rs.getObject("message_id", UUID.class)),
+                        rs.getLong("event_sequence"), rs.getObject("message_id", UUID.class)),
                 conversationId, eventSequence, limit);
     }
 
@@ -164,7 +182,9 @@ public class JdbcGroupChatRepository implements GroupChatRepository {
     @Override
     public List<PendingEvent> lockPending(int limit) {
         return jdbc.query("""
-                SELECT m.id, m.conversation_id, m.sequence, m.sender_id, m.body, m.message_type, m.created_at, m.reply_to_message_id, d.file_name, d.content_type, d.size_bytes,
+                SELECT m.id, m.conversation_id, m.sequence, m.sender_id, m.body, m.message_type, m.created_at, m.reply_to_message_id, 
+                       d.file_name, d.content_type, d.size_bytes, 
+                       l.latitude, l.longitude, l.title, l.description,
                        COALESCE(NULLIF(u.username, ''), NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
                                 'Former member') AS sender_name,
                        o.event_id, o.event_sequence, o.payload, o.attempts
@@ -172,6 +192,7 @@ public class JdbcGroupChatRepository implements GroupChatRepository {
                 JOIN trip_group_chat_messages m ON m.id = o.message_id
                 LEFT JOIN users u ON u.id = m.sender_id
                 LEFT JOIN trip_group_chat_documents d ON d.message_id = m.id
+                LEFT JOIN trip_group_chat_locations l ON l.message_id = m.id
                 WHERE o.published_at IS NULL AND o.next_attempt_at <= now()
                   AND NOT EXISTS (
                       SELECT 1 FROM trip_group_chat_outbox earlier
@@ -200,6 +221,13 @@ public class JdbcGroupChatRepository implements GroupChatRepository {
     }
 
     private static GroupChatMessage mapMessage(ResultSet rs) throws SQLException {
+        GroupChatDocumentMetadata document = rs.getString("file_name") == null ? null
+                : new GroupChatDocumentMetadata(rs.getString("file_name"), rs.getString("content_type"), rs.getLong("size_bytes"));
+
+        GroupChatLocationResponse location = "LOCATION".equals(rs.getString("message_type"))
+                ? new GroupChatLocationResponse(rs.getDouble("latitude"), rs.getDouble("longitude"), rs.getString("title"), rs.getString("description"))
+                : null;
+
         return new GroupChatMessage(
                 rs.getObject("id", UUID.class),
                 rs.getObject("conversation_id", UUID.class),
@@ -209,7 +237,9 @@ public class JdbcGroupChatRepository implements GroupChatRepository {
                 rs.getString("body"),
                 rs.getString("message_type"),
                 rs.getObject("created_at", OffsetDateTime.class).toInstant(),
-                rs.getObject("reply_to_message_id", UUID.class), rs.getString("file_name") == null ? null : new GroupChatDocumentMetadata(rs.getString("file_name"), rs.getString("content_type"), rs.getLong("size_bytes"))
+                rs.getObject("reply_to_message_id", UUID.class),
+                document,
+                location
         );
     }
 }
