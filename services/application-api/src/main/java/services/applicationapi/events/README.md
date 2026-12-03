@@ -1,6 +1,6 @@
 # Upcoming events backend (SCRUM-35)
 
-This feature lists upcoming events in the town the user is in, lets signed-in users mark events they are interested in, and sends in-app reminders before marked events. All endpoints require a signed-in user.
+This feature lists upcoming events in the town the user is in and lets signed-in users mark events they are interested in. Marked events are synchronized with the calendar, which owns their in-app and email reminders. All endpoints require a signed-in user.
 
 ## In short
 
@@ -10,9 +10,7 @@ flowchart LR
 	API -- "rounded position" --> OSM["OpenStreetMap Nominatim<br/>which town?"]
 	API -- "only on cache miss" --> Serp["SerpApi<br/>Google Events"]
 	API <--> DB[("Postgres<br/>town snapshots,<br/>marked events")]
-	API -- "due reminders" --> Kafka
-	Kafka --> RT["Realtime service<br/>/ws/notifications"]
-	RT -- "only to that user" --> App
+	API -- "saved event" --> Calendar["Calendar activities<br/>reminders and live updates"]
 ```
 
 - **Which events?** The backend finds the town that contains the user's position and shows the events Google Events lists for that town. There is no radius search: the provider only works per town.
@@ -24,14 +22,13 @@ flowchart LR
 
 | Concern | Package / class | Main responsibility |
 | --- | --- | --- |
-| HTTP endpoints | [`controllers/EventsController`](controllers/EventsController.java) | Nearby list, event details, marking, reminders. Errors are mapped in `controllers/exceptionhandlers`. |
+| HTTP endpoints | [`controllers/EventsController`](controllers/EventsController.java) | Nearby list, event details and marking. Errors are mapped in `controllers/exceptionhandlers`. |
 | Town lookup | [`service/locality`](service/locality) | Turn coordinates into the containing city, town or commune with OpenStreetMap Nominatim. |
 | Event sources | [`service/source`](service/source) | `SerpApiEventSource` (live Google Events) or `RecordedEventSource` (saved responses, no API calls). |
 | Cleaning results | `service/EventListBuilder`, `service/EventDateParser` | Parse dates, infer the missing year, drop past events and duplicates, sort by start time. |
 | Caching | `service/EventsService` | Memory cache, then a per-town database snapshot, then the event source. |
 | Event details | `service/EventDetailsService`, `service/EventDetailsEnrichmentService` | Merge cached list data, user interest and cached on-demand provider details into a presentation-ready DTO. |
-| Marked events | `service/EventInterestService` | Save a snapshot of a marked event and its reminder setting. |
-| Reminders | [`service/reminders`](service/reminders) | Every minute, publish due reminders to Kafka for the realtime service. |
+| Marked events | `service/EventInterestService`, [`service/calendar`](service/calendar) | Save an event snapshot and synchronize its calendar entry. |
 | Settings | [`configurations`](configurations) | `app.events.*` properties, HTTP clients with timeouts, scheduling. |
 
 ## Endpoints
@@ -39,12 +36,10 @@ flowchart LR
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/events/nearby?lat=&lng=` | Events for the town containing the position. `locality` is null when the position is not in any town; `stale` is true when an older cached list is served because the source failed. |
-| `GET /api/events/details?localityKey=&eventKey=` | One merged event (`EventDetailsDto`), the signed-in user's reminder state (`interest`, or `null`), the `enrichment` status (`COMPLETE`, `BASIC`, or `UNAVAILABLE`), and `attribution`. |
+| `GET /api/events/details?localityKey=&eventKey=` | One merged event (`EventDetailsDto`), whether the signed-in user marked it (`interest` is `{}` or `null`), the `enrichment` status (`COMPLETE`, `BASIC`, or `UNAVAILABLE`), and `attribution`. |
 | `GET /api/events/interests` | The user's marked events that have not passed. |
-| `PUT /api/events/interests` | Body `{ localityKey, eventKey, remindBeforeMinutes }`. Marks an event, or changes its reminder. `remindBeforeMinutes` is `null` for no reminder, otherwise 1 to 43200 (30 days). |
-| `DELETE /api/events/interests/{eventKey}` | Removes a marked event. |
-| `GET /api/events/reminders/unseen` | Reminders already sent but not yet dismissed, for users who were offline. |
-| `POST /api/events/interests/{eventKey}/reminder-seen` | Records that the user dismissed or opened a reminder. |
+| `PUT /api/events/interests` | Body `{ localityKey, eventKey }`. Marks an event and synchronizes it to the calendar in the same transaction. |
+| `DELETE /api/events/interests/{eventKey}` | Removes a marked event and its calendar entry in the same transaction. |
 
 ## How a nearby request works
 
@@ -74,15 +69,17 @@ List results have dates like `Nov 6, 8:00 PM` or `Feb 11` without a year. The ne
 
 ## Marked events
 
-`event_interests` stores a copy of the event (title, start, venue, address, description, image, first ticket link), so the Interested list and reminders work without calling the provider again.
+`event_interests` stores a copy of the event (title, start, venue, address, description, image, first ticket link), so the Interested list works without calling the provider again.
 
 When an event is marked, `EventInterestService` reuses `EventDetailsEnrichmentService`, so marking an event the user has already opened costs **0** extra searches. If the details request fails, or the provider has no details fixture, the cached list data is saved instead.
 
+Each new or re-marked event is synchronized through `CalendarActivitySync` using the saved interest UUID as a stable source ID. It appears in the calendar as `upcoming_event`. Unmarking removes the corresponding calendar entry. Both writes use the same database transaction, and re-marking does not duplicate calendar entries. Calendar reminders start disabled; users enable in-app or email reminders on the calendar entry. Events saved before this integration are synchronized when they are marked again.
+
+Provider event data has a start instant but no end instant. An all-day event ends at the next local midnight in `EVENTS_TIME_ZONE`; a timed event uses `EVENTS_CALENDAR_DEFAULT_TIMED_DURATION` (one hour by default). Long title, description and location text is trimmed to the calendar's field limits before synchronization.
+
 ## Reminders
 
-`EventReminderJob` runs every minute. It finds interests whose `remind_at` has passed, the event has not started and `reminded_at` is empty. It publishes each one to Kafka (`EVENTS_REMINDER_TOPIC`, default `event-reminders-topic`) with the user id as the key, then sets `reminded_at` so it is sent once. A reminder that cannot be published stays due and is retried on the next run. A reminder whose time has already passed when it is set fires on the next run.
-
-The realtime service delivers the message only to that user's open `/ws/notifications` connections. See the [realtime service README](../../../../../../../realtime-service/README.md).
+The calendar reminder scheduler is the only sender for saved event reminders. It creates durable inbox notifications and can send email according to the calendar entry's settings. The old event reminder job, Kafka topic, unseen endpoint and selector have been retired. Existing reminder columns in `event_interests` remain as inert legacy data so applied migrations and saved rows are preserved.
 
 ## Configuration
 
@@ -92,9 +89,8 @@ The realtime service delivers the message only to that user's open `/ws/notifica
 | `EVENTS_SERP_API_KEY` | empty | The events feature's own SerpApi key, separate from `SERP_API_KEY` used by trip planning. The app starts without it; requests then return 503. |
 | `EVENTS_CACHE_TTL` | `PT24H` | How long a town's list is reused before fetching again. |
 | `EVENTS_TIME_ZONE` | `Europe/Bucharest` | Zone for the provider's local event times. |
+| `EVENTS_CALENDAR_DEFAULT_TIMED_DURATION` | `PT1H` | Calendar duration for saved timed events without a provider end time. Allowed range: more than zero, up to one day. |
 | `EVENTS_NOMINATIM_USER_AGENT` | `WalkAround-university-project/1.0 (upcoming events)` | Identifies the app to Nominatim, as its usage policy requires. |
-| `EVENTS_REMINDERS_ENABLED` | `true` | Turns the reminder job on or off. |
-| `EVENTS_REMINDER_TOPIC` | `event-reminders-topic` | Kafka topic shared with the realtime service. |
 | `EVENTS_DETAILS_ENABLED` | `true` | Turns on-demand provider enrichment for event details on or off. |
 | `EVENTS_DETAILS_CACHE_TTL` | `P7D` | How long successful provider event details are cached in `event_details_cache`. |
 | `EVENTS_DETAILS_FAILURE_TTL` | `PT1H` | Negative-cache duration after a failed or empty details lookup. |
@@ -113,7 +109,7 @@ The realtime service delivers the message only to that user's open `/ws/notifica
 3. In `services/realtime-service/.env` set the same `JWT_SIGNING_SECRET`, `JWT_ISSUER` and `JWT_AUDIENCE` as the Application API.
 4. Start the Application API and the realtime service with their `.env` values loaded (Spring Boot does not read `.env` files by itself; use your IDE's run configuration or export the variables first), then the frontend with `npm run web`.
 5. Sign in, open the map's **Upcoming events** menu item, or go straight to `http://localhost:8081/events?lat=46.7712&lng=23.5899`. The `lat`/`lng` parameters are used when the browser does not share its location; these coordinates are in Cluj-Napoca, which has recorded data.
-6. Mark an event that starts within a week and choose **1 week before**. That time has already passed, so the reminder banner appears within about a minute.
+6. Mark an event, open its calendar entry, and enable its in-app or email reminders if wanted.
 
 To use live data, set `EVENTS_PROVIDER=serpapi` and `EVENTS_SERP_API_KEY` to your own key. Each new town costs two searches; marking an event costs one.
 
@@ -124,7 +120,7 @@ To use live data, set `EVENTS_PROVIDER=serpapi` and `EVENTS_SERP_API_KEY` to you
 | `503 Events are temporarily unavailable` | `EVENTS_PROVIDER=serpapi` without `EVENTS_SERP_API_KEY`, an exhausted SerpApi quota, or Nominatim unreachable. Use `recorded` for development. |
 | Empty list in `recorded` mode | Only Cluj-Napoca, Bucharest, Brașov and Florești have recordings; other towns return no events. |
 | Old events missing from a recording | Past events are hidden. The recordings date from 2026-11-05, so they empty out over time; record new ones or use live mode. |
-| No reminder banner | The realtime service is not running, `EXPO_PUBLIC_WS_URL` is not set in the frontend, or its `JWT_*` values differ from the Application API's, so the connection is rejected with 401. |
+| No calendar reminder | Check that the calendar entry has in-app or email reminders enabled and that the calendar reminder scheduler is running. |
 | `404 This event is no longer available` when marking | The town's cached list no longer contains the event, for example after a refresh. Reload the list. |
 
 ## Tests
@@ -134,8 +130,7 @@ To use live data, set `EVENTS_PROVIDER=serpapi` and `EVENTS_SERP_API_KEY` to you
 | `EventDateParserTest` | List and details date formats, missing years, time ranges, invalid dates. |
 | `EventListBuilderTest` | De-duplication across the two searches, past-event filtering, sorting, stable event keys. |
 | `EventsServiceTest` | Memory cache, database snapshot after a restart, refresh after the TTL, stale fallback, no locality. |
-| `EventInterestReminderTest` | Reminder times, immediate reminders, clearing and changing reminders. |
 | `RecordedEventSourceTest` | The recorded responses load and clean up as expected. |
-| `EventsFlowIntegrationTest` | The whole HTTP flow against a real Postgres (Testcontainers): nearby list, marking, reminders sent once, unseen and seen reminders, unmarking, sign-in required. Needs Docker; skipped without it. |
+| `EventsFlowIntegrationTest` | The HTTP flow against a real Postgres (Testcontainers): nearby list, marking, unmarking, sign-in required. Needs Docker; skipped without it. |
 
 The unit tests need no Docker, and no test makes real SerpApi or Nominatim calls.

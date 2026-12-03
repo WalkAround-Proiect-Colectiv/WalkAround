@@ -1,5 +1,5 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Bell, CalendarDays, Heart, MapPin } from 'lucide-react-native';
+import { CalendarDays, Heart, MapPin } from 'lucide-react-native';
 import { formatEventDate, isSafeLink } from '../format';
 
 export type EventCardItem = {
@@ -11,7 +11,6 @@ export type EventCardItem = {
   address: string | null;
   thumbnailUrl: string | null;
   interested: boolean;
-  remindBeforeMinutes: number | null;
 };
 
 const BLUE = '#0065EB';
@@ -37,9 +36,6 @@ export default function EventCard({ event, busy, onOpen, onToggleInterest }: {
           <Text style={styles.title} numberOfLines={2}>{event.title}</Text>
           <Text style={styles.meta}>{formatEventDate(event.startsAt, event.allDay)}</Text>
           {place && <View style={styles.row}><MapPin size={13} color={MUTED} /><Text style={styles.meta} numberOfLines={1}>{place}</Text></View>}
-          {event.remindBeforeMinutes !== null && (
-            <View style={styles.row}><Bell size={13} color={BLUE} /><Text style={styles.reminder}>Reminder on</Text></View>
-          )}
         </View>
       </Pressable>
       <Pressable accessibilityRole="button" disabled={busy}
@@ -65,6 +61,5 @@ const styles = StyleSheet.create({
   title: { color: INK, fontSize: 15, fontWeight: '700' },
   meta: { color: MUTED, fontSize: 13, flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  reminder: { color: BLUE, fontSize: 12, fontWeight: '600' },
   heart: { padding: 6 },
 });

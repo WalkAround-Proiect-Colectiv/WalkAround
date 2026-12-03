@@ -6,6 +6,8 @@
 
 For example, after saving a reservation owned by `userId`, call `calendarActivitySync.upsert(new CalendarSyncedActivityDraft(userId, "journal", reservationId.toString(), title, description, venueName, startsAt, endsAt, false))`. Call `calendarActivitySync.remove(userId, "journal", reservationId.toString())` when that reservation is deleted. Do not expose these methods as user-controlled sync endpoints; the owning feature supplies and authorizes the IDs.
 
+Upcoming events use this interface when a user marks or unmarks an event. Their source is `upcoming_event` and their stable source ID is the saved interest UUID. See the events `service/calendar/README.md` for date and field mapping.
+
 `CalendarChangeOutboxRelay` publishes small per-user `CALENDAR_CHANGED` signals to Kafka with bounded retries. Delivery can repeat after a crash, so clients reload the authoritative calendar rather than applying a change payload. The signal has no activity details. Manual activity writes also append a change row.
 
 `CalendarReminderScheduler` is the entry point for any activity source. Call `synchronize` inside the transaction that creates or changes an activity, passing its stable source ID, start instant, title, recipient, registered inbox target, and both notification choices. Manual activities use source `calendar_manual` and target `calendar_activity`. Either enabled channel creates the configured one-day and one-hour schedules; disabling both removes pending schedules. A late creation within the last hour gets one immediate reminder. Already processed schedules remain for deduplication.

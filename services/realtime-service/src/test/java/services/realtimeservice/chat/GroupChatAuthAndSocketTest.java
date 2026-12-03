@@ -38,7 +38,7 @@ class GroupChatAuthAndSocketTest {
     private static final byte[] SECRET = "0123456789abcdef0123456789abcdef".getBytes();
     private static final NotificationProperties PROPERTIES = new NotificationProperties(
             Base64.getEncoder().encodeToString(SECRET), "walkaround", "walkaround-api",
-            "event-reminders-topic", "notification-inbox-topic");
+            "notification-inbox-topic");
 
     private final GroupChatHandshakeInterceptor interceptor =
             new GroupChatHandshakeInterceptor(new GroupChatTokenConfiguration().groupChatJwtDecoder(PROPERTIES));

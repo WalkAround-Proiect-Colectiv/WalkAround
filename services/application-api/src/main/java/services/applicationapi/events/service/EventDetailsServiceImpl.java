@@ -193,8 +193,6 @@ public class EventDetailsServiceImpl implements EventDetailsService {
                 eventUrl,
                 mapUrl,
                 mergedTickets,
-                interest != null ? interest.getRemindBeforeMinutes() : null,
-                interest != null ? interest.getRemindAt() : null,
                 interest != null,
                 status
         );

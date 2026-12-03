@@ -185,20 +185,9 @@ export function useEventDetailsScreen() {
     void performInterestUpdate(() =>
       details.interest
         ? unmarkInterest(eventKey)
-        : markInterest(targetLocality, eventKey, null),
+        : markInterest(targetLocality, eventKey),
     );
   }, [details, localityKey, eventKey, performInterestUpdate]);
-
-  const setReminder = useCallback(
-    (minutes: number | null) => {
-      if (!details || details.event.past) {
-        return;
-      }
-      const targetLocality = details.event.localityKey || localityKey;
-      void performInterestUpdate(() => markInterest(targetLocality, eventKey, minutes));
-    },
-    [details, localityKey, eventKey, performInterestUpdate],
-  );
 
   const openLink = useCallback(
     async (url: string | null | undefined) => {
@@ -267,7 +256,6 @@ export function useEventDetailsScreen() {
     error,
     reload,
     toggleInterest,
-    setReminder,
     openLink,
     navigateBack,
   };

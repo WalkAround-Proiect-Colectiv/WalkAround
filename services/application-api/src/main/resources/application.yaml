@@ -164,12 +164,12 @@ app:
     allowed-origins: ${REGISTRATION_ALLOWED_ORIGINS:}
   events:
     provider: ${EVENTS_PROVIDER:serpapi}
+    calendar:
+      default-timed-duration: ${EVENTS_CALENDAR_DEFAULT_TIMED_DURATION:PT1H}
     serp-api-key: ${EVENTS_SERP_API_KEY:}
     cache-ttl: ${EVENTS_CACHE_TTL:PT24H}
     time-zone: ${EVENTS_TIME_ZONE:Europe/Bucharest}
     nominatim-user-agent: ${EVENTS_NOMINATIM_USER_AGENT:WalkAround-university-project/1.0 (upcoming events)}
-    reminders-enabled: ${EVENTS_REMINDERS_ENABLED:true}
-    reminder-topic: ${EVENTS_REMINDER_TOPIC:event-reminders-topic}
     details-enabled: ${EVENTS_DETAILS_ENABLED:true}
     details-cache-ttl: ${EVENTS_DETAILS_CACHE_TTL:P7D}
     details-failure-ttl: ${EVENTS_DETAILS_FAILURE_TTL:PT1H}

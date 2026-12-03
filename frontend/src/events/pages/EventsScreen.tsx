@@ -117,7 +117,7 @@ export default function EventsScreen() {
       if (item.interested) {
         await unmarkInterest(item.key);
       } else {
-        await markInterest(localityKey, item.key, null);
+        await markInterest(localityKey, item.key);
       }
       await loadInterests();
     } catch (error) {
@@ -134,7 +134,7 @@ export default function EventsScreen() {
   const nearbyItems = (nearby?.events ?? []).map(event => {
     const interest = interestedKeys.get(event.key);
     return {
-      item: { ...fromEvent(event), interested: Boolean(interest), remindBeforeMinutes: interest?.remindBeforeMinutes ?? null },
+      item: { ...fromEvent(event), interested: Boolean(interest) },
       localityKey: event.localityKey,
     };
   });

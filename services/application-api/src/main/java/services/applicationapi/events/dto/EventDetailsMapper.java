@@ -34,7 +34,7 @@ public class EventDetailsMapper {
         );
 
         InterestStateDto interestDto = details.interested()
-                ? new InterestStateDto(details.remindBeforeMinutes(), details.remindAt())
+                ? new InterestStateDto()
                 : null;
 
         return new EventDetailsResponse(

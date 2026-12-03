@@ -22,8 +22,6 @@ public record EventDetails(
         String eventUrl,
         String mapUrl,
         List<TicketLink> ticketLinks,
-        Integer remindBeforeMinutes,
-        Instant remindAt,
         boolean interested,
         EnrichmentStatus enrichment
 ) {

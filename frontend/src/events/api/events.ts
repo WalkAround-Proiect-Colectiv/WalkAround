@@ -32,7 +32,6 @@ export interface UpcomingEvent {
   thumbnailUrl: string | null;
   tickets: TicketLink[];
   interested: boolean;
-  remindBeforeMinutes: number | null;
 }
 
 export interface Locality {
@@ -62,9 +61,6 @@ export interface EventInterest {
   thumbnailUrl: string | null;
   ticketSource: string | null;
   ticketUrl: string | null;
-  remindBeforeMinutes: number | null;
-  remindAt: string | null;
-  remindedAt: string | null;
 }
 
 export interface EventDetailsItem {
@@ -86,10 +82,7 @@ export interface EventDetailsItem {
   ticketLinks: TicketLink[];
 }
 
-export interface InterestState {
-  remindBeforeMinutes: number | null;
-  remindAt: string | null;
-}
+export type InterestState = Record<string, never>;
 
 export type EnrichmentStatus = 'COMPLETE' | 'BASIC' | 'UNAVAILABLE';
 
@@ -163,19 +156,11 @@ export function getInterests() {
   return send<EventInterest[]>('/api/events/interests');
 }
 
-/** Marks an event, or changes its reminder. `remindBeforeMinutes` null means no reminder. */
-export function markInterest(localityKey: string, eventKey: string, remindBeforeMinutes: number | null) {
-  return send<EventInterest>('/api/events/interests', json('PUT', { localityKey, eventKey, remindBeforeMinutes }));
+/** Marks an event and adds it to the calendar. */
+export function markInterest(localityKey: string, eventKey: string) {
+  return send<EventInterest>('/api/events/interests', json('PUT', { localityKey, eventKey }));
 }
 
 export function unmarkInterest(eventKey: string) {
   return send<void>(`/api/events/interests/${encodeURIComponent(eventKey)}`, { method: 'DELETE' });
-}
-
-export function getUnseenReminders() {
-  return send<EventInterest[]>('/api/events/reminders/unseen');
-}
-
-export function markReminderSeen(eventKey: string) {
-  return send<void>(`/api/events/interests/${encodeURIComponent(eventKey)}/reminder-seen`, { method: 'POST' });
 }

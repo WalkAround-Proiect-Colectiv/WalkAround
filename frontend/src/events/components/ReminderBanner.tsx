@@ -5,24 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, X } from 'lucide-react-native';
 import { useSession } from '../../login/components/SessionProvider';
 import { refreshSession } from '../../login/api/session';
-import { getUnseenReminders, markReminderSeen } from '../api/events';
-import { formatEventDate } from '../format';
 import { publishGroupPlanSaved } from '../../tripplan/api/groupPlanNotifications';
 import { publishInboxChanged } from '../../notifications/liveInbox';
 import { getNotification, markNotificationRead, type InboxNotification } from '../../notifications/api/inbox';
 import { openNotificationTarget } from '../../notifications/navigation';
 import { environment } from '../../config/environment';
 import { publishCalendarChanged } from '../../calendar/liveCalendar';
-
-type Reminder = {
-  type: 'EVENT_REMINDER';
-  eventKey: string;
-  localityKey: string;
-  title: string;
-  startsAt: string;
-  allDay: boolean;
-  venueName: string | null;
-};
 
 type GroupPlanNotification = {
   type: 'GROUP_PLAN_SAVED';
@@ -33,10 +21,9 @@ type GroupPlanNotification = {
 };
 
 type InboxArrival = InboxNotification & { type: 'INBOX_ARRIVAL' };
-type Notification = Reminder | GroupPlanNotification | InboxArrival;
+type Notification = GroupPlanNotification | InboxArrival;
 
 function notificationKey(notification: Notification): string {
-  if (notification.type === 'EVENT_REMINDER') return `event:${notification.eventKey}`;
   if (notification.type === 'GROUP_PLAN_SAVED') return `group-plan:${notification.planId}`;
   return `inbox:${notification.id}`;
 }
@@ -63,24 +50,14 @@ function parseNotification(data: unknown): Notification | null {
         groupName: message.groupName, title: message.title,
       };
     }
-    if (message?.type !== 'EVENT_REMINDER' || typeof message.eventKey !== 'string') return null;
-    return {
-      type: 'EVENT_REMINDER',
-      eventKey: message.eventKey,
-      localityKey: message.localityKey,
-      title: message.title,
-      startsAt: message.startsAt,
-      allDay: Boolean(message.allDay),
-      venueName: message.venueName ?? null,
-    };
+    return null;
   } catch {
     return null;
   }
 }
 
 /**
- * In-app notifications shown over any screen. Event reminders are fetched after sign-in if missed;
- * group plan notifications arrive through the existing authenticated WebSocket while connected.
+ * In-app notifications shown over any screen through the authenticated WebSocket.
  */
 export default function ReminderBanner() {
   const router = useRouter();
@@ -96,18 +73,9 @@ export default function ReminderBanner() {
     current.some(item => notificationKey(item) === notificationKey(notification))
       ? current : [...current, notification]);
 
-  // Reminders that were sent while the app was closed.
   useEffect(() => {
-    if (!userId) {
-      seenInboxIds.current.clear();
-      setQueue([]);
-      return;
-    }
-    let active = true;
-    getUnseenReminders()
-      .then(list => { if (active) list.forEach(reminder => add({ ...reminder, type: 'EVENT_REMINDER' })); })
-      .catch(() => { /* Live reminders still work; missed ones are retried next start. */ });
-    return () => { active = false; seenInboxIds.current.clear(); setQueue([]); };
+    seenInboxIds.current.clear();
+    setQueue([]);
   }, [userId]);
 
   // Live notifications. Reconnects when the access token is refreshed or the connection drops. The server
@@ -184,14 +152,7 @@ export default function ReminderBanner() {
 
   async function dismiss(open: boolean) {
     setQueue(items => items.slice(1));
-    if (current.type === 'EVENT_REMINDER') {
-      markReminderSeen(current.eventKey).catch(() => {});
-      if (open) {
-        router.push({ pathname: '/events/details', params: {
-          localityKey: current.localityKey, eventKey: current.eventKey,
-        } });
-      }
-    } else if (current.type === 'INBOX_ARRIVAL' && open) {
+    if (current.type === 'INBOX_ARRIVAL' && open) {
       try {
         await markNotificationRead(current.id);
         publishInboxChanged();
@@ -216,14 +177,10 @@ export default function ReminderBanner() {
             {current.type === 'GROUP_PLAN_SAVED' ? `New plan saved: ${current.title}` : current.title}
           </Text>
           <Text style={styles.meta} numberOfLines={current.type === 'INBOX_ARRIVAL' ? 2 : 1}>
-            {current.type === 'INBOX_ARRIVAL' ? current.body
-              : current.type === 'GROUP_PLAN_SAVED' ? current.groupName : <>
-            {formatEventDate(current.startsAt, current.allDay)}{current.venueName ? ` · ${current.venueName}` : ''}
-            </>}
+            {current.type === 'INBOX_ARRIVAL' ? current.body : current.groupName}
           </Text>
           <Pressable accessibilityRole="button" onPress={() => dismiss(true)}>
-            <Text style={styles.action}>{current.type === 'INBOX_ARRIVAL' ? 'View notification'
-              : current.type === 'GROUP_PLAN_SAVED' ? 'View plan' : 'View event'}</Text>
+            <Text style={styles.action}>{current.type === 'INBOX_ARRIVAL' ? 'View notification' : 'View plan'}</Text>
           </Pressable>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Dismiss notification" onPress={() => dismiss(false)} hitSlop={8}>
