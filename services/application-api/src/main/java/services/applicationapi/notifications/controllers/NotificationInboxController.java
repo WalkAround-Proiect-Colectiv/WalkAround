@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import services.applicationapi.notifications.model.InboxNotification;
 import services.applicationapi.notifications.model.NotificationPage;
 import services.applicationapi.notifications.service.NotificationAuthenticationException;
 import services.applicationapi.notifications.service.NotificationInboxReader;
@@ -41,6 +42,12 @@ public class NotificationInboxController {
     public ResponseEntity<Map<String, Long>> unreadCount(@AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(Map.of("count", inbox.unreadCount(userId(jwt))));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<InboxNotification> get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(inbox.get(userId(jwt), id));
     }
 
     @PutMapping("/{id}/read")

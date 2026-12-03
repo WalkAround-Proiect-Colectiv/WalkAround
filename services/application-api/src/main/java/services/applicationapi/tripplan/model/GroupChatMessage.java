@@ -2,6 +2,7 @@ package services.applicationapi.tripplan.model;
 
 import java.time.Instant;
 import java.util.UUID;
+import services.applicationapi.tripplan.dto.GroupChatLocationResponse;
 
 public record GroupChatMessage(
         UUID id,
@@ -11,11 +12,20 @@ public record GroupChatMessage(
         String senderName,
         String body,
         String messageType,
-                Instant createdAt,
-                UUID replyToMessageId
+        Instant createdAt,
+        UUID replyToMessageId,
+        GroupChatDocumentMetadata document,
+        GroupChatLocationResponse location
 ) {
         public GroupChatMessage(UUID id, UUID conversationId, long sequence, UUID senderId,
-                                                        String senderName, String body, String messageType, Instant createdAt) {
-                this(id, conversationId, sequence, senderId, senderName, body, messageType, createdAt, null);
+                                String senderName, String body, String messageType, Instant createdAt,
+                                UUID replyToMessageId) {
+                this(id, conversationId, sequence, senderId, senderName, body, messageType, createdAt, replyToMessageId, null, null);
+        }
+
+        public GroupChatMessage(UUID id, UUID conversationId, long sequence, UUID senderId,
+                                String senderName, String body, String messageType, Instant createdAt,
+                                UUID replyToMessageId, GroupChatDocumentMetadata document) {
+                this(id, conversationId, sequence, senderId, senderName, body, messageType, createdAt, replyToMessageId, document, null);
         }
 }

@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, ImagePlus, Trash2, X } from 'lucide-react-native';
-import { useSession } from '../../login/components/SessionProvider';
 import {
   CAPTION_MAX_LENGTH, deletePoiImage, listPoiImages, uploadPoiImage, type PoiImage,
 } from '../api/poiImages';
@@ -99,9 +97,6 @@ function PhotoViewer({ photo, onClose, onDeleted }: { photo: PoiImage; onClose()
  * signed-out users are invited to sign in. Remount it per POI (key it by the POI id) to reset its state.
  */
 export default function PoiPhotos({ poiId, poiName }: { poiId: string; poiName: string }) {
-  const router = useRouter();
-  const { session } = useSession();
-  const signedIn = Boolean(session);
   const [photos, setPhotos] = useState<PoiImage[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -112,13 +107,12 @@ export default function PoiPhotos({ poiId, poiName }: { poiId: string; poiName: 
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!signedIn) return;
     let active = true;
     listPoiImages(poiId)
       .then(list => { if (active) { setPhotos(list); setError(null); } })
       .catch(failure => { if (active) setError(message(failure)); });
     return () => { active = false; };
-  }, [poiId, signedIn, attempt]);
+  }, [poiId, attempt]);
 
   async function choosePhoto() {
     setUploadError(null);
@@ -142,17 +136,6 @@ export default function PoiPhotos({ poiId, poiName }: { poiId: string; poiName: 
     } finally {
       setUploading(false);
     }
-  }
-
-  if (!signedIn) {
-    return (
-      <View style={styles.section}>
-        <Text style={styles.title}>Photos</Text>
-        <Pressable accessibilityRole="link" onPress={() => router.push('/login')}>
-          <Text style={styles.link}>Sign in to see and add photos of {poiName}</Text>
-        </Pressable>
-      </View>
-    );
   }
 
   return (

@@ -3,7 +3,7 @@ import type { StyleSpecification } from 'maplibre-gl';
 import type { Feature, FeatureCollection, Point } from 'geojson';
 import type { MapPoi, MapZone } from './poi';
 import type { EventPinsFeatureCollection } from '../events/mapPins';
-import type { PoiFilter } from './filters';
+import type { PoiFilterSelection } from './filters';
 
 export type CameraPosition = { center: [number, number]; zoom: number };
 export type UserLocation = { coordinates: [longitude: number, latitude: number]; accuracy: number; heading?: number | null; } | null;
@@ -18,7 +18,7 @@ export type MapHandle = {
 export type MapCanvasProps = {
   ref?: Ref<MapHandle>;
   style: StyleSpecification;
-  poiFilter?: PoiFilter;
+  poiFilter?: PoiFilterSelection;
   userLocation?: UserLocation;
   searchedLocation?: [longitude: number, latitude: number] | null;
   zoomLevel?: number;

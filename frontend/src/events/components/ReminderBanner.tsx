@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,10 @@ import { getUnseenReminders, markReminderSeen } from '../api/events';
 import { formatEventDate } from '../format';
 import { publishGroupPlanSaved } from '../../tripplan/api/groupPlanNotifications';
 import { publishInboxChanged } from '../../notifications/liveInbox';
+import { getNotification, markNotificationRead, type InboxNotification } from '../../notifications/api/inbox';
+import { openNotificationTarget } from '../../notifications/navigation';
 import { environment } from '../../config/environment';
+import { publishCalendarChanged } from '../../calendar/liveCalendar';
 
 type Reminder = {
   type: 'EVENT_REMINDER';
@@ -29,15 +32,17 @@ type GroupPlanNotification = {
   title: string;
 };
 
-type Notification = Reminder | GroupPlanNotification;
+type InboxArrival = InboxNotification & { type: 'INBOX_ARRIVAL' };
+type Notification = Reminder | GroupPlanNotification | InboxArrival;
 
 function notificationKey(notification: Notification): string {
-  return notification.type === 'EVENT_REMINDER'
-    ? `event:${notification.eventKey}`
-    : `group-plan:${notification.planId}`;
+  if (notification.type === 'EVENT_REMINDER') return `event:${notification.eventKey}`;
+  if (notification.type === 'GROUP_PLAN_SAVED') return `group-plan:${notification.planId}`;
+  return `inbox:${notification.id}`;
 }
 
 const RECONNECT_DELAY_MS = 5000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function notificationsUrl(token: string): string | null {
   const base = process.env.EXPO_PUBLIC_WS_URL?.trim();
@@ -85,6 +90,7 @@ export default function ReminderBanner() {
   const expiresAt = session?.expiresAt ?? null;
   const userId = session?.user.id ?? null;
   const [queue, setQueue] = useState<Notification[]>([]);
+  const seenInboxIds = useRef(new Set<string>());
 
   const add = (notification: Notification) => setQueue(current =>
     current.some(item => notificationKey(item) === notificationKey(notification))
@@ -92,12 +98,16 @@ export default function ReminderBanner() {
 
   // Reminders that were sent while the app was closed.
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) {
+      seenInboxIds.current.clear();
+      setQueue([]);
+      return;
+    }
     let active = true;
     getUnseenReminders()
       .then(list => { if (active) list.forEach(reminder => add({ ...reminder, type: 'EVENT_REMINDER' })); })
       .catch(() => { /* Live reminders still work; missed ones are retried next start. */ });
-    return () => { active = false; setQueue([]); };
+    return () => { active = false; seenInboxIds.current.clear(); setQueue([]); };
   }, [userId]);
 
   // Live notifications. Reconnects when the access token is refreshed or the connection drops. The server
@@ -115,11 +125,25 @@ export default function ReminderBanner() {
         return;
       }
       socket = new WebSocket(url);
-      socket.onopen = () => publishInboxChanged();
+      socket.onopen = () => {
+        publishInboxChanged();
+        publishCalendarChanged();
+      };
       socket.onmessage = event => {
         try {
-          if (JSON.parse(event.data)?.type === 'INBOX_CHANGED') {
+          const signal = JSON.parse(event.data);
+          if (signal?.type === 'INBOX_CHANGED') {
             publishInboxChanged();
+            const id = signal.notificationId;
+            if (typeof id !== 'string' || !UUID.test(id) || seenInboxIds.current.has(id)) return;
+            seenInboxIds.current.add(id);
+            getNotification(id)
+              .then(item => { if (!closed && !item.readAt) add({ ...item, type: 'INBOX_ARRIVAL' }); })
+              .catch(() => { /* The inbox still refreshes if the item was deleted or unavailable. */ });
+            return;
+          }
+          if (signal?.type === 'CALENDAR_CHANGED') {
+            publishCalendarChanged();
             return;
           }
         } catch {
@@ -142,7 +166,7 @@ export default function ReminderBanner() {
       if (retry) clearTimeout(retry);
       socket?.close();
     };
-  }, [accessToken, expiresAt]);
+  }, [accessToken, expiresAt, userId]);
 
   const current = queue[0];
 
@@ -158,7 +182,7 @@ export default function ReminderBanner() {
 
   if (!current) return null;
 
-  function dismiss(open: boolean) {
+  async function dismiss(open: boolean) {
     setQueue(items => items.slice(1));
     if (current.type === 'EVENT_REMINDER') {
       markReminderSeen(current.eventKey).catch(() => {});
@@ -167,7 +191,16 @@ export default function ReminderBanner() {
           localityKey: current.localityKey, eventKey: current.eventKey,
         } });
       }
-    } else if (open) {
+    } else if (current.type === 'INBOX_ARRIVAL' && open) {
+      try {
+        await markNotificationRead(current.id);
+        publishInboxChanged();
+        if (openNotificationTarget(current.target, router)) return;
+      } catch {
+        // The inbox can show the item and retry marking it as read.
+      }
+      router.push('/notifications');
+    } else if (current.type === 'GROUP_PLAN_SAVED' && open) {
       router.push({ pathname: '/trip-groups', params: {
         groupId: current.groupId, tab: 'plan', planId: current.planId,
       } });
@@ -182,13 +215,15 @@ export default function ReminderBanner() {
           <Text style={styles.title} numberOfLines={2}>
             {current.type === 'GROUP_PLAN_SAVED' ? `New plan saved: ${current.title}` : current.title}
           </Text>
-          <Text style={styles.meta} numberOfLines={1}>
-            {current.type === 'GROUP_PLAN_SAVED' ? current.groupName : <>
+          <Text style={styles.meta} numberOfLines={current.type === 'INBOX_ARRIVAL' ? 2 : 1}>
+            {current.type === 'INBOX_ARRIVAL' ? current.body
+              : current.type === 'GROUP_PLAN_SAVED' ? current.groupName : <>
             {formatEventDate(current.startsAt, current.allDay)}{current.venueName ? ` · ${current.venueName}` : ''}
             </>}
           </Text>
           <Pressable accessibilityRole="button" onPress={() => dismiss(true)}>
-            <Text style={styles.action}>{current.type === 'GROUP_PLAN_SAVED' ? 'View plan' : 'View event'}</Text>
+            <Text style={styles.action}>{current.type === 'INBOX_ARRIVAL' ? 'View notification'
+              : current.type === 'GROUP_PLAN_SAVED' ? 'View plan' : 'View event'}</Text>
           </Pressable>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Dismiss notification" onPress={() => dismiss(false)} hitSlop={8}>

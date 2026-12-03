@@ -255,7 +255,7 @@ export default function MapCanvas({
           id: 'route-layer',
           type: 'line',
           source: 'route-source',
-          paint: { 'line-color': '#9b59b6', 'line-width': 5 },
+          paint: { 'line-color': ['coalesce', ['get', 'color'], '#9b59b6'], 'line-width': 5 },
         });
       }
       if (!instance.getSource('route-points-source')) {

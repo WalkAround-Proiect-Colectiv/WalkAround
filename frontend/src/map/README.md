@@ -6,6 +6,49 @@ The search field below the map accepts `latitude, longitude` coordinates or a pl
 
 POI and coordinate interaction uses two platform gestures: native and web support a long press, while web also supports a single click. The target check uses the 15-meter physical radius around the gesture, converts it to screen pixels using the current zoom and latitude, and clamps the hit area to 8–24 px. A hit places or selects a POI pin. When several POIs match the same area, the detail panel exposes Previous/Next buttons and an `n/m` counter to cycle through the nearby cluster. If no POI is close enough, the gesture falls back to a coordinate-only selection named "Selected location". Double-click/double-tap can place the marker directly, and the X control is the explicit marker-removal action.
 
+## Map filters
+
+The features menu's **Map filters** entry opens `PoiFilters.tsx`, where users can tick one or more filters: **Events**, **Tourist attractions** and the place filters in the table below. **Show all** and **Reset filters** clear the selection.
+
+The panel shows only the first four filters (Events, Tourist attractions, Hotels, Restaurants) at first, so it stays short however many filters exist. A **See more (N)** button lists the rest and becomes **See less**. A filter that is ticked stays visible while the list is collapsed, so the current selection is always on screen. `POI_OPTIONS` in `filters.ts` holds the options in display order with their labels, `COLLAPSED_POI_OPTIONS` sets how many show at first, and `visiblePoiOptions` picks the ones to draw. `MapScreen` keeps the selection as a `PoiFilter[]`; an empty list (or the single value `'all'`, which `PoiFilterSelection` still accepts) shows everything. `filters.ts` turns the selection into MapLibre layer filters (`filterPoiStyle`), which both map adapters apply to the POI layers. Several selected place filters are combined with `any`, so the map shows places matching at least one of them. Filtering runs only on the client and uses fields the POI tiles already carry, so it needs no backend change or SQL migration.
+
+| Filter | Self-hosted `pois` layer (`subtype`) | Hosted OpenFreeMap `poi` layer (`subclass`) |
+| --- | --- | --- |
+| Hotels | `hotel`, `motel`, `hostel`, `guest_house` | same values |
+| Restaurants | `restaurant` | `restaurant` |
+| Coffee shops (`cafes`) | `cafe` | `cafe` |
+| Markets | `supermarket`, `convenience`, `marketplace` | same values |
+| Bars | `bar`, `pub` | same values |
+| Pharmacies | `pharmacy` | `pharmacy` |
+| ATMs (`atms`) | `atm` | `atm` |
+| Hospitals | `hospital` | `hospital` |
+| Education | `school`, `university`, `college`, `kindergarten` | same values |
+| Museums | `museum` | `museum` |
+| Places of worship (`worship`) | `place_of_worship` | same value |
+| Banks | `bank` | `bank` |
+| Fast food (`fastFood`) | `fast_food` | same value |
+| Bakeries | `bakery`, `pastry`, `confectionery` | same values |
+| Gas stations (`gasStations`) | `fuel` | `fuel` |
+| Clinics & doctors (`clinics`) | `clinic`, `doctors`, `dentist` | same values |
+| Post offices (`postOffices`) | `post_office`, `parcel_locker` | same values |
+| Tourist info (`touristInfo`) | `information`, `viewpoint` | same values |
+
+`subtype` is the OSM `tourism=*` or `amenity=*` value stored by the map importer. Camp sites are not counted as hotels. Cafés, bars and fast food are not counted as restaurants; cafés have their own **Coffee shops** filter (OSM `amenity=cafe`) and bars and pubs their own **Bars** filter. **Markets** covers supermarkets, convenience stores (`shop=*`) and open-air marketplaces (`amenity=marketplace`). **Pharmacies** is `amenity=pharmacy`; drugstores (`shop=chemist`) are not included. **ATMs** is `amenity=atm` only; banks are not included. **Hospitals** is `amenity=hospital`; clinics, doctors and dentists are under **Clinics & doctors**. **Banks** is bank branches; standalone ATMs are under **ATMs**. **Museums** is `tourism=museum`; museums are also part of **Tourist attractions**, which matches the wider `culture` category.
+
+There is no airports filter. Airports are tagged `aeroway=aerodrome` in OSM, and the map importer only stores `amenity`, `tourism` and `shop` POIs, so the map tiles contain no airports. The Application API's `airports` table (filled by `scripts/airports_data`) has only large EU airports and no Romanian ones. Adding airports would need an importer change and a new map import.
+
+The map importer (`services/map-data/importer/flex.lua`) stores a POI only if it has a name, except police stations. Most ATMs have no name in OSM, so a full Romania import holds only about 500 of them, and the **ATMs** filter shows just those. The panel says so. Showing every ATM would need a change to the importer and a new map import, not a SQL migration.
+
+Parking and police have deliberately no filter: parking matters little to people walking, and police stations already have the **Nearby police stations** panel and its own markers.
+
+To add another place filter, add its value to `PoiFilter`, its OSM types to `PLACE_FILTERS` and its label to `POI_OPTIONS` in `filters.ts`, and a one-line hint in `PoiFilters.tsx`.
+
+Selecting any place filter (every option except **Events**) hides the zoom 10–14 POI cluster bubbles, because cluster counts include every category. Places therefore appear from zoom 15. Event pins stay visible only when **Events** is ticked or nothing is selected, and the **Event type** choice is shown in those cases. Ticking only **Events** hides all POI layers, as before. Tapping the map only selects POIs that are still drawn. `tests/mapFilters.test.mjs` covers the filters.
+
+## Shared location redirect
+
+When a user taps a shared location card in the group chat, the app stores the coordinates, title, and description in an exported in-memory `mapRedirectState` and navigates to `/map` with a clean URL. This approach prevents infinite recentering loops if the user reloads the page. Upon mounting, `MapScreen` consumes and clears this state, automatically zooming to the shared coordinates. It suppresses the initial device auto-localization to prevent pulling the user away from the shared point. If the shared location has a valid name, the map triggers a background POI lookup to open the rich details panel (with photos and routing); otherwise, it falls back to a simplified pinned location panel.
+
 ## Route location names
 
 The trip-planning and saved-routes interfaces use the Application API's public reverse-geocoding endpoint:
@@ -20,7 +63,7 @@ Names are display metadata only. Routing requests and saved-route payloads conti
 
 The web canvas still registers MapLibre's metric `ScaleControl` so it continues to update its scale calculation as the map moves. `mapCanvas.web.css` hides only that control's visual element. The native canvas has no scale control.
 
-The map fills the screen. The former brand, preset-city strip, and footer are removed. The features menu remains a floating control at the top left with safe-area spacing. It opens vertically over the map without changing its layout. **Explore map** closes the panel, **Plan a trip** opens `/trip-plan`, **Upcoming events** opens `/events` (passing the map centre as a fallback position; see [`src/events`](../events/README.md)), and **Account** (or **Sign in**) opens the corresponding page. Zoom, north, and current-location controls remain on the right. A compact, noninteractive badge near the bottom shows map-center coordinates and zoom without reserving map space; reporting and route overlays remain available.
+The map fills the screen. The former brand, preset-city strip, and footer are removed. The features menu remains a floating control at the top left with safe-area spacing. It opens vertically over the map without changing its layout. **Explore map** closes the panel, **Plan a trip** opens `/trip-plan`, **Calendar** opens `/calendar` (see [`src/calendar`](../calendar/README.md)), **Upcoming events** opens `/events` (passing the map centre as a fallback position; see [`src/events`](../events/README.md)), and **Account** (or **Sign in**) opens the corresponding page. Zoom, north, and current-location controls remain on the right. A compact, noninteractive badge near the bottom shows map-center coordinates and zoom without reserving map space; reporting and route overlays remain available.
 
 The **Inbox** menu entry shows the authenticated user's unread count on its right side. A small reminder appears near the top when the map opens with unread notifications; it links to the inbox, can be dismissed, and disappears after the configured notification display interval. The count refreshes when the map regains focus and on live inbox signals. The reminder is suppressed while the features menu or route planner is open. See [`src/notifications`](../notifications/README.md) for the inbox API and live refresh flow.
 
@@ -37,6 +80,31 @@ The features menu's **Nearby police stations** option requests a fresh foregroun
 The results have their own GeoJSON circle layer on both map adapters, including hosted basemaps and low zoom levels. Markers do not depend on loaded basemap POIs or existing POI filters. Selecting a marker or list entry uses the normal place-detail band and **Calculate Route** action with the station's exact coordinates. Police route starts use the live device position, or the successful search's device position if tracking is unavailable, never the map centre. The existing route is only replaced when the user explicitly calculates a new route.
 
 The panel credits OpenStreetMap/ODbL and describes recorded data rather than promising every real-world police station. Search requires the Application API and its read-only `POI_DATABASE_*` connection to a completed local map import; it needs no sign-in or paid search provider. Tests in `tests/nearbyPolice.test.mjs` cover paging, sorting, cancellation, service failures, malformed responses, and the map-selection coordinate contract.
+
+## POI photos, description and opening hours
+
+For OpenStreetMap POIs (`osm:n/…`, `osm:w/…`, `osm:r/…`), the details card shows photos, a description and the raw OSM `opening_hours` value (one `;`-separated rule per line) when they are known. `PoiDetails.tsx` loads all three from `GET /api/places/details?id=osm:n/123`, which reads the POI's `opening_hours`, `description` (preferring `description:ro`) and `wikipedia` tags from `osm.features` over the read-only `POI_DATABASE_*` connection.
+
+The photos are the images of the Wikipedia article linked by the POI's `wikipedia` tag (up to 20), so only Wikipedia-linked POIs (about 1,200 in Romania) get them. The Application API leaves out logos, coats of arms, maps, diagrams and scanned documents, so the row shows views of the place itself (see the [Application API README](../../../services/application-api/README.md)).
+- **In the card:** they show at the top of the section as a horizontally scrolling row of 160×160 px thumbnails. Each fits the whole image without cropping. Under the row, a line such as "8 photos from Wikipedia · tap to enlarge" is shown.
+- **Full-screen viewer:** tapping a thumbnail opens it at that photo.
+  - It loads the larger version (`fullUrl`), falling back to the thumbnail if that fails.
+  - It shows the photo's caption and a "Photo: Wikipedia" credit linking to that image's file page, with its author and licence.
+  - When there are several photos, Previous/Next buttons (wrapping around) and an `n/m` counter page through them.
+  - The X button, the back button or a tap on the backdrop closes it.
+
+Only `https://` URLs are loaded, and a thumbnail that fails to load is dropped from the row. This is separate from the user-uploaded **Photos** section below it (see [`src/poiimages`](../poiimages/README.md)).
+
+The description is the OSM `description` tag when present. Otherwise, if the POI has a `wikipedia` tag (`lang:Title`), the Application API fetches that article's short summary from Wikipedia's public REST API (`https://<lang>.wikipedia.org/api/rest_v1/page/summary/<title>`). It reuses the place-search timeout and keeps up to 500 results in memory; failed lookups are retried on a later request. The card credits the source, and a Wikipedia source links to the article (text under CC BY-SA).
+
+The photos, description and opening hours sit in that order below the POI category. `MapScreen.tsx` only renders `<PoiDetails>` with a `details:<poi id>` key, so the component starts fresh for each selected POI and its key never clashes with the photos section's.
+
+The request uses the signed-in session, like the other place lookups in this screen. The section stays hidden in these cases:
+- signed-out users,
+- curated (UUID) POIs,
+- POIs with no photos, description or opening hours,
+- any failed request,
+- a map database imported before these columns were added (see [POI detail tags](../../../services/map-data/README.md#poi-detail-tags)).
 
 ## POI photos
 

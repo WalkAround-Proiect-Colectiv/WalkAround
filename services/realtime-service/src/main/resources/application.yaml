@@ -38,6 +38,8 @@ logging:
     root: info
 
 app:
+  calendar:
+    topic: ${CALENDAR_CHANGE_TOPIC:calendar-changes-topic}
   notifications:
     signing-secret: ${JWT_SIGNING_SECRET:}
     issuer: ${JWT_ISSUER:walkaround}

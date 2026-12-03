@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,7 +21,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import services.applicationapi.login.configurations.LoginProperties;
 import services.applicationapi.tripplan.controllers.GroupChatController;
+import services.applicationapi.tripplan.controllers.GroupChatLocationController;
 import services.applicationapi.tripplan.dto.GroupChatMessageResponse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -39,13 +42,22 @@ class GroupChatReplyTest {
     private final UUID author = UUID.randomUUID();
     private final UUID parentId = UUID.randomUUID();
     private final UUID messageId = UUID.randomUUID();
+
     private final GroupChatRepository repository = mock(GroupChatRepository.class);
     private final GroupChatPollRepository polls = mock(GroupChatPollRepository.class);
+
     private final GroupChatImageRepository images = mock(GroupChatImageRepository.class);
+    private final GroupChatVideoRepository videos = mock(GroupChatVideoRepository.class);
+
     private final GroupChatImageStorage storage = mock(GroupChatImageStorage.class);
+    private final GroupChatVideoStorage videoStorage = mock(GroupChatVideoStorage.class);
+
     private final GroupChatImageNormalizer normalizer = mock(GroupChatImageNormalizer.class);
+    private final GroupChatVideoNormalizer videoNormalizer = mock(GroupChatVideoNormalizer.class);
+
     private final TripPlanGroupMemberRepository members = mock(TripPlanGroupMemberRepository.class);
     private final JsonMapper json = JsonMapper.builder().build();
+
     private GroupChatServiceImpl service;
 
     @BeforeEach
@@ -58,9 +70,23 @@ class GroupChatReplyTest {
         when(members.existsByGroup_IdAndUser_Id(group, author)).thenReturn(true);
         when(repository.findById(any())).thenReturn(Optional.empty());
         when(repository.findById(parentId)).thenReturn(Optional.of(new GroupChatMessage(
-                parentId, group, 1, author, "Walker", "Meet at the entrance", "TEXT", Instant.EPOCH)));
-        service = new GroupChatServiceImpl(repository, polls, images, storage, normalizer,
-                transactions, members, properties, null, null, json);
+                parentId, group, 1, author, "Walker", "Meet at the entrance", "TEXT", Instant.EPOCH, null)));
+        service = new GroupChatServiceImpl(
+                repository,
+                polls,
+                images,
+                videos,
+                storage,
+                videoStorage,
+                normalizer,
+                videoNormalizer,
+                transactions,
+                members,
+                properties,
+                mock(LoginProperties.class),
+                mock(JwtEncoder.class),
+                json
+        );
     }
 
     @Test
@@ -112,7 +138,7 @@ class GroupChatReplyTest {
         assertThatThrownBy(() -> service.send(group, author, request(UUID.randomUUID())))
                 .isInstanceOf(GroupChatInvalidMessageException.class);
         when(repository.findById(parentId)).thenReturn(Optional.of(new GroupChatMessage(
-                parentId, UUID.randomUUID(), 1, author, "Walker", "Other group", "TEXT", Instant.EPOCH)));
+                parentId, UUID.randomUUID(), 1, author, "Walker", "Other group", "TEXT", Instant.EPOCH, null)));
         assertThatThrownBy(() -> service.send(group, author, request(parentId))).isInstanceOf(GroupChatInvalidMessageException.class);
         verify(repository, never()).insert(any(), any(), any(), any(), any(), any(), any());
     }
@@ -155,13 +181,15 @@ class GroupChatReplyTest {
         var parent = repository.findById(parentId).orElseThrow();
         when(chat.send(any(), any(), any())).thenReturn(GroupChatMessageResponse.from(
                 child("TEXT"), null, null, GroupChatReplyResponse.from(parent)));
+
         var mvc = MockMvcBuilders.standaloneSetup(new GroupChatController(chat))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
+
         var jwt = Jwt.withTokenValue("unit-test-fixture").header("alg", "none").subject(author.toString()).build();
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
         try {
             mvc.perform(post("/api/trip-plan-groups/" + group + "/chat/messages").contentType("application/json")
-                    .content(json.writeValueAsString(request(parentId))))
+                            .content(json.writeValueAsString(request(parentId))))
                     .andExpect(status().isCreated()).andExpect(jsonPath("$.replyTo.messageId").value(parentId.toString()))
                     .andExpect(jsonPath("$.replyTo.preview").value("Meet at the entrance"));
             verify(chat).send(eq(group), eq(author), argThat(request -> parentId.equals(request.replyToMessageId())));
@@ -171,14 +199,16 @@ class GroupChatReplyTest {
     @Test
     void imageMultipartReplyContractPassesTheParentToTheService() throws Exception {
         var chat = mock(GroupChatService.class);
+
         var mvc = MockMvcBuilders.standaloneSetup(new GroupChatController(chat))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
+
         var jwt = Jwt.withTokenValue("unit-test-fixture").header("alg", "none").subject(author.toString()).build();
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
         try {
             mvc.perform(multipart("/api/trip-plan-groups/" + group + "/chat/messages/images")
-                    .file(new MockMultipartFile("image", "photo.jpg", "image/jpeg", new byte[]{1, 2, 3}))
-                    .param("messageId", messageId.toString()).param("caption", "Answer").param("replyToMessageId", parentId.toString()))
+                            .file(new MockMultipartFile("image", "photo.jpg", "image/jpeg", new byte[]{1, 2, 3}))
+                            .param("messageId", messageId.toString()).param("caption", "Answer").param("replyToMessageId", parentId.toString()))
                     .andExpect(status().isCreated());
             verify(chat).sendImage(eq(group), eq(author), eq(messageId), eq("Answer"), any(), eq(parentId));
         } finally { SecurityContextHolder.clearContext(); }
@@ -193,6 +223,6 @@ class GroupChatReplyTest {
     }
 
     private GroupChatMessage message(String type, String body) {
-        return new GroupChatMessage(UUID.randomUUID(), UUID.randomUUID(), 1, UUID.randomUUID(), "Walker", body, type, Instant.EPOCH);
+        return new GroupChatMessage(UUID.randomUUID(), UUID.randomUUID(), 1, UUID.randomUUID(), "Walker", body, type, Instant.EPOCH, null);
     }
 }

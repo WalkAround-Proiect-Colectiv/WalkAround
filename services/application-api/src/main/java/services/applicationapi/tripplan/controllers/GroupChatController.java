@@ -1,5 +1,6 @@
 package services.applicationapi.tripplan.controllers;
 
+import services.applicationapi.tripplan.dto.GroupChatMediaPage;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -18,13 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import services.applicationapi.tripplan.dto.GroupChatCursorResponse;
-import services.applicationapi.tripplan.dto.GroupChatEventResponse;
-import services.applicationapi.tripplan.dto.GroupChatImageResponse;
-import services.applicationapi.tripplan.dto.GroupChatMessageRequest;
-import services.applicationapi.tripplan.dto.GroupChatMessageResponse;
-import services.applicationapi.tripplan.dto.GroupChatPollVoteRequest;
-import services.applicationapi.tripplan.dto.GroupChatSocketTicket;
+import services.applicationapi.tripplan.dto.*;
 import services.applicationapi.tripplan.service.exceptions.TripPlanAuthenticationException;
 import services.applicationapi.tripplan.service.groupchat.GroupChatService;
 
@@ -68,6 +63,28 @@ public class GroupChatController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(chat.imageUrl(groupId, userId(jwt), messageId));
+    }
+
+    @PostMapping(path = "/messages/videos", consumes = "multipart/form-data")
+    public ResponseEntity<GroupChatMessageResponse> sendVideo(@AuthenticationPrincipal Jwt jwt,
+                                                              @PathVariable UUID groupId,
+                                                              @RequestParam UUID messageId,
+                                                              @RequestParam(required = false) String caption,
+                                                              @RequestParam(required = false) UUID replyToMessageId,
+                                                              @RequestPart("video") MultipartFile video) {
+        GroupChatMessageResponse saved = chat.sendVideo(groupId, userId(jwt), messageId, caption, video, replyToMessageId);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .cacheControl(CacheControl.noStore())
+                .body(saved);
+    }
+
+    @GetMapping("/messages/{messageId}/video-url")
+    public ResponseEntity<GroupChatVideoResponse> videoUrl(@AuthenticationPrincipal Jwt jwt,
+                                                           @PathVariable UUID groupId,
+                                                           @PathVariable UUID messageId) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(chat.videoUrl(groupId, userId(jwt), messageId));
     }
 
     @GetMapping("/messages")
@@ -116,6 +133,14 @@ public class GroupChatController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(chat.events(groupId, userId(jwt), afterEventSequence, limit));
+    }
+
+    @GetMapping("/media")
+    public ResponseEntity<GroupChatMediaPage> media(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable UUID groupId, @RequestParam String type,
+            @RequestParam(required = false) Long beforeSequence, @RequestParam(required = false) Integer limit) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(chat.media(groupId, userId(jwt), type, beforeSequence, limit));
     }
 
     @GetMapping("/socket-ticket")

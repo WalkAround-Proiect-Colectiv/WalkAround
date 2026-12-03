@@ -1,8 +1,8 @@
 spring:
   servlet:
     multipart:
-      max-file-size: ${PROFILE_PICTURE_MAX_BYTES:5242880}B
-      max-request-size: ${PROFILE_PICTURE_REQUEST_MAX_BYTES:6291456}B
+      max-file-size: ${GLOBAL_UPLOAD_MAX_BYTES:25165824}B
+      max-request-size: ${GLOBAL_UPLOAD_REQUEST_MAX_BYTES:26214400}B
   application:
     name: application-api
 
@@ -58,6 +58,27 @@ logging:
     root: info
 
 app:
+  calendar:
+    sync:
+      topic: ${CALENDAR_CHANGE_TOPIC:calendar-changes-topic}
+      partitions: ${CALENDAR_CHANGE_PARTITIONS:3}
+      outbox-poll-ms: ${CALENDAR_CHANGE_OUTBOX_POLL_MS:1000}
+      batch-size: ${CALENDAR_CHANGE_OUTBOX_BATCH_SIZE:50}
+      publish-timeout: ${CALENDAR_CHANGE_PUBLISH_TIMEOUT:PT5S}
+      retry-max-delay: ${CALENDAR_CHANGE_RETRY_MAX_DELAY:PT1M}
+    reminders:
+      offsets: ${CALENDAR_REMINDER_OFFSETS:PT1H,P1D}
+      poll-interval: ${CALENDAR_REMINDER_POLL_INTERVAL:PT1M}
+      batch-size: ${CALENDAR_REMINDER_BATCH_SIZE:50}
+    mail:
+      api-key: ${MAILJET_API_KEY:}
+      api-secret-key: ${MAILJET_API_SECRET_KEY:}
+      from-email: ${MAILJET_FROM_EMAIL:}
+      from-name: ${MAILJET_FROM_NAME:WalkAround}
+      base-url: ${MAILJET_BASE_URL:https://api.mailjet.com}
+      timeout: ${MAILJET_TIMEOUT:PT10S}
+      poll-interval: ${CALENDAR_MAIL_POLL_INTERVAL:PT1M}
+      batch-size: ${CALENDAR_MAIL_BATCH_SIZE:50}
   notifications:
     inbox:
       topic: ${INBOX_NOTIFICATION_TOPIC:notification-inbox-topic}
@@ -95,6 +116,10 @@ app:
     invite-ttl: ${GROUP_INVITE_TTL:P7D}
     max-active-invites: ${GROUP_MAX_ACTIVE_INVITES:10}
     plan-notification-topic: ${GROUP_PLAN_NOTIFICATION_TOPIC:trip-group-plan-notifications-topic}
+  trip-group-direct-invites:
+    ttl: ${GROUP_DIRECT_INVITE_TTL:P7D}
+    max-waiting: ${GROUP_DIRECT_INVITE_MAX_WAITING:20}
+    max-suggestions: ${GROUP_DIRECT_INVITE_MAX_SUGGESTIONS:8}
   group-chat:
     topic: ${GROUP_CHAT_TOPIC:trip-group-chat-topic}
     partitions: ${GROUP_CHAT_PARTITIONS:6}
@@ -105,6 +130,8 @@ app:
     image-max-bytes: ${GROUP_CHAT_IMAGE_MAX_BYTES:5242880}
     image-max-pixels: ${GROUP_CHAT_IMAGE_MAX_PIXELS:16000000}
     image-output-size: ${GROUP_CHAT_IMAGE_OUTPUT_SIZE:1600}
+    video-max-bytes: ${GROUP_CHAT_VIDEO_MAX_BYTES:20971520}
+    video-max-duration-seconds: ${GROUP_CHAT_VIDEO_MAX_DURATION:180}
     imagekit:
       private-key: ${IMAGEKIT_PRIVATE_KEY:}
       url-endpoint: ${IMAGEKIT_URL_ENDPOINT:}
@@ -112,6 +139,9 @@ app:
       files-url: ${IMAGEKIT_FILES_URL:https://api.imagekit.io/v1/files}
       timeout: ${IMAGEKIT_TIMEOUT:PT10S}
       signed-url-ttl: ${IMAGEKIT_SIGNED_URL_TTL:PT1H}
+    documents:
+      max-bytes: ${GROUP_CHAT_DOCUMENT_MAX_BYTES:5242880}
+      signed-url-ttl: ${GROUP_CHAT_DOCUMENT_URL_TTL:PT5M}
     socket-token-ttl: ${GROUP_CHAT_SOCKET_TOKEN_TTL:PT5M}
     outbox-poll-ms: ${GROUP_CHAT_OUTBOX_POLL_MS:1000}
     outbox-batch-size: ${GROUP_CHAT_OUTBOX_BATCH_SIZE:50}

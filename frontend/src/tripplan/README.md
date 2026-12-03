@@ -12,6 +12,8 @@ Group members can post a poll as a chat message, choose one option at a time, ch
 
 When a group plan is saved, connected members receive an app-wide notification through the existing authenticated WebSocket. **View plan** opens the saved preset and refreshes the group's plan list. Disconnected members can still find the plan in the group view; these group notifications do not have a missed-notification inbox.
 
+Admins can also invite someone by username. `DirectInvitePanel` on the group page suggests usernames after two characters, sends the invitation and lists the ones waiting, with **Cancel**. The invited user gets an inbox notification; it opens `/group-invitation` (`GroupInvitationScreen`) with **Accept** and **Decline**. Waiting invitations are also listed above the groups in `ReceivedGroupInvitations`, so they can be answered without the notification. Accepting opens the group. Pure helpers are in `api/directInviteText.ts` and tested in `tests/directInvites.test.mjs`.
+
 Group admins can open `/trip-group-edit` from the group page to change the name, description, and photo. The edit form can keep, replace, or remove the existing photo, and saves through a protected backend `PUT` request.
 
 Group photos appear in the group list, detail, creation confirmation, edit form, and invitation preview. The invite preview uses its active invitation token for the photo because the invitee is not a member yet; other views use the member-protected photo endpoint.

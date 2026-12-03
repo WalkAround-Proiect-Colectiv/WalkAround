@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import type { ImagePickerAsset } from 'expo-image-picker';
@@ -13,7 +13,7 @@ const BLUE = '#0065EB';
 const INK = '#202632';
 
 export default function EditTripGroupScreen() {
-  const { session, ready } = useSession();
+  const { session } = useSession();
   const userId = session?.user.id;
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -70,9 +70,6 @@ export default function EditTripGroupScreen() {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [group?.id, group?.pictureUrl]);
-
-  if (!ready) return <View style={styles.center}><ActivityIndicator color={BLUE} /></View>;
-  if (!session) return <Redirect href="/login" />;
 
   function goBack() {
     router.replace(groupId
@@ -136,8 +133,8 @@ export default function EditTripGroupScreen() {
   const currentPicture = group?.pictureUrl && !removePicture && !picture
     ? Platform.OS === 'web'
       ? currentPhotoUri ? { uri: currentPhotoUri } : null
-      : { uri: environment.apiBaseUrl + group.pictureUrl,
-        headers: { Authorization: `Bearer ${session.accessToken}` } }
+      : session ? { uri: environment.apiBaseUrl + group.pictureUrl,
+        headers: { Authorization: `Bearer ${session.accessToken}` } } : null
     : null;
 
   return <View style={styles.screen}>
