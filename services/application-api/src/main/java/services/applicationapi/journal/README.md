@@ -9,6 +9,7 @@ Journal trips belong to one user and are stored independently from saved plannin
 - Manual and changed destinations reuse `CityNameNormalizer` and `DestinationCityValidator`. An unchanged destination from an authorized saved plan or journal trip is already validated and does not make another provider request.
 - Creation and updates require a start on or after the journal's UTC reference day. End must be on or after start; same-day trips are valid. Dates are `LocalDate`, not elapsed hours or UTC timestamps.
 - Import accepts only a source returned by the existing owner-authorized personal-plan lookup. Shared/group plans cannot be imported.
+- The saved-plan lookup returns a complete detached response, including its accommodation filter collections, before the journal service reads the source dates and destination. The journal import itself copies only the selected source fields.
 - The user explicitly chooses `startMode: PLANNED | CUSTOM` and `keepNights: true | false`. PLANNED enforces the saved departure dates; CUSTOM allows any non-past start, including for an expired plan.
 - Keeping nights computes start plus saved nights server-side. Otherwise `endDate` is mandatory. Name, description, and destination may differ from the source; blank source descriptions do not waive the journal's required description.
 - Imports copy values and have no live synchronization with the source. Editing uses normal dates and cannot replace the original source-plan reference.
