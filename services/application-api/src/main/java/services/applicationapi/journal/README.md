@@ -1,6 +1,6 @@
 # Private Journal Trips
 
-Journal trips belong to one user and are stored independently from saved planning presets. Flyway V21 adds `journal_trips` with an owner foreign key, required title/description/location, date-only duration, an optional personal source-plan reference, timestamps, and a creation-request fingerprint. Deleting a source plan clears only the reference; deleting a journal trip does not delete or change its source.
+Journal trips belong to one user and are stored independently from saved planning presets. Flyway V33 adds `journal_trips` with an owner foreign key, required title/description/location, date-only duration, an optional personal source-plan reference, timestamps, and a creation-request fingerprint. V32 is reserved for the group-chat location migration already on main. Deleting a source plan clears only the reference; deleting a journal trip does not delete or change its source.
 
 ## Rules And Reuse
 
@@ -50,6 +50,6 @@ The request UUID is also the new trip's ID. A transaction-level user-row lock se
 
 ## Verification
 
-Use Java 25 and the module wrapper: `./mvnw '-Dtest=Journal*Test' test` (Windows: `mvnw.cmd`). Unit tests cover date boundaries/leap days, private ownership, mandatory fields, catalog validation, import confirmation and duplicate submissions. HTTP security tests use the production security chain. `JournalFlowIntegrationTest` boots the API, applies V21 to disposable PostgreSQL, signs test JWTs, and exercises CRUD, personal-only plan listing/import, expired windows, computed dates, repeat imports, source deletion, and unauthorized access. The existing external destination and image-storage boundaries are mocked, not the database.
+Use Java 25 and the module wrapper: `./mvnw '-Dtest=Journal*Test' test` (Windows: `mvnw.cmd`). Unit tests cover date boundaries/leap days, private ownership, mandatory fields, catalog validation, import confirmation and duplicate submissions. HTTP security tests use the production security chain. `JournalFlowIntegrationTest` boots the API, applies all migrations through V33 to disposable PostgreSQL, signs test JWTs, and exercises CRUD, personal-only plan listing/import, expired windows, computed dates, repeat imports, source deletion, and unauthorized access. The existing external destination and image-storage boundaries are mocked, not the database.
 
 Database tests require Docker and default to `postgres:18`. A cached compatible image can be selected with `-Djournal.test-image=postgis/postgis:17-3.5`. Skips caused by missing Docker must not be reported as passed database verification. No extra production service or scheduler is added.
