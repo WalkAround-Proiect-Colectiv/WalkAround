@@ -3,6 +3,7 @@ package services.applicationapi.tripplan.model;
 import jakarta.persistence.*;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -39,5 +40,9 @@ public class TripPlanGroupMember {
         this.user = user;
         this.role = role;
         this.joinedAt = Instant.now();
+    }
+
+    public void changeRole(GroupRole role) {
+        this.role = java.util.Objects.requireNonNull(role, "Role must not be null");
     }
 }

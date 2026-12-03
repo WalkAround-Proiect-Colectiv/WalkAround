@@ -20,4 +20,12 @@ public interface TripPlanGroupMemberRepository extends Repository<TripPlanGroupM
 
     @Query("select member.user.id from TripPlanGroupMember member where member.group.id = :groupId")
     List<UUID> findUserIdsByGroupId(@Param("groupId") UUID groupId);
+
+    @Query("""
+        select member from TripPlanGroupMember member
+        join fetch member.user
+        where member.group.id = :groupId
+        order by member.joinedAt asc
+        """)
+    List<TripPlanGroupMember> findAllByGroupIdWithUser(@Param("groupId") UUID groupId);
 }
