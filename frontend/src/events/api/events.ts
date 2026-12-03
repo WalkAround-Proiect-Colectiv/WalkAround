@@ -82,7 +82,10 @@ export interface EventDetailsItem {
   ticketLinks: TicketLink[];
 }
 
-export type InterestState = Record<string, never>;
+export interface InterestState {
+  calendarActivityId: string | null;
+  calendarStartsAt: string | null;
+}
 
 export type EnrichmentStatus = 'COMPLETE' | 'BASIC' | 'UNAVAILABLE';
 

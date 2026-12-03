@@ -44,7 +44,8 @@ export default function InterestSection({
       </Pressable>
 
       {interested && (
-        <Pressable accessibilityRole="button" onPress={onOpenCalendar}>
+        <Pressable accessibilityRole="button" disabled={saving}
+          accessibilityState={{ busy: saving }} onPress={onOpenCalendar}>
           <Text style={styles.hint}>Set reminders for this event in Calendar →</Text>
         </Pressable>
       )}

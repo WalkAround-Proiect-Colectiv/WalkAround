@@ -36,7 +36,7 @@ flowchart LR
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/events/nearby?lat=&lng=` | Events for the town containing the position. `locality` is null when the position is not in any town; `stale` is true when an older cached list is served because the source failed. |
-| `GET /api/events/details?localityKey=&eventKey=` | One merged event (`EventDetailsDto`), whether the signed-in user marked it (`interest` is `{}` or `null`), the `enrichment` status (`COMPLETE`, `BASIC`, or `UNAVAILABLE`), and `attribution`. |
+| `GET /api/events/details?localityKey=&eventKey=` | One merged event (`EventDetailsDto`), whether the signed-in user marked it (`interest` or `null`), the `enrichment` status (`COMPLETE`, `BASIC`, or `UNAVAILABLE`), and `attribution`. For a synchronized saved event, `interest.calendarActivityId` and `interest.calendarStartsAt` identify its exact calendar entry. Both are null when an older saved event has not yet been synchronized. |
 | `GET /api/events/interests` | The user's marked events that have not passed. |
 | `PUT /api/events/interests` | Body `{ localityKey, eventKey }`. Marks an event and synchronizes it to the calendar in the same transaction. |
 | `DELETE /api/events/interests/{eventKey}` | Removes a marked event and its calendar entry in the same transaction. |
@@ -74,6 +74,8 @@ List results have dates like `Nov 6, 8:00 PM` or `Feb 11` without a year. The ne
 When an event is marked, `EventInterestService` reuses `EventDetailsEnrichmentService`, so marking an event the user has already opened costs **0** extra searches. If the details request fails, or the provider has no details fixture, the cached list data is saved instead.
 
 Each new or re-marked event is synchronized through `CalendarActivitySync` using the saved interest UUID as a stable source ID. It appears in the calendar as `upcoming_event`. Unmarking removes the corresponding calendar entry. Both writes use the same database transaction, and re-marking does not duplicate calendar entries. Calendar reminders start disabled; users enable in-app or email reminders on the calendar entry. Events saved before this integration are synchronized when they are marked again.
+
+Event details resolve the calendar entry through the owner-scoped `CalendarActivityLookup` interface. The returned calendar ID and saved start instant are used for a direct link to the activity details modal, where reminder settings live. For an older interest without a calendar entry, the frontend repeats the idempotent mark request to synchronize it before opening Calendar.
 
 Provider event data has a start instant but no end instant. An all-day event ends at the next local midnight in `EVENTS_TIME_ZONE`; a timed event uses `EVENTS_CALENDAR_DEFAULT_TIMED_DURATION` (one hour by default). Long title, description and location text is trimmed to the calendar's field limits before synchronization.
 

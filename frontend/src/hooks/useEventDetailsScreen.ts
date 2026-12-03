@@ -189,6 +189,37 @@ export function useEventDetailsScreen() {
     );
   }, [details, localityKey, eventKey, performInterestUpdate]);
 
+  const openCalendarActivity = useCallback(async () => {
+    if (!details?.interest || !localityKey || !eventKey) return;
+
+    setSaving(true);
+    setActionErrorState(null);
+    try {
+      let interest: InterestState | null = details.interest;
+      if (!interest.calendarActivityId || !interest.calendarStartsAt) {
+        await markInterest(details.event.localityKey || localityKey, eventKey);
+        const refreshed = await getEventDetails(localityKey, eventKey);
+        if (!mountedRef.current) return;
+        setFetchState({ targetKey: activeTargetKey, details: refreshed, error: null, notFound: false });
+        interest = refreshed.interest;
+      }
+
+      if (!interest?.calendarActivityId || !interest.calendarStartsAt) {
+        throw new Error('The calendar entry is not available yet. Please try again.');
+      }
+      router.push({ pathname: '/calendar', params: {
+        activityId: interest.calendarActivityId,
+        startsAt: interest.calendarStartsAt,
+      } });
+    } catch (failure) {
+      if (mountedRef.current) {
+        setActionErrorState({ targetKey: requestTargetKey, message: errorMessage(failure) });
+      }
+    } finally {
+      if (mountedRef.current) setSaving(false);
+    }
+  }, [details, localityKey, eventKey, activeTargetKey, requestTargetKey, router]);
+
   const openLink = useCallback(
     async (url: string | null | undefined) => {
       if (!isSafeLink(url)) {
@@ -256,6 +287,7 @@ export function useEventDetailsScreen() {
     error,
     reload,
     toggleInterest,
+    openCalendarActivity,
     openLink,
     navigateBack,
   };

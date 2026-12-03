@@ -34,7 +34,7 @@ public class EventDetailsMapper {
         );
 
         InterestStateDto interestDto = details.interested()
-                ? new InterestStateDto()
+                ? new InterestStateDto(details.calendarActivityId(), details.calendarStartsAt())
                 : null;
 
         return new EventDetailsResponse(

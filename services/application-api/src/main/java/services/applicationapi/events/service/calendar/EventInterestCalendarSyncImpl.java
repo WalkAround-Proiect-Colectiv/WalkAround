@@ -14,7 +14,6 @@ import services.applicationapi.events.model.EventInterest;
 public class EventInterestCalendarSyncImpl implements EventInterestCalendarSync {
 
     private static final Logger log = LoggerFactory.getLogger(EventInterestCalendarSyncImpl.class);
-    private static final String SOURCE = "upcoming_event";
 
     private final CalendarActivitySync calendar;
     private final EventsProperties eventsProperties;

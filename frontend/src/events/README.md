@@ -18,6 +18,7 @@ The list asks for foreground location permission and uses the device position. I
 - The nearby list loads once when the screen opens; **Try again** reloads after an error. The first request for a town can take several seconds because the backend may search the provider; later requests come from its cache.
 - The list shows whatever the backend returns for the town. An empty result shows "No upcoming events near you". A `stale` response shows a note that an older saved list is displayed.
 - The heart on a card marks or unmarks an event. The **Interested** tab reloads when the screen regains focus, so changes made on the details screen appear. Marked events sync to Calendar; reminder preferences are set there.
+- The reminder settings link opens the exact calendar activity and its settings modal through the calendar's `activityId` and `startsAt` route parameters. For an older saved event without a calendar entry, the link synchronizes it first.
 - Ticket and image links are used only when they are `https://` URLs (`isSafeLink` in `format.ts`).
 - The data attribution from the backend is shown under the list.
 

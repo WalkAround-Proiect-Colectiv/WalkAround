@@ -1,6 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { useEventDetailsScreen } from '../../hooks/useEventDetailsScreen';
 import AttributionFooter from '../components/details/AttributionFooter';
@@ -25,7 +24,6 @@ export type EventDetailsScreenViewModel = ReturnType<typeof useEventDetailsScree
 
 export function EventDetailsView({ vm }: { vm: EventDetailsScreenViewModel }) {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const event = vm.event;
 
   return (
@@ -104,7 +102,7 @@ export function EventDetailsView({ vm }: { vm: EventDetailsScreenViewModel }) {
             interest={vm.interest}
             saving={vm.saving}
             onToggleInterest={vm.toggleInterest}
-            onOpenCalendar={() => router.push('/calendar')}
+            onOpenCalendar={vm.openCalendarActivity}
           />
 
           <AttributionFooter attribution={vm.attribution} />

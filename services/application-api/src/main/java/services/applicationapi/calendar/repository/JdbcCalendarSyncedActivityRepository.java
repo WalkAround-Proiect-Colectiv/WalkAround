@@ -82,6 +82,17 @@ public class JdbcCalendarSyncedActivityRepository implements CalendarSyncedActiv
     }
 
     @Override
+    public Optional<CalendarSyncedActivity> findByIdentity(UUID userId, String source, String sourceActivityId) {
+        return jdbc.query("""
+                SELECT id, user_id, source, source_activity_id, title, description, location,
+                       starts_at, ends_at, all_day, notify_in_app, notify_email
+                FROM calendar_synced_activities
+                WHERE user_id = :userId AND source = :source AND source_activity_id = :sourceActivityId
+                """, Map.of("userId", userId, "source", source, "sourceActivityId", sourceActivityId), rowMapper())
+                .stream().findFirst();
+    }
+
+    @Override
     public List<CalendarSyncedActivity> findOverlapping(UUID userId, Instant from, Instant until) {
         return jdbc.query("""
                 SELECT id, user_id, source, source_activity_id, title, description, location,

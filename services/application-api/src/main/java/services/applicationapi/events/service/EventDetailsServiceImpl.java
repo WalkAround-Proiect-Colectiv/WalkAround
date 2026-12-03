@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import services.applicationapi.calendar.model.CalendarSyncedActivity;
+import services.applicationapi.calendar.service.CalendarActivityLookup;
 import services.applicationapi.events.configurations.EventsProperties;
 import services.applicationapi.events.dto.EnrichmentStatus;
 import services.applicationapi.events.model.CachedEvent;
@@ -16,6 +18,7 @@ import services.applicationapi.events.model.EventInterest;
 import services.applicationapi.events.model.EventVenue;
 import services.applicationapi.events.model.TicketLink;
 import services.applicationapi.events.service.EventDetailsEnrichmentService.EnrichmentResult;
+import services.applicationapi.events.service.calendar.EventInterestCalendarSync;
 import services.applicationapi.events.service.exceptions.EventNotFoundException;
 import services.applicationapi.events.service.locality.EventCoordinatesResolver;
 import services.applicationapi.events.service.source.RawEventDetails;
@@ -27,6 +30,7 @@ public class EventDetailsServiceImpl implements EventDetailsService {
     private final EventInterestService interestService;
     private final EventDetailsEnrichmentService enrichmentService;
     private final EventCoordinatesResolver coordinatesResolver;
+    private final CalendarActivityLookup calendarActivities;
     private final EventsProperties properties;
     private final Clock clock;
 
@@ -35,6 +39,7 @@ public class EventDetailsServiceImpl implements EventDetailsService {
             EventInterestService interestService,
             EventDetailsEnrichmentService enrichmentService,
             EventCoordinatesResolver coordinatesResolver,
+            CalendarActivityLookup calendarActivities,
             EventsProperties properties,
             Clock eventsClock
     ) {
@@ -42,6 +47,7 @@ public class EventDetailsServiceImpl implements EventDetailsService {
         this.interestService = interestService;
         this.enrichmentService = enrichmentService;
         this.coordinatesResolver = coordinatesResolver;
+        this.calendarActivities = calendarActivities;
         this.properties = properties;
         this.clock = eventsClock;
     }
@@ -175,6 +181,8 @@ public class EventDetailsServiceImpl implements EventDetailsService {
 
         boolean past = EventListBuilder.isPast(startsAt, allDay, now, properties.timeZone());
         EnrichmentStatus status = enrichmentResult.status();
+        CalendarSyncedActivity calendarActivity = interest == null ? null : calendarActivities.find(
+                userId, EventInterestCalendarSync.SOURCE, interest.getId().toString()).orElse(null);
 
         return new EventDetails(
                 eventKey,
@@ -193,6 +201,8 @@ public class EventDetailsServiceImpl implements EventDetailsService {
                 eventUrl,
                 mapUrl,
                 mergedTickets,
+                calendarActivity == null ? null : calendarActivity.id(),
+                calendarActivity == null ? null : calendarActivity.startsAt(),
                 interest != null,
                 status
         );
