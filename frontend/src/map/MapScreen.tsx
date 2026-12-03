@@ -264,7 +264,7 @@ export default function MapScreen() {
   const [mapLayout, setMapLayout] = useState<{ width: number; height: number } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [poiFilter, setPoiFilter] = useState<PoiFilter>('all');
+  const [poiFilter, setPoiFilter] = useState<PoiFilter[]>([]);
   const [eventType, setEventType] = useState<EventTypeFilter>('all');
   const [poiDetailsHeight, setPoiDetailsHeight] = useState(0);
   const [policeOpen, setPoliceOpen] = useState(false);
@@ -1273,7 +1273,7 @@ export default function MapScreen() {
         )}
         {menuOpen && !pickingForGroup && <View style={styles.menuPanel}>
           <Pressable accessibilityRole="button" onPress={() => { setMenuOpen(false); setFiltersOpen(true); }} style={styles.menuItem}>
-            <SlidersHorizontal size={20} color="#0065EB" /><Text style={styles.menuItemText}>Map filters{poiFilter !== 'all' || eventType !== 'all' ? ' • Active' : ''}</Text>
+            <SlidersHorizontal size={20} color="#0065EB" /><Text style={styles.menuItemText}>Map filters{poiFilter.length > 0 || eventType !== 'all' ? ' • Active' : ''}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={() => { setMenuOpen(false); setPoliceOpen(false); }} style={styles.menuItem}>
             <Compass size={20} color="#0065EB" /><Text style={styles.menuItemText}>Explore map</Text>
@@ -1541,6 +1541,7 @@ export default function MapScreen() {
               {selectedPoliceDistance !== undefined && <Text style={styles.poiMetadata}>
                 {policeDistance(selectedPoliceDistance)} straight-line from your searched position
               </Text>}
+              <PoiDetails key={`details:${selectedPoi.id}`} poiId={selectedPoi.id} />
               {!!selectedPoi.sources && <Text style={styles.poiMetadata}>{selectedPoi.sources}</Text>}
               {!!selectedPoi.attribution && <Text style={styles.poiMetadata}>{selectedPoi.attribution}</Text>}
               {!!selectedPoi.licenses && <Text style={styles.poiMetadata}>{selectedPoi.licenses}</Text>}
