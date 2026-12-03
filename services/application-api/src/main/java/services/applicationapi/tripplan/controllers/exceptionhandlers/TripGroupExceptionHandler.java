@@ -15,19 +15,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import services.applicationapi.tripplan.controllers.TripGroupController;
-import services.applicationapi.tripplan.service.exceptions.InvalidTripGroupException;
-import services.applicationapi.tripplan.service.exceptions.InvalidTripPlanException;
-import services.applicationapi.tripplan.service.exceptions.InvalidFlightSearchException;
-import services.applicationapi.tripplan.service.exceptions.InvalidCitySelectionException;
-import services.applicationapi.tripplan.service.exceptions.AmbiguousCitySelectionException;
-import services.applicationapi.tripplan.service.exceptions.FlightSearchUnavailableException;
-import services.applicationapi.tripplan.service.exceptions.CitySearchUnavailableException;
-import services.applicationapi.tripplan.service.exceptions.TripPlanNotFoundException;
-import services.applicationapi.tripplan.service.exceptions.TripGroupForbiddenException;
-import services.applicationapi.tripplan.service.exceptions.TripGroupInviteLimitException;
-import services.applicationapi.tripplan.service.exceptions.TripGroupInviteNotFoundException;
-import services.applicationapi.tripplan.service.exceptions.TripGroupNotFoundException;
-import services.applicationapi.tripplan.service.exceptions.TripPlanAuthenticationException;
+import services.applicationapi.tripplan.service.exceptions.*;
 
 @RestControllerAdvice(assignableTypes = TripGroupController.class)
 public class TripGroupExceptionHandler {
@@ -96,6 +84,11 @@ public class TripGroupExceptionHandler {
     @ExceptionHandler(TripGroupInviteLimitException.class)
     ResponseEntity<ProblemDetail> inviteLimit(TripGroupInviteLimitException exception) {
         return problem(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler(TripGroupMemberNotFoundException.class)
+    ResponseEntity<ProblemDetail> memberNotFound() {
+        return problem(HttpStatus.NOT_FOUND, "Member was not found");
     }
 
     @ExceptionHandler(Exception.class)
