@@ -16,6 +16,8 @@
 
 `GroupChatDocumentCard` displays a file icon, the original file name, its formatted size, and an optional caption. A secure download action fetches a signed, short-lived ImageKit URL via getGroupChatDocumentUrl, redirecting the user's browser or device handler to safely retrieve the file. It isolates storage concerns, never exposing the backend provider's private details.
 
+`GroupChatLocationCard` renders a map pin, the shared location's title, optional description, and coordinates. Pressing the card navigates the user to the app's main map (`/map`), transferring the location data via an exported in-memory state object (`mapRedirectState`). This approach automatically centers and zooms the map on the shared point and opens its details panel without cluttering the URL with query parameters.
+
 `GroupPicture` displays member-protected group photos in the group list, group detail, and creation confirmation, and token-protected photos in invitation previews. It uses the authenticated API client, displays a rounded fallback icon while loading or if no photo is available, and releases browser object URLs on unmount. The edit form also previews the current protected photo and any newly selected local image.
 
 `TrainTicketCard` renders the total price, both journey departures, optional Omio carrier logo, stations, cities, legs, transfer waits and resolved stop names, availability, and split-ticket status. Missing transfer locations are hidden. Its Omio searches include train mode, route, EUR currency, and travel dates; round trips use one link and two one-way itineraries use separate links. These searches do not select the exact fare or book a ticket.

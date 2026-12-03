@@ -6,6 +6,10 @@ The search field below the map accepts `latitude, longitude` coordinates or a pl
 
 POI and coordinate interaction uses two platform gestures: native and web support a long press, while web also supports a single click. The target check uses the 15-meter physical radius around the gesture, converts it to screen pixels using the current zoom and latitude, and clamps the hit area to 8–24 px. A hit places or selects a POI pin. When several POIs match the same area, the detail panel exposes Previous/Next buttons and an `n/m` counter to cycle through the nearby cluster. If no POI is close enough, the gesture falls back to a coordinate-only selection named "Selected location". Double-click/double-tap can place the marker directly, and the X control is the explicit marker-removal action.
 
+## Shared location redirect
+
+When a user taps a shared location card in the group chat, the app stores the coordinates, title, and description in an exported in-memory `mapRedirectState` and navigates to `/map` with a clean URL. This approach prevents infinite recentering loops if the user reloads the page. Upon mounting, `MapScreen` consumes and clears this state, automatically zooming to the shared coordinates. It suppresses the initial device auto-localization to prevent pulling the user away from the shared point. If the shared location has a valid name, the map triggers a background POI lookup to open the rich details panel (with photos and routing); otherwise, it falls back to a simplified pinned location panel.
+
 ## Route location names
 
 The trip-planning and saved-routes interfaces use the Application API's public reverse-geocoding endpoint:

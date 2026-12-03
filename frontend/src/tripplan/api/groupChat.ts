@@ -14,11 +14,12 @@ export interface GroupChatMessage {
   senderName: string;
   body: string;
   createdAt: string;
-  messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'DOCUMENT' | 'VIDEO';
+  messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'DOCUMENT' | 'VIDEO' | 'LOCATION';
   document?: { fileName: string; contentType: string; sizeBytes: number } | null;
   poll: GroupChatPoll | null;
   image: GroupChatImage | null;
   video: GroupChatVideo | null;
+  location?: GroupChatLocation | null;
   replyTo?: GroupChatReply | null;
 }
 
@@ -31,6 +32,13 @@ export interface GroupChatImage {
 export interface GroupChatVideo {
   url: string;
   durationSeconds: number;
+}
+
+export interface GroupChatLocation {
+  latitude: number;
+  longitude: number;
+  title: string;
+  description: string;
 }
 
 export interface GroupChatPoll {
@@ -157,6 +165,16 @@ export function getGroupChatDocumentUrl(groupId: string, messageId: string): Pro
   return chatRequest(`${chatPath(groupId)}/messages/${encodeURIComponent(messageId)}/document-url`);
 }
 
+export function sendGroupChatLocation(groupId: string, messageId: string,
+                                      body: string, location: GroupChatLocation,
+                                      replyTo?: GroupChatReply | null): Promise<GroupChatMessage> {
+  return chatRequest(`${chatPath(groupId)}/messages/locations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messageId, body, messageType: 'LOCATION', location, ...replyRequest(replyTo) }),
+  });
+}
+
 export function voteInGroupChatPoll(groupId: string, messageId: string,
                                     optionId: string): Promise<GroupChatMessage> {
   return chatRequest(`${chatPath(groupId)}/messages/${encodeURIComponent(messageId)}/votes`, {
@@ -179,4 +197,17 @@ export function getGroupChatEvents(groupId: string, afterEventSequence: number,
                                    limit: number): Promise<GroupChatEvent[]> {
   const query = new URLSearchParams({ afterEventSequence: String(afterEventSequence), limit: String(limit) });
   return chatRequest(`${chatPath(groupId)}/events?${query.toString()}`);
+}
+
+export type GroupChatMediaType = 'IMAGE' | 'VIDEO' | 'DOCUMENT';
+export interface GroupChatMediaPage {
+  items: GroupChatMessage[];
+  nextBeforeSequence: number | null;
+}
+
+export function getGroupChatMedia(groupId: string, type: GroupChatMediaType,
+                                  beforeSequence?: number): Promise<GroupChatMediaPage> {
+  const query = new URLSearchParams({ type, limit: '24' });
+  if (beforeSequence !== undefined) query.set('beforeSequence', String(beforeSequence));
+  return chatRequest(`${chatPath(groupId)}/media?${query}`);
 }
