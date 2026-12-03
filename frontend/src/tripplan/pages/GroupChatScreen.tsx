@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ComponentRef } from 'react'
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, FileText, ImagePlus, ListChecks, MessageCircle, Plus, Reply, Send, Smile, X, Video, MapPin, Navigation } from 'lucide-react-native';
+import { ArrowLeft, FileText, FolderOpen, ImagePlus, ListChecks, MessageCircle, Plus, Reply, Send, Smile, X, Video, MapPin, Navigation } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import GroupChatDocumentCard, { documentSize } from '../components/GroupChatDocumentCard';
