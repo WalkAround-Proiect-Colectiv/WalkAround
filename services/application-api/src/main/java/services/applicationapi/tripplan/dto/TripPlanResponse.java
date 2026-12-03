@@ -8,6 +8,7 @@ import java.util.UUID;
 import services.applicationapi.tripplan.model.AccommodationAmenity;
 import services.applicationapi.tripplan.model.AccommodationGuestRating;
 import services.applicationapi.tripplan.model.AccommodationPropertyType;
+import services.applicationapi.tripplan.model.AccommodationSortOrder;
 
 public record TripPlanResponse(
         UUID id,
@@ -30,6 +31,7 @@ public record TripPlanResponse(
         Set<AccommodationPropertyType> accommodationPropertyTypes,
         AccommodationGuestRating accommodationMinimumGuestRating,
         Set<AccommodationAmenity> accommodationAmenities,
+        AccommodationSortOrder accommodationSortOrder,
         boolean current,
         Instant createdAt
 ) {

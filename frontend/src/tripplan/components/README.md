@@ -41,6 +41,8 @@ Accommodation cards label their prices with the selected adult count. The count 
 
 `AccommodationGuestRatingPicker` offers no minimum, 3.5+, 4.0+, and 4.5+ as compact mobile choices. Changing the threshold clears older offers and marks the saved preset as changed. The backend applies the threshold together with selected hotel types and verifies the returned rating.
 
+`AccommodationSortOrderPicker` lets the user order stays by lowest total price, highest guest rating, or most reviews. Its choice is sent with the other filters and restored from personal or group presets. Changing it clears older offers and the saved-plan confirmation.
+
 `PlaceRecommendationCard` renders all place categories with an optional image, category, rating, review count, address, description, and external links. It shows a map action only for a Google Maps search URL and allows a separate HTTPS place website without credentials or an API key query parameter. Missing optional fields are hidden; image load failures leave the text card usable.
 
 `SafetyInformationCard` shows a compact advisory level and nearby report counts first, then expands to country advisory sources, alert and conflict details, the city-center radius, incomplete-list notices, and explicit empty states. This keeps the trip form reachable on a phone. Source links are opened only over HTTPS without embedded credentials or an API key query parameter. The card receives loading, error, and result state from the page; it never starts a provider request by itself.

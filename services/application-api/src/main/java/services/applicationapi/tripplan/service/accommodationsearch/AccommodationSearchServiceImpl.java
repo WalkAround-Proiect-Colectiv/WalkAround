@@ -14,6 +14,7 @@ import services.applicationapi.tripplan.configurations.AccommodationSearchProper
 import services.applicationapi.tripplan.dto.AccommodationBookingOptionResponse;
 import services.applicationapi.tripplan.dto.AccommodationOfferResponse;
 import services.applicationapi.tripplan.dto.AccommodationSearchRequest;
+import services.applicationapi.tripplan.model.AccommodationSortOrder;
 import services.applicationapi.tripplan.service.accommodationsearch.AccommodationSearchProvider.AccommodationDetails;
 import services.applicationapi.tripplan.service.accommodationsearch.AccommodationSearchProvider.AccommodationOffer;
 import services.applicationapi.tripplan.service.exceptions.InvalidAccommodationSearchException;
@@ -63,11 +64,18 @@ public class AccommodationSearchServiceImpl implements AccommodationSearchServic
         String destination = validatedCity.name() + ", " + validatedCity.countryName();
 
         List<AccommodationOffer> candidates = provider.search(destination, checkInDate, checkOutDate,
-                        request.adults(), request.propertyTypes(), request.minimumGuestRating(), request.amenities())
+                        request.adults(), request.propertyTypes(), request.minimumGuestRating(),
+                        request.amenities(), request.sortOrder())
                 .stream()
                 .filter(offer -> offer.totalPrice().compareTo(request.budget()) <= 0)
                 .filter(offer -> offer.propertyToken() != null && !offer.propertyToken().isBlank())
-                .sorted(Comparator.comparing(AccommodationOffer::totalPrice))
+                .toList();
+        if (request.sortOrder() == AccommodationSortOrder.LOWEST_PRICE) {
+            candidates = candidates.stream()
+                    .sorted(Comparator.comparing(AccommodationOffer::totalPrice))
+                    .toList();
+        }
+        candidates = candidates.stream()
                 .limit(properties.accommodationSearchMaxResults())
                 .toList();
 
@@ -123,12 +131,21 @@ public class AccommodationSearchServiceImpl implements AccommodationSearchServic
             ));
         }
 
+        Comparator<AccommodationOfferResponse> responseOrder = switch (request.sortOrder()) {
+            case LOWEST_PRICE -> Comparator.comparing(AccommodationOfferResponse::totalPrice);
+            case HIGHEST_RATING -> Comparator.comparing(AccommodationOfferResponse::overallRating,
+                            Comparator.nullsLast(Comparator.reverseOrder()))
+                    .thenComparing(AccommodationOfferResponse::totalPrice);
+            case MOST_REVIEWED -> Comparator.comparing(AccommodationOfferResponse::reviews,
+                            Comparator.nullsLast(Comparator.reverseOrder()))
+                    .thenComparing(AccommodationOfferResponse::totalPrice);
+        };
         List<AccommodationOfferResponse> sorted = offers.stream()
-                .sorted(Comparator.comparing(AccommodationOfferResponse::totalPrice))
+                .sorted(responseOrder)
                 .toList();
 
-        log.debug("Enriched {} affordable accommodation offers with {} property detail requests",
-                sorted.size(), candidates.size());
+        log.debug("Enriched {} affordable accommodation offers with {} property detail requests (sort={})",
+                sorted.size(), candidates.size(), request.sortOrder());
         return sorted;
     }
 }

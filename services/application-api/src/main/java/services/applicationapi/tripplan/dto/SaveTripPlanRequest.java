@@ -14,6 +14,7 @@ import java.util.Set;
 import services.applicationapi.tripplan.model.AccommodationAmenity;
 import services.applicationapi.tripplan.model.AccommodationGuestRating;
 import services.applicationapi.tripplan.model.AccommodationPropertyType;
+import services.applicationapi.tripplan.model.AccommodationSortOrder;
 
 public record SaveTripPlanRequest(
         @NotBlank @Size(max = 120) String title,
@@ -33,9 +34,11 @@ public record SaveTripPlanRequest(
         @Min(1) @Max(9) Integer adults,
         @Size(max = 13) Set<@NotNull AccommodationPropertyType> accommodationPropertyTypes,
         AccommodationGuestRating accommodationMinimumGuestRating,
-        @Size(max = 19) Set<@NotNull AccommodationAmenity> accommodationAmenities
+        @Size(max = 19) Set<@NotNull AccommodationAmenity> accommodationAmenities,
+        AccommodationSortOrder accommodationSortOrder
 ) {
     public SaveTripPlanRequest {
         if (adults == null) adults = 1;
+        if (accommodationSortOrder == null) accommodationSortOrder = AccommodationSortOrder.LOWEST_PRICE;
     }
 }

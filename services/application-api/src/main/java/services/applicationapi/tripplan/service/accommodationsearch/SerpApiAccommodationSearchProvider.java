@@ -23,6 +23,7 @@ import services.applicationapi.tripplan.configurations.AccommodationSearchProper
 import services.applicationapi.tripplan.model.AccommodationAmenity;
 import services.applicationapi.tripplan.model.AccommodationGuestRating;
 import services.applicationapi.tripplan.model.AccommodationPropertyType;
+import services.applicationapi.tripplan.model.AccommodationSortOrder;
 import services.applicationapi.tripplan.service.exceptions.AccommodationSearchUnavailableException;
 
 @Component
@@ -51,7 +52,8 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
                                             LocalDate checkOutDate, int adults,
                                             Set<AccommodationPropertyType> propertyTypes,
                                             AccommodationGuestRating minimumGuestRating,
-                                            Set<AccommodationAmenity> amenities) {
+                                            Set<AccommodationAmenity> amenities,
+                                            AccommodationSortOrder sortOrder) {
         SerpApiResponse response;
 
         try {
@@ -63,7 +65,7 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
                             .queryParam("check_out_date", checkOutDate)
                             .queryParam("currency", "EUR")
                             .queryParam("adults", adults)
-                            .queryParam("sort_by", 3)
+                            .queryParam("sort_by", sortCode(sortOrder))
                             .queryParamIfPresent("property_types", Optional.ofNullable(propertyTypes)
                                     .filter(types -> !types.isEmpty())
                                     .map(types -> types.stream()
@@ -166,6 +168,14 @@ public class SerpApiAccommodationSearchProvider implements AccommodationSearchPr
             case ALL_INCLUSIVE_AVAILABLE -> 52;
             case WHEELCHAIR_ACCESSIBLE -> 53;
             case EV_CHARGER -> 61;
+        };
+    }
+
+    private int sortCode(AccommodationSortOrder sortOrder) {
+        return switch (sortOrder) {
+            case LOWEST_PRICE -> 3;
+            case HIGHEST_RATING -> 8;
+            case MOST_REVIEWED -> 13;
         };
     }
 

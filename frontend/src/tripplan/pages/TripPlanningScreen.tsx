@@ -15,6 +15,7 @@ import AccommodationOfferCard from '../components/AccommodationOfferCard';
 import AccommodationPropertyTypePicker from '../components/AccommodationPropertyTypePicker';
 import AccommodationGuestRatingPicker from '../components/AccommodationGuestRatingPicker';
 import AccommodationAmenityPicker from '../components/AccommodationAmenityPicker';
+import AccommodationSortOrderPicker from '../components/AccommodationSortOrderPicker';
 import PlaceRecommendationCard from '../components/PlaceRecommendationCard';
 import SafetyInformationCard from '../components/SafetyInformationCard';
 import CountryHotlinesCard from '../components/CountryHotlinesCard';
@@ -26,8 +27,8 @@ import {
   getCityAirports, getCityNews, getCountryHotlines, getDestinationSafety, getDestinationWeather,
   getHistoricalWeather, getPlaceRecommendations, saveTripPlan,
   searchAccommodations, searchBuses, searchCities, searchFlights, searchTrains,
-  type AccommodationAmenity, type AccommodationGuestRating, type AccommodationOffer, type AccommodationPropertyType,
-  type Airport, type BusItinerary,
+  type AccommodationAmenity, type AccommodationGuestRating, type AccommodationOffer,
+  type AccommodationPropertyType, type AccommodationSortOrder, type Airport, type BusItinerary,
   type CitySuggestion, type FlightItinerary, type FlightSegment,
   type CountryHotlines, type DestinationSafety, type DestinationWeather, type HistoricalWeather,
   type NewsArticle,
@@ -393,6 +394,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
   const [accommodationPropertyTypes, setAccommodationPropertyTypes] = useState<AccommodationPropertyType[]>([]);
   const [accommodationMinimumGuestRating, setAccommodationMinimumGuestRating] = useState<AccommodationGuestRating | null>(null);
   const [accommodationAmenities, setAccommodationAmenities] = useState<AccommodationAmenity[]>([]);
+  const [accommodationSortOrder, setAccommodationSortOrder] = useState<AccommodationSortOrder>('LOWEST_PRICE');
   const [accommodations, setAccommodations] = useState<AccommodationOffer[] | null>(null);
   const [accommodationBusy, setAccommodationBusy] = useState(false);
   const [accommodationError, setAccommodationError] = useState<string | null>(null);
@@ -453,6 +455,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
     setAccommodationPropertyTypes(initialPlan.accommodationPropertyTypes ?? []);
     setAccommodationMinimumGuestRating(initialPlan.accommodationMinimumGuestRating ?? null);
     setAccommodationAmenities(initialPlan.accommodationAmenities ?? []);
+    setAccommodationSortOrder(initialPlan.accommodationSortOrder ?? 'LOWEST_PRICE');
     setFromDate(initialPlan.departureFrom.slice(0, 10));
     setFromTime(initialPlan.departureFrom.slice(11, 16));
     setUntilDate(initialPlan.departureUntil.slice(0, 10));
@@ -837,6 +840,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
         propertyTypes: accommodationPropertyTypes,
         minimumGuestRating: accommodationMinimumGuestRating,
         amenities: accommodationAmenities,
+        sortOrder: accommodationSortOrder,
       });
       if (accommodationRequestId.current === id) setAccommodations(results);
     } catch (reason) {
@@ -916,6 +920,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
         accommodationPropertyTypes,
         accommodationMinimumGuestRating,
         accommodationAmenities,
+        accommodationSortOrder,
         adults: people,
       }, group?.id);
       setHasSavedBefore(true);
@@ -1267,6 +1272,12 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
           }} />
           <AccommodationAmenityPicker value={accommodationAmenities} onChange={(value) => {
             setAccommodationAmenities(value);
+            clearAccommodations();
+            clearSavedPlan();
+          }} />
+          <AccommodationSortOrderPicker value={accommodationSortOrder} onChange={(value) => {
+            if (value === accommodationSortOrder) return;
+            setAccommodationSortOrder(value);
             clearAccommodations();
             clearSavedPlan();
           }} />

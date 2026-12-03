@@ -107,6 +107,10 @@ public class TripPlan {
     @Column(name = "amenity", nullable = false, length = 32)
     private Set<AccommodationAmenity> accommodationAmenities;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "accommodation_sort_order", nullable = false, length = 16)
+    private AccommodationSortOrder accommodationSortOrder;
+
     @Column(nullable = false)
     private Instant createdAt;
 
@@ -132,6 +136,7 @@ public class TripPlan {
             Set<AccommodationPropertyType> accommodationPropertyTypes,
             AccommodationGuestRating accommodationMinimumGuestRating,
             Set<AccommodationAmenity> accommodationAmenities,
+            AccommodationSortOrder accommodationSortOrder,
             boolean current
     ) {
         this.id = UUID.randomUUID();
@@ -159,6 +164,8 @@ public class TripPlan {
         this.accommodationMinimumGuestRating = accommodationMinimumGuestRating;
         this.accommodationAmenities = accommodationAmenities == null
                 ? new HashSet<>() : new HashSet<>(accommodationAmenities);
+        this.accommodationSortOrder = accommodationSortOrder == null
+                ? AccommodationSortOrder.LOWEST_PRICE : accommodationSortOrder;
         this.createdAt = Instant.now();
     }
 

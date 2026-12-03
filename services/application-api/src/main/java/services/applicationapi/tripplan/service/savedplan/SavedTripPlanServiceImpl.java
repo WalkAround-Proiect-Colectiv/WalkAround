@@ -165,6 +165,7 @@ public class SavedTripPlanServiceImpl implements SavedTripPlanService {
                 request.accommodationPropertyTypes(),
                 request.accommodationMinimumGuestRating(),
                 request.accommodationAmenities(),
+                request.accommodationSortOrder(),
                 current
         );
 
@@ -323,6 +324,7 @@ public class SavedTripPlanServiceImpl implements SavedTripPlanService {
                 plan.getAccommodationPropertyTypes(),
                 plan.getAccommodationMinimumGuestRating(),
                 plan.getAccommodationAmenities(),
+                plan.getAccommodationSortOrder(),
                 plan.isCurrent(),
                 plan.getCreatedAt()
         );
