@@ -10,7 +10,7 @@ import TripPlanningScreen from './TripPlanningScreen';
 import GroupChatScreen from './GroupChatScreen';
 import {
   createGroupInvite, getTripGroup, GroupRole, listGroupInvites, listGroupPlans, listTripGroups,
-  makeGroupPlanCurrent, revokeGroupInvite,
+  makeGroupPlanCurrent, revokeGroupInvite, assignGroupMemberRole, listGroupMembers, type TripGroupMember,
   type CreatedTripGroup, type TripGroupInvite, type TripGroupInviteSummary,
 } from '../api/tripGroups';
 import type { SavedTripPlan } from '../api/tripPlanning';
@@ -46,6 +46,8 @@ export default function TripGroupsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const planRequestId = useRef(0);
+  const [groupMembers, setGroupMembers] = useState<TripGroupMember[]>([]);
+  const [promotingUserId, setPromotingUserId] = useState<string | null>(null);
 
   async function reloadPlans(targetGroupId: string) {
     const requestId = ++planRequestId.current;
@@ -66,31 +68,35 @@ export default function TripGroupsScreen() {
   useEffect(() => {
     const requestId = ++planRequestId.current;
     if (!session || !groupId) {
-      setSelected(null);
-      setInvitations([]);
-      setPlans([]);
-      setNewInvite(null);
-      setBusy(false);
-      return;
-    }
-    let active = true;
-    setBusy(true);
-    setError(null);
-    setSelected(null);
-    setInvitations([]);
-    setPlans([]);
-    setNewInvite(null);
+          setSelected(null);
+          setInvitations([]);
+          setPlans([]);
+          setGroupMembers([]);
+          setNewInvite(null);
+          setBusy(false);
+          return;
+        }
+        let active = true;
+        setBusy(true);
+        setError(null);
+        setSelected(null);
+        setInvitations([]);
+        setPlans([]);
+        setGroupMembers([]);
+        setNewInvite(null);
     void getTripGroup(groupId)
       .then(async (group) => {
         if (!active) return;
         setSelected(group);
-        const [foundPlans, foundInvites] = await Promise.all([
+        const [foundPlans, foundInvites, foundMembers] = await Promise.all([
           listGroupPlans(groupId),
           group.memberRole === GroupRole.ADMIN ? listGroupInvites(groupId) : Promise.resolve([]),
+          listGroupMembers(groupId),
         ]);
         if (active) {
           if (requestId === planRequestId.current) setPlans(foundPlans);
           setInvitations(foundInvites);
+          setGroupMembers(foundMembers);
         }
       })
       .catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : 'Could not load group.'); })
@@ -124,6 +130,26 @@ export default function TripGroupsScreen() {
       setError(reason instanceof Error ? reason.message : 'Could not create an invitation.');
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function promoteToAdmin(memberUserId: string) {
+    if (!groupId || promotingUserId) return;
+    setPromotingUserId(memberUserId);
+    setError(null);
+    setNotice(null);
+    try {
+      await assignGroupMemberRole(groupId, memberUserId, GroupRole.ADMIN);
+      setGroupMembers((current) =>
+        current.map((member) =>
+          member.userId === memberUserId ? { ...member, role: GroupRole.ADMIN } : member,
+        ),
+      );
+      setNotice('Member is now an admin.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not update member role.');
+    } finally {
+      setPromotingUserId(null);
     }
   }
 
@@ -282,6 +308,35 @@ export default function TripGroupsScreen() {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Your role</Text>
           <Text style={styles.body}>{selected.memberRole === GroupRole.ADMIN ? 'Admin' : 'Member'}</Text>
+        </View>
+        <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Members ({groupMembers.length})</Text>
+          {groupMembers.map((member) => {
+            const isSelf = member.userId === session.user.id;
+            return (
+              <View key={member.userId} style={styles.invitationRow}>
+                <View style={styles.groupText}>
+                  <Text style={styles.body}>
+                    {member.displayName}{isSelf ? ' (You)' : ''}
+                  </Text>
+                  <Text style={styles.hint}>
+                    {member.role === GroupRole.ADMIN ? 'Admin' : 'Member'}
+                  </Text>
+                </View>
+                {selected.memberRole === GroupRole.ADMIN && member.role === GroupRole.MEMBER && (
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={Boolean(promotingUserId)}
+                    onPress={() => { void promoteToAdmin(member.userId); }}
+                  >
+                    <Text style={styles.editText}>
+                      {promotingUserId === member.userId ? 'Updating…' : 'Make admin'}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            );
+          })}
         </View>
         {selected.memberRole === GroupRole.ADMIN && <Pressable accessibilityRole="button"
           onPress={() => router.push({ pathname: '/trip-group-edit', params: { groupId: selected.id } })}
