@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import services.applicationapi.calendar.configurations.CalendarReminderProperties;
@@ -24,7 +25,7 @@ public class CalendarReminderSchedulerImpl implements CalendarReminderScheduler 
     private final Clock clock;
 
     public CalendarReminderSchedulerImpl(CalendarReminderRepository repository, CalendarEmailOutboxRepository emailOutbox,
-            CalendarReminderProperties properties, Clock clock) {
+            CalendarReminderProperties properties, @Qualifier("calendarClock") Clock clock) {
         this.repository = repository;
         this.emailOutbox = emailOutbox;
         this.properties = properties;
