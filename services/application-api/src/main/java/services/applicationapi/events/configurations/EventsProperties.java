@@ -32,8 +32,6 @@ public record EventsProperties(
         @DefaultValue("https://nominatim.openstreetmap.org") URI nominatimBaseUrl,
         @DefaultValue("PT5S") Duration nominatimTimeout,
         @DefaultValue("WalkAround-university-project/1.0 (upcoming events)") String nominatimUserAgent,
-        @DefaultValue("true") boolean remindersEnabled,
-        @DefaultValue("event-reminders-topic") String reminderTopic,
         @DefaultValue("true") boolean detailsEnabled,
         @DefaultValue("P7D") Duration detailsCacheTtl,
         @DefaultValue("PT1H") Duration detailsFailureTtl,
@@ -56,9 +54,7 @@ public record EventsProperties(
             ZoneId timeZone,
             URI nominatimBaseUrl,
             Duration nominatimTimeout,
-            String nominatimUserAgent,
-            boolean remindersEnabled,
-            String reminderTopic
+            String nominatimUserAgent
     ) {
         this(
                 provider,
@@ -70,8 +66,6 @@ public record EventsProperties(
                 nominatimBaseUrl,
                 nominatimTimeout,
                 nominatimUserAgent,
-                remindersEnabled,
-                reminderTopic,
                 true,
                 Duration.ofDays(7),
                 Duration.ofHours(1),

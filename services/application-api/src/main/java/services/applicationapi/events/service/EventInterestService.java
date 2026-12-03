@@ -14,6 +14,7 @@ import services.applicationapi.events.model.EventInterest;
 import services.applicationapi.events.model.EventSnapshot;
 import services.applicationapi.events.model.TicketLink;
 import services.applicationapi.events.repository.EventInterestRepository;
+import services.applicationapi.events.service.calendar.EventInterestCalendarSync;
 import services.applicationapi.events.service.exceptions.EventNotFoundException;
 import services.applicationapi.events.service.exceptions.EventsAuthenticationException;
 import services.applicationapi.events.service.exceptions.InvalidEventRequestException;
@@ -22,9 +23,9 @@ import services.applicationapi.user.model.User;
 import services.applicationapi.user.repository.UserRepository;
 
 /**
- * Events a user marked as interesting, and their reminders.
+ * Events a user marked as interesting.
  *
- * <p>Marking an event copies it into {@code event_interests}. Extra details come from
+ * <p>Marking an event copies it into {@code event_interests} and synchronizes its calendar entry. Extra details come from
  * {@link EventDetailsEnrichmentService}, so marking an event the user already viewed costs zero extra
  * provider searches.
  */
@@ -36,6 +37,7 @@ public class EventInterestService {
     private final EventsService eventsService;
     private final EventDetailsEnrichmentService enrichmentService;
     private final EventsProperties properties;
+    private final EventInterestCalendarSync calendarSync;
     private final Clock clock;
 
     public EventInterestService(
@@ -44,6 +46,7 @@ public class EventInterestService {
             EventsService eventsService,
             EventDetailsEnrichmentService enrichmentService,
             EventsProperties properties,
+            EventInterestCalendarSync calendarSync,
             Clock eventsClock
     ) {
         this.interests = interests;
@@ -51,6 +54,7 @@ public class EventInterestService {
         this.eventsService = eventsService;
         this.enrichmentService = enrichmentService;
         this.properties = properties;
+        this.calendarSync = calendarSync;
         this.clock = eventsClock;
     }
 
@@ -67,15 +71,16 @@ public class EventInterestService {
         return interests.findByUser_IdAndEventKey(userId, eventKey);
     }
 
-    /** Marks an event, or updates the reminder of an already marked event. */
+    /** Marks an event and synchronizes its calendar entry. */
     @Transactional
-    public EventInterest mark(UUID userId, String localityKey, String eventKey, Integer remindBeforeMinutes) {
+    public EventInterest mark(UUID userId, String localityKey, String eventKey) {
         Instant now = clock.instant();
         Optional<EventInterest> existing = interests.findByUser_IdAndEventKey(userId, eventKey);
         if (existing.isPresent()) {
             EventInterest interest = existing.get();
-            interest.setReminder(remindBeforeMinutes, now);
-            return interests.save(interest);
+            EventInterest saved = interests.save(interest);
+            calendarSync.upsert(saved);
+            return saved;
         }
         CachedEvent event = eventsService.findEvent(localityKey, eventKey)
                 .orElseThrow(EventNotFoundException::new);
@@ -84,26 +89,17 @@ public class EventInterestService {
         }
         User user = users.findById(userId).orElseThrow(EventsAuthenticationException::new);
         EventInterest interest = new EventInterest(user, eventKey, localityKey, snapshot(localityKey, event, now), now);
-        interest.setReminder(remindBeforeMinutes, now);
-        return interests.save(interest);
+        EventInterest saved = interests.save(interest);
+        calendarSync.upsert(saved);
+        return saved;
     }
 
     @Transactional
     public void unmark(UUID userId, String eventKey) {
-        interests.findByUser_IdAndEventKey(userId, eventKey).ifPresent(interests::delete);
-    }
-
-    @Transactional(readOnly = true)
-    public List<EventInterest> unseenReminders(UUID userId) {
-        return interests.findUnseenReminders(userId, clock.instant());
-    }
-
-    @Transactional
-    public void markReminderSeen(UUID userId, String eventKey) {
-        EventInterest interest = interests.findByUser_IdAndEventKey(userId, eventKey)
-                .orElseThrow(EventNotFoundException::new);
-        interest.markReminderSeen(clock.instant());
-        interests.save(interest);
+        interests.findByUser_IdAndEventKey(userId, eventKey).ifPresent(interest -> {
+            interests.delete(interest);
+            calendarSync.remove(interest);
+        });
     }
 
     private EventSnapshot snapshot(String localityKey, CachedEvent event, Instant now) {

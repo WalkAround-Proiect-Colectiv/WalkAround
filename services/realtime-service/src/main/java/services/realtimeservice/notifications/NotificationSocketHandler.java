@@ -20,8 +20,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Per-user notifications. Each connection belongs to the signed-in user who opened it; messages from the
- * reminder topic go only to the connections of the user named in the message, unlike the dangerous-zone
- * broadcast which goes to everyone.
+ * notification topics go only to the connections of the user named in the message.
  */
 @Component
 public class NotificationSocketHandler extends TextWebSocketHandler {
@@ -67,22 +66,6 @@ public class NotificationSocketHandler extends TextWebSocketHandler {
             sessions.remove(safe);
             return sessions.isEmpty() ? null : sessions;
         });
-    }
-
-    @KafkaListener(topics = "${app.notifications.reminder-topic}", groupId = "${CONSUMER_GROUP_ID}-notifications")
-    public void consumeReminder(String message) {
-        String userId;
-        try {
-            JsonNode node = objectMapper.readTree(message);
-            userId = node.path("userId").asString(null);
-        } catch (JacksonException exception) {
-            log.warn("Ignoring malformed reminder message");
-            return;
-        }
-        if (userId == null) {
-            return;
-        }
-        deliver(userId, message);
     }
 
     @KafkaListener(topics = "${app.notifications.group-plan-topic}",

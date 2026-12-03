@@ -102,7 +102,7 @@ export function EventDetailsView({ vm }: { vm: EventDetailsScreenViewModel }) {
             interest={vm.interest}
             saving={vm.saving}
             onToggleInterest={vm.toggleInterest}
-            onSetReminder={vm.setReminder}
+            onOpenCalendar={vm.openCalendarActivity}
           />
 
           <AttributionFooter attribution={vm.attribution} />

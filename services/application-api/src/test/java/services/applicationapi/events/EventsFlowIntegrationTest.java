@@ -1,16 +1,11 @@
 package services.applicationapi.events;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.Mockito.reset;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -43,24 +38,20 @@ import org.springframework.web.context.WebApplicationContext;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import services.applicationapi.events.model.EventInterest;
 import services.applicationapi.events.model.Locality;
 import services.applicationapi.events.service.locality.LocalityResolver;
-import services.applicationapi.events.service.reminders.EventReminderJob;
-import services.applicationapi.events.service.reminders.ReminderPublisher;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * The whole events flow over HTTP against a real Postgres: nearby list, marking, reminders, unmarking.
- * Uses the recorded Cluj-Napoca responses, a fixed clock on the day they were recorded, a stubbed town
- * lookup and a captured reminder publisher, so no external service is called.
+ * The whole events flow over HTTP against a real Postgres: nearby list, marking and unmarking.
+ * Uses the recorded Cluj-Napoca responses, a fixed clock and a stubbed town lookup.
  */
 @SpringBootTest(properties = {
         "KAFKA_BOOTSTRAP_SERVERS=localhost:9092", "CONSUMER_GROUP_ID=events-test", "SERVER_PORT=0",
         "ROUTING_SERVICE_URL=http://localhost:1", "SERP_API_KEY=test-key", "GEONAMES_USERNAME=test",
         "app.login.signing-secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
-        "app.events.provider=recorded", "app.events.reminders-enabled=false"
+        "app.events.provider=recorded"
 })
 @Testcontainers(disabledWithoutDocker = true)
 class EventsFlowIntegrationTest {
@@ -80,12 +71,10 @@ class EventsFlowIntegrationTest {
     }
 
     @MockitoBean LocalityResolver localityResolver;
-    @MockitoBean ReminderPublisher reminderPublisher;
     @MockitoBean(name = "eventsClock") Clock clock;
 
     @Autowired WebApplicationContext context;
     @Autowired JdbcTemplate jdbc;
-    @Autowired EventReminderJob reminderJob;
     @Autowired ObjectMapper objectMapper;
     @Autowired @Qualifier("applicationJwtEncoder") JwtEncoder jwtEncoder;
 
@@ -104,7 +93,6 @@ class EventsFlowIntegrationTest {
         when(clock.instant()).thenReturn(NOW);
         when(clock.getZone()).thenReturn(ZONE);
         when(localityResolver.resolve(anyDouble(), anyDouble())).thenReturn(Optional.of(CLUJ));
-        reset(reminderPublisher);
     }
 
     private String accessToken(UUID userId) {
@@ -128,9 +116,8 @@ class EventsFlowIntegrationTest {
         return "Bearer " + token;
     }
 
-    private String interestBody(String eventKey, Integer remindBeforeMinutes) {
-        return "{\"localityKey\":\"" + CLUJ.key() + "\",\"eventKey\":\"" + eventKey + "\",\"remindBeforeMinutes\":"
-                + remindBeforeMinutes + "}";
+    private String interestBody(String eventKey) {
+        return "{\"localityKey\":\"" + CLUJ.key() + "\",\"eventKey\":\"" + eventKey + "\"}";
     }
 
     @Test
@@ -141,7 +128,7 @@ class EventsFlowIntegrationTest {
     }
 
     @Test
-    void listsMarksRemindsAndUnmarks() throws Exception {
+    void listsMarksAndUnmarks() throws Exception {
         // Nearby list for the user's town, from the recorded responses and then from the cache.
         JsonNode nearby = json(mvc.perform(get("/api/events/nearby").param("lat", "46.77").param("lng", "23.59")
                         .header("Authorization", bearer()))
@@ -162,36 +149,21 @@ class EventsFlowIntegrationTest {
         }
         assertThat(eventKey).isNotNull();
 
-        // Mark it with a reminder one week before; that time has passed, so it is due immediately.
+        // Marking also synchronizes the event with the calendar.
         mvc.perform(put("/api/events/interests").header("Authorization", bearer())
-                        .contentType("application/json").content(interestBody(eventKey, 10080)))
+                        .contentType("application/json").content(interestBody(eventKey)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.title").value("THE RITE OF SPRING"))
-                .andExpect(jsonPath("$.remindBeforeMinutes").value(10080))
-                .andExpect(jsonPath("$.remindAt").value(NOW.toString()));
+                .andExpect(jsonPath("$.title").value("THE RITE OF SPRING"));
         mvc.perform(get("/api/events/nearby").param("lat", "46.77").param("lng", "23.59")
                         .header("Authorization", bearer()))
                 .andExpect(jsonPath("$.events[?(@.key == '" + eventKey + "')].interested").value(true));
-
-        // The reminder job sends it exactly once.
-        assertThat(reminderJob.sendDueReminders()).isEqualTo(1);
-        assertThat(reminderJob.sendDueReminders()).isZero();
-        verify(reminderPublisher, times(1)).publish(any(EventInterest.class));
-
-        // Unseen until the user dismisses it.
-        mvc.perform(get("/api/events/reminders/unseen").header("Authorization", bearer()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
-        mvc.perform(post("/api/events/interests/" + eventKey + "/reminder-seen").header("Authorization", bearer()))
-                .andExpect(status().isNoContent());
-        mvc.perform(get("/api/events/reminders/unseen").header("Authorization", bearer()))
-                .andExpect(jsonPath("$.length()").value(0));
 
         // Details combine the cached event and the user's interest.
         mvc.perform(get("/api/events/details").param("localityKey", CLUJ.key()).param("eventKey", eventKey)
                         .header("Authorization", bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.event.title").value("THE RITE OF SPRING"))
-                .andExpect(jsonPath("$.interest.remindBeforeMinutes").value(10080));
+                .andExpect(jsonPath("$.interest").exists());
 
         // Unmark.
         mvc.perform(delete("/api/events/interests/" + eventKey).header("Authorization", bearer()))
@@ -208,10 +180,10 @@ class EventsFlowIntegrationTest {
         mvc.perform(get("/api/events/nearby").param("lat", "120").param("lng", "23.59")
                 .header("Authorization", bearer())).andExpect(status().isBadRequest());
         mvc.perform(put("/api/events/interests").header("Authorization", bearer())
-                        .contentType("application/json").content(interestBody("unknown", 0)))
+                        .contentType("application/json").content("{}"))
                 .andExpect(status().isBadRequest());
         mvc.perform(put("/api/events/interests").header("Authorization", bearer())
-                        .contentType("application/json").content(interestBody("unknown", null)))
+                        .contentType("application/json").content(interestBody("unknown")))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/events/details").param("localityKey", CLUJ.key()).param("eventKey", "unknown")
                 .header("Authorization", bearer())).andExpect(status().isNotFound());

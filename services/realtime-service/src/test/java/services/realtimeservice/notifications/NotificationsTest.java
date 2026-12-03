@@ -35,7 +35,7 @@ class NotificationsTest {
     private static final byte[] SECRET = "0123456789abcdef0123456789abcdef".getBytes();
     private static final NotificationProperties PROPERTIES = new NotificationProperties(
             Base64.getEncoder().encodeToString(SECRET), "walkaround", "walkaround-api",
-            "event-reminders-topic", "notification-inbox-topic");
+            "notification-inbox-topic");
 
     private final NotificationHandshakeInterceptor interceptor =
             new NotificationHandshakeInterceptor(new NotificationConfiguration().notificationJwtDecoder(PROPERTIES));
@@ -97,23 +97,6 @@ class NotificationsTest {
     }
 
     @Test
-    void deliversRemindersOnlyToTheNamedUser() throws Exception {
-        NotificationSocketHandler handler = new NotificationSocketHandler(JsonMapper.builder().build());
-        WebSocketSession alicePhone = session("1", "alice");
-        WebSocketSession aliceLaptop = session("2", "alice");
-        WebSocketSession bob = session("3", "bob");
-        handler.afterConnectionEstablished(alicePhone);
-        handler.afterConnectionEstablished(aliceLaptop);
-        handler.afterConnectionEstablished(bob);
-
-        handler.consumeReminder("{\"type\":\"EVENT_REMINDER\",\"userId\":\"alice\",\"title\":\"Concert\"}");
-
-        verify(alicePhone).sendMessage(any(TextMessage.class));
-        verify(aliceLaptop).sendMessage(any(TextMessage.class));
-        verify(bob, never()).sendMessage(any(TextMessage.class));
-    }
-
-    @Test
     void stopsDeliveringAfterTheConnectionCloses() {
         NotificationSocketHandler handler = new NotificationSocketHandler(JsonMapper.builder().build());
         WebSocketSession alice = session("1", "alice");
@@ -130,7 +113,6 @@ class NotificationsTest {
         WebSocketSession anonymous = session("9", null);
 
         handler.afterConnectionEstablished(anonymous);
-        handler.consumeReminder("not json");
 
         verify(anonymous).close(CloseStatus.POLICY_VIOLATION);
     }

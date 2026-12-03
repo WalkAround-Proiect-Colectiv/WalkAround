@@ -11,7 +11,6 @@ public record NotificationProperties(
         String signingSecret,
         String issuer,
         String audience,
-        String reminderTopic,
         String inboxTopic
 ) {
 }

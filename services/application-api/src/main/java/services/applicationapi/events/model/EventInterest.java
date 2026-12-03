@@ -7,7 +7,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -15,7 +14,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import services.applicationapi.user.model.User;
 
-/** An event a user marked as interesting, with a snapshot of its details and the reminder state. */
+/** An event a user marked as interesting, with a snapshot of its details. */
 @Entity
 @Table(name = "event_interests")
 @Getter
@@ -65,14 +64,6 @@ public class EventInterest {
     @Column(columnDefinition = "TEXT")
     private String ticketUrl;
 
-    private Integer remindBeforeMinutes;
-
-    private Instant remindAt;
-
-    private Instant remindedAt;
-
-    private Instant reminderSeenAt;
-
     @Column(nullable = false)
     private Instant createdAt;
 
@@ -96,36 +87,6 @@ public class EventInterest {
         this.thumbnailUrl = event.thumbnailUrl();
         this.ticketSource = truncate(event.ticketSource(), 100);
         this.ticketUrl = event.ticketUrl();
-    }
-
-    /**
-     * Sets or clears the reminder. A reminder whose time has already passed fires on the next job run,
-     * as long as the event itself has not started.
-     */
-    public void setReminder(Integer minutesBefore, Instant now) {
-        if (minutesBefore == null) {
-            this.remindBeforeMinutes = null;
-            this.remindAt = null;
-            this.remindedAt = null;
-            this.reminderSeenAt = null;
-            return;
-        }
-        Instant target = startsAt.minus(Duration.ofMinutes(minutesBefore));
-        boolean changed = !minutesBefore.equals(this.remindBeforeMinutes);
-        this.remindBeforeMinutes = minutesBefore;
-        this.remindAt = target.isBefore(now) ? now : target;
-        if (changed) {
-            this.remindedAt = null;
-            this.reminderSeenAt = null;
-        }
-    }
-
-    public void markReminded(Instant now) {
-        this.remindedAt = now;
-    }
-
-    public void markReminderSeen(Instant now) {
-        this.reminderSeenAt = now;
     }
 
     private static String truncate(String value, int max) {

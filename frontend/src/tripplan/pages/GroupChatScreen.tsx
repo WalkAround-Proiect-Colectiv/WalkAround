@@ -14,6 +14,7 @@ import EmojiPicker from '../components/EmojiPicker';
 import GroupChatPollCard from '../components/GroupChatPollCard';
 import GroupChatImageCard from '../components/GroupChatImageCard';
 import GroupChatVideoCard from '../components/GroupChatVideoCard';
+import GroupChatMediaSection from '../components/GroupChatMediaSection';
 import GroupChatLocationCard from '../components/GroupChatLocationCard';
 import {GroupChatLocation, sendGroupChatLocation} from '../api/groupChat';
 import { useLocalSearchParams } from 'expo-router';
@@ -856,6 +857,8 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       image={previewImage} onClose={() => setPreviewImage(null)} />
     <GroupChatVideoPreview key={previewVideo?.messageId ?? (previewVideo ? 'local-vid' : 'none-vid')}
       video={previewVideo} onClose={() => setPreviewVideo(null)} />
+    {mediaOpen && <GroupChatMediaSection groupId={group.id} groupName={group.name}
+      onClose={() => setMediaOpen(false)} />}
     {sendError && <Text accessibilityRole="alert" style={styles.error}>{sendError}</Text>}
     {pending && !sending && <View style={styles.retryRow}>
       <Pressable accessibilityRole="button" onPress={() => { void send(pending); }}>
