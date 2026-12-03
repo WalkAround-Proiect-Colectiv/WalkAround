@@ -141,8 +141,9 @@ export default function GroupChatMediaSection({ groupId, groupName, onClose }: {
             </Pressable>}
           </View>} />
       </View>
-      <GroupChatImagePreview key={preview?.messageId ?? 'none'} image={preview} onClose={() => setPreview(null)} />
-      <GroupChatVideoPreview key={videoPreview?.messageId ?? 'none'}
+      <GroupChatImagePreview key={`image-${preview?.messageId ?? 'none'}`}
+        image={preview} onClose={() => setPreview(null)} />
+      <GroupChatVideoPreview key={`video-${videoPreview?.messageId ?? 'none'}`}
         video={videoPreview} onClose={() => setVideoPreview(null)} />
     </View>
   </Modal>;
