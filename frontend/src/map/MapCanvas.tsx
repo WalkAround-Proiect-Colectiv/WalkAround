@@ -305,7 +305,7 @@ export default function MapCanvas({
             id="route-layer"
             type="line"
             style={{
-              lineColor: '#a855f7',
+              lineColor: ['coalesce', ['get', 'color'], '#a855f7'],
               lineWidth: 6,
               lineCap: 'round',
               lineJoin: 'round',
