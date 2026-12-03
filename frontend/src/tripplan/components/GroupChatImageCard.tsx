@@ -3,6 +3,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getGroupChatImageUrl, type GroupChatMessage } from '../api/groupChat';
 import type { PreviewImage } from './GroupChatImagePreview';
 import GroupChatQuote from './GroupChatQuote';
+import GroupChatForwardedBadge from './GroupChatForwardedBadge';
 
 interface Props {
   groupId: string;
@@ -43,6 +44,7 @@ export default function GroupChatImageCard({ groupId, message, own, onPreview, o
 
   return <View style={[styles.card, own ? styles.own : styles.other]}>
     {!own && <Text style={styles.sender}>{message.senderName}</Text>}
+    {message.forwarded && <View style={styles.forwardedWrap}><GroupChatForwardedBadge light={own} /></View>}
     <GroupChatQuote reply={message.replyTo} onNavigate={onNavigateReply} disabled={replyNavigationDisabled} />
     {failed ? <Text style={styles.missing}>Image unavailable</Text>
       : <Pressable accessibilityRole="button" accessibilityLabel="Preview chat image"
@@ -62,6 +64,7 @@ export default function GroupChatImageCard({ groupId, message, own, onPreview, o
 const styles = StyleSheet.create({
   card: { width: '72%', maxWidth: 300, padding: 7, borderRadius: 18, gap: 6 },
   own: { alignSelf: 'flex-end', backgroundColor: '#0065EB', borderBottomRightRadius: 6 },
+  forwardedWrap: { marginHorizontal: 5 },
   other: { alignSelf: 'flex-start', backgroundColor: '#fff', borderWidth: 1,
     borderColor: '#E7ECF4', borderBottomLeftRadius: 6 },
   sender: { color: '#23012C', fontSize: 11, fontWeight: '800', marginHorizontal: 5 },

@@ -21,6 +21,7 @@ export interface GroupChatMessage {
   video: GroupChatVideo | null;
   location?: GroupChatLocation | null;
   replyTo?: GroupChatReply | null;
+  forwarded?: boolean;
 }
 
 export interface GroupChatImage {
@@ -210,4 +211,17 @@ export function getGroupChatMedia(groupId: string, type: GroupChatMediaType,
   const query = new URLSearchParams({ type, limit: '24' });
   if (beforeSequence !== undefined) query.set('beforeSequence', String(beforeSequence));
   return chatRequest(`${chatPath(groupId)}/media?${query}`);
+}
+
+export function forwardGroupChatMessage(
+  targetGroupId: string,
+  messageId: string,
+  sourceGroupId: string,
+  sourceMessageId: string,
+): Promise<GroupChatMessage> {
+  return chatRequest(`${chatPath(targetGroupId)}/messages/forward`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messageId, sourceGroupId, sourceMessageId }),
+  });
 }
