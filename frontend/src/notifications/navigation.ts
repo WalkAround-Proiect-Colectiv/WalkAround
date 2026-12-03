@@ -20,6 +20,11 @@ export function openNotificationTarget(target: NotificationTarget | null, router
     return true;
   }
 
+  if (key === 'trip_group_invite' && UUID.test(params.invitationId ?? '')) {
+    router.push({ pathname: '/group-invitation', params: { invitationId: params.invitationId } });
+    return true;
+  }
+
   if (key === 'event' && /^[A-Za-z0-9_.:-]{1,64}$/.test(params.eventKey ?? '')
       && typeof params.localityKey === 'string' && params.localityKey.length <= 200
       && params.localityKey.length > 0) {
