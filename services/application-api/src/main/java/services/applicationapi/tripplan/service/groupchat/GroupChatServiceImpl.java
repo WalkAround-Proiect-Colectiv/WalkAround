@@ -1,6 +1,7 @@
 package services.applicationapi.tripplan.service.groupchat;
 
-import services.applicationapi.tripplan.dto.GroupChatMediaPage;
+import services.applicationapi.tripplan.dto.*;
+
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -25,17 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import services.applicationapi.login.configurations.LoginProperties;
 import services.applicationapi.tripplan.configurations.GroupChatProperties;
-import services.applicationapi.tripplan.dto.GroupChatEventResponse;
-import services.applicationapi.tripplan.dto.GroupChatImageResponse;
-import services.applicationapi.tripplan.dto.GroupChatMessageRequest;
-import services.applicationapi.tripplan.dto.GroupChatMessageResponse;
-import services.applicationapi.tripplan.dto.GroupChatReplyResponse;
-import services.applicationapi.tripplan.dto.GroupChatPollVoteRequest;
-import services.applicationapi.tripplan.dto.GroupChatSocketTicket;
-import services.applicationapi.tripplan.dto.GroupChatVideoResponse;
-import services.applicationapi.tripplan.model.GroupChatImage;
-import services.applicationapi.tripplan.model.GroupChatMessage;
-import services.applicationapi.tripplan.model.GroupChatVideo;
+import services.applicationapi.tripplan.model.*;
 import services.applicationapi.tripplan.repository.*;
 import services.applicationapi.tripplan.service.exceptions.*;
 import tools.jackson.databind.ObjectMapper;
@@ -60,8 +51,29 @@ public class GroupChatServiceImpl implements GroupChatService {
     private final JwtEncoder jwtEncoder;
     private final ObjectMapper mapper;
 
+    private final GroupChatDocumentRepository documents;
+    private final GroupChatLocationRepository locations;
+
     public GroupChatServiceImpl(GroupChatRepository messages, GroupChatPollRepository polls,
-                                GroupChatImageRepository images, GroupChatVideoRepository videos, GroupChatImageStorage imageStorage, GroupChatVideoStorage videoStorage,
+                                GroupChatImageRepository images, GroupChatVideoRepository videos,
+                                GroupChatImageStorage imageStorage, GroupChatVideoStorage videoStorage,
+                                GroupChatImageNormalizer imageNormalizer,
+                                GroupChatVideoNormalizer videoNormalizer,
+                                PlatformTransactionManager transactionManager,
+                                TripPlanGroupMemberRepository members,
+                                GroupChatProperties properties, LoginProperties loginProperties,
+                                @Qualifier("applicationJwtEncoder") JwtEncoder jwtEncoder,
+                                ObjectMapper mapper) {
+        this(messages, polls, images, videos, null, null, imageStorage, videoStorage,
+                imageNormalizer, videoNormalizer, transactionManager, members,
+                properties, loginProperties, jwtEncoder, mapper);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public GroupChatServiceImpl(GroupChatRepository messages, GroupChatPollRepository polls,
+                                GroupChatImageRepository images, GroupChatVideoRepository videos,
+                                GroupChatDocumentRepository documents, GroupChatLocationRepository locations,
+                                GroupChatImageStorage imageStorage, GroupChatVideoStorage videoStorage,
                                 GroupChatImageNormalizer imageNormalizer,
                                 GroupChatVideoNormalizer videoNormalizer,
                                 PlatformTransactionManager transactionManager,
@@ -72,17 +84,149 @@ public class GroupChatServiceImpl implements GroupChatService {
         this.messages = messages;
         this.polls = polls;
         this.images = images;
-        this.videos=videos;
+        this.videos = videos;
+        this.documents = documents;
+        this.locations = locations;
         this.imageStorage = imageStorage;
         this.videoStorage = videoStorage;
         this.imageNormalizer = imageNormalizer;
-        this.videoNormalizer=videoNormalizer;
+        this.videoNormalizer = videoNormalizer;
         this.transactions = new TransactionTemplate(transactionManager);
         this.members = members;
         this.properties = properties;
         this.loginProperties = loginProperties;
         this.jwtEncoder = jwtEncoder;
         this.mapper = mapper;
+    }
+
+    @Override
+    @Transactional
+    public GroupChatMessageResponse forward(UUID targetGroupId, UUID userId, ForwardGroupChatMessageRequest request) {
+        requireMember(targetGroupId, userId);
+        if (request == null || request.messageId() == null
+                || request.sourceGroupId() == null || request.sourceMessageId() == null) {
+            throw new GroupChatInvalidMessageException("Forward request is incomplete");
+        }
+        requireMember(request.sourceGroupId(), userId);
+
+        GroupChatMessage source = messages.findById(request.sourceMessageId())
+                .filter(found -> request.sourceGroupId().equals(found.conversationId()))
+                .orElseThrow(() -> new GroupChatInvalidMessageException("Source message is not available in the source group"));
+
+        if ("POLL".equals(source.messageType())) {
+            throw new GroupChatInvalidMessageException("Poll messages cannot be forwarded");
+        }
+        if (!List.of("TEXT", "IMAGE", "VIDEO", "DOCUMENT", "LOCATION").contains(source.messageType())) {
+            throw new GroupChatInvalidMessageException("Message type cannot be forwarded");
+        }
+
+        GroupChatImage sourceImage = "IMAGE".equals(source.messageType())
+                ? images.findByMessageId(source.id()).orElseThrow(GroupChatImageNotFoundException::new) : null;
+        GroupChatVideo sourceVideo = "VIDEO".equals(source.messageType())
+                ? videos.findByMessageId(source.id()).orElseThrow(GroupChatVideoNotFoundException::new) : null;
+        GroupChatDocument sourceDocument = "DOCUMENT".equals(source.messageType())
+                ? documents.findByMessageId(source.id()).orElseThrow(GroupChatDocumentNotFoundException::new) : null;
+        GroupChatLocation sourceLocation = "LOCATION".equals(source.messageType())
+                ? locations.findByMessageId(source.id())
+                .orElseThrow(() -> new GroupChatInvalidMessageException("Source location is missing")) : null;
+
+        var existing = messages.findById(request.messageId());
+        if (existing.isPresent()) {
+            return sameForwardedMessage(existing.get(), targetGroupId, userId, source,
+                    sourceImage, sourceVideo, sourceDocument, sourceLocation);
+        }
+
+        try {
+            GroupChatMessage saved = messages.insert(
+                    request.messageId(), targetGroupId, userId,
+                    source.body(), source.messageType(), Instant.now(), null, true
+            );
+
+            boolean alreadyHasChild = switch (source.messageType()) {
+                case "IMAGE" -> images.findByMessageId(saved.id()).isPresent();
+                case "VIDEO" -> videos.findByMessageId(saved.id()).isPresent();
+                case "DOCUMENT" -> documents.findByMessageId(saved.id()).isPresent();
+                case "LOCATION" -> locations.findByMessageId(saved.id()).isPresent();
+                default -> !saved.createdAt().isBefore(Instant.now().minusSeconds(1))
+                        && !userId.equals(saved.senderId());
+            };
+            if (alreadyHasChild) {
+                return sameForwardedMessage(saved, targetGroupId, userId, source,
+                        sourceImage, sourceVideo, sourceDocument, sourceLocation);
+            }
+
+            if (!targetGroupId.equals(saved.conversationId()) || !userId.equals(saved.senderId())
+                    || !saved.forwarded() || saved.replyToMessageId() != null
+                    || !source.messageType().equals(saved.messageType())
+                    || !source.body().equals(saved.body())) {
+                throw new GroupChatConflictException();
+            }
+
+            switch (source.messageType()) {
+                case "IMAGE" -> images.insert(new GroupChatImage(
+                        saved.id(), sourceImage.fileId(), sourceImage.filePath(),
+                        sourceImage.contentSha256(), sourceImage.width(), sourceImage.height()));
+                case "VIDEO" -> videos.insert(new GroupChatVideo(
+                        saved.id(), sourceVideo.imagekitFileId(), sourceVideo.imagekitFilePath(),
+                        sourceVideo.contentSha256(), sourceVideo.durationSeconds()));
+                case "DOCUMENT" -> documents.insert(new GroupChatDocument(
+                        saved.id(), sourceDocument.fileId(), sourceDocument.filePath(),
+                        sourceDocument.contentSha256(), sourceDocument.metadata()));
+                case "LOCATION" -> locations.insert(new GroupChatLocation(
+                        saved.id(), sourceLocation.latitude(), sourceLocation.longitude(),
+                        sourceLocation.title(), sourceLocation.description()));
+                default -> { }
+            }
+
+            GroupChatMessage reloaded = messages.findById(saved.id()).orElseThrow();
+            GroupChatMessageResponse response = response(reloaded, userId);
+            messages.setPayload(saved.id(), payload(response, messages.eventSequence(saved.id())));
+            log.info("Forwarded message {} from group {} to group {} as {}",
+                    source.id(), request.sourceGroupId(), targetGroupId, saved.id());
+            return response;
+        } catch (DataIntegrityViolationException exception) {
+            throw new GroupChatConflictException();
+        }
+    }
+
+    private GroupChatMessageResponse sameForwardedMessage(
+            GroupChatMessage existing, UUID targetGroupId, UUID userId, GroupChatMessage source,
+            GroupChatImage sourceImage, GroupChatVideo sourceVideo,
+            GroupChatDocument sourceDocument, GroupChatLocation sourceLocation) {
+        if (!targetGroupId.equals(existing.conversationId()) || !userId.equals(existing.senderId())
+                || !existing.forwarded() || existing.replyToMessageId() != null
+                || !source.messageType().equals(existing.messageType())
+                || !source.body().equals(existing.body())) {
+            throw new GroupChatConflictException();
+        }
+        switch (source.messageType()) {
+            case "IMAGE" -> {
+                var img = images.findByMessageId(existing.id()).orElseThrow(GroupChatConflictException::new);
+                if (!sourceImage.contentSha256().equals(img.contentSha256())) throw new GroupChatConflictException();
+            }
+            case "VIDEO" -> {
+                var vid = videos.findByMessageId(existing.id()).orElseThrow(GroupChatConflictException::new);
+                if (!sourceVideo.contentSha256().equals(vid.contentSha256())) throw new GroupChatConflictException();
+            }
+            case "DOCUMENT" -> {
+                var doc = documents.findByMessageId(existing.id()).orElseThrow(GroupChatConflictException::new);
+                if (!sourceDocument.contentSha256().equals(doc.contentSha256())
+                        || !sourceDocument.metadata().equals(doc.metadata())) {
+                    throw new GroupChatConflictException();
+                }
+            }
+            case "LOCATION" -> {
+                var loc = locations.findByMessageId(existing.id()).orElseThrow(GroupChatConflictException::new);
+                if (Math.abs(loc.latitude() - sourceLocation.latitude()) > 0.0001
+                        || Math.abs(loc.longitude() - sourceLocation.longitude()) > 0.0001
+                        || !Objects.equals(loc.title(), sourceLocation.title())
+                        || !Objects.equals(loc.description(), sourceLocation.description())) {
+                    throw new GroupChatConflictException();
+                }
+            }
+            default -> { }
+        }
+        return response(existing, userId);
     }
 
     @Override
@@ -495,7 +639,8 @@ public class GroupChatServiceImpl implements GroupChatService {
         return mapper.writeValueAsString(new PollChatEvent("GROUP_CHAT_MESSAGE", response.id(),
                 response.conversationId(), response.sequence(), eventSequence, response.senderId(),
                 response.senderName(), response.body(), response.createdAt(),
-                response.messageType(), publicPoll, response.image(), response.video(), response.replyTo()));
+                response.messageType(), publicPoll, response.image(), response.video(),
+                response.location(), response.replyTo(), response.document(), response.forwarded()));
     }
 
     private record PollChatEvent(String type, UUID messageId, UUID conversationId,
@@ -505,7 +650,10 @@ public class GroupChatServiceImpl implements GroupChatService {
                                  services.applicationapi.tripplan.dto.GroupChatPollResponse poll,
                                  GroupChatImageResponse image,
                                  GroupChatVideoResponse video,
-                                 GroupChatReplyResponse replyTo) {
+                                 GroupChatLocationResponse location,
+                                 GroupChatReplyResponse replyTo,
+                                 GroupChatDocumentMetadata document,
+                                 boolean forwarded) {
     }
 
     private void requireReplyTarget(UUID groupId, UUID messageId) {

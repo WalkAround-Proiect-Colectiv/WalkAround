@@ -43,6 +43,16 @@ public class GroupChatController {
                 .body(saved);
     }
 
+    @PostMapping("/messages/forward")
+    public ResponseEntity<GroupChatMessageResponse> forward(@AuthenticationPrincipal Jwt jwt,
+                                                            @PathVariable UUID groupId,
+                                                            @Valid @RequestBody ForwardGroupChatMessageRequest request) {
+        GroupChatMessageResponse saved = chat.forward(groupId, userId(jwt), request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .cacheControl(CacheControl.noStore())
+                .body(saved);
+    }
+
     @PostMapping(path = "/messages/images", consumes = "multipart/form-data")
     public ResponseEntity<GroupChatMessageResponse> sendImage(@AuthenticationPrincipal Jwt jwt,
                                                               @PathVariable UUID groupId,

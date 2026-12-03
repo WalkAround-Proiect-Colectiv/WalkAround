@@ -44,4 +44,6 @@ public interface GroupChatService {
     GroupChatMediaPage media(UUID groupId, UUID userId, String type, Long beforeSequence, Integer limit);
 
     GroupChatSocketTicket socketTicket(UUID groupId, UUID userId);
+
+    GroupChatMessageResponse forward(UUID targetGroupId, UUID userId, ForwardGroupChatMessageRequest request);
 }
