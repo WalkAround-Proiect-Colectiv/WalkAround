@@ -21,13 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import services.applicationapi.tripplan.dto.TripGroupInvitePreview;
-import services.applicationapi.tripplan.dto.TripGroupInviteResponse;
-import services.applicationapi.tripplan.dto.TripGroupInviteSummary;
-import services.applicationapi.tripplan.dto.TripGroupInviteTokenRequest;
-import services.applicationapi.tripplan.dto.TripGroupResponse;
-import services.applicationapi.tripplan.dto.SaveTripPlanRequest;
-import services.applicationapi.tripplan.dto.TripPlanResponse;
+import services.applicationapi.tripplan.dto.*;
 import services.applicationapi.tripplan.service.exceptions.TripPlanAuthenticationException;
 import services.applicationapi.tripplan.service.tripgroup.TripGroupInviteService;
 import services.applicationapi.tripplan.service.tripgroup.TripGroupService;
@@ -73,6 +67,23 @@ public class TripGroupController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(groups.update(id, currentUserId(jwt), name, description, picture, removePicture));
+    }
+
+    @GetMapping("/{id}/members")
+    public ResponseEntity<List<TripGroupMemberResponse>> members(@AuthenticationPrincipal Jwt jwt,
+                                                                 @PathVariable UUID id) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(groups.listMembers(id, currentUserId(jwt)));
+    }
+
+    @PutMapping("/{id}/members/{memberId}/role")
+    public ResponseEntity<Void> assignRole(@AuthenticationPrincipal Jwt jwt,
+                                           @PathVariable UUID id,
+                                           @PathVariable UUID memberId,
+                                           @Valid @RequestBody AssignGroupRoleRequest request) {
+        groups.assignRole(id, currentUserId(jwt), memberId, request.role());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     @GetMapping(value = "/{id}/picture", produces = MediaType.IMAGE_JPEG_VALUE)

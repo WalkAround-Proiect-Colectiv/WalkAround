@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import services.applicationapi.tripplan.configurations.TripGroupProperties;
 import services.applicationapi.tripplan.dto.TripGroupInviteResponse;
 import services.applicationapi.tripplan.dto.TripGroupInviteSummary;
+import services.applicationapi.tripplan.model.GroupRole;
 import services.applicationapi.tripplan.model.TripPlanGroup;
 import services.applicationapi.tripplan.model.TripPlanGroupInvite;
 import services.applicationapi.tripplan.model.TripPlanGroupMember;
@@ -58,9 +59,9 @@ class TripGroupInviteServiceTest {
 
         when(groups.findByIdForUpdate(group.getId())).thenReturn(Optional.of(group));
         when(members.findByGroup_IdAndUser_Id(group.getId(), admin.getId()))
-                .thenReturn(Optional.of(new TripPlanGroupMember(group, admin, "ADMIN")));
+                .thenReturn(Optional.of(new TripPlanGroupMember(group, admin, GroupRole.ADMIN)));
         when(members.findByGroup_IdAndUser_Id(group.getId(), regular.getId()))
-                .thenReturn(Optional.of(new TripPlanGroupMember(group, regular, "MEMBER")));
+                .thenReturn(Optional.of(new TripPlanGroupMember(group, regular, GroupRole.MEMBER)));
         when(invites.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         assertThatThrownBy(() -> service.create(group.getId(), regular.getId()))
@@ -86,7 +87,7 @@ class TripGroupInviteServiceTest {
                 group, admin, "hash", Instant.now(), Instant.now().plusSeconds(3600));
 
         when(members.findByGroup_IdAndUser_Id(group.getId(), admin.getId()))
-                .thenReturn(Optional.of(new TripPlanGroupMember(group, admin, "ADMIN")));
+                .thenReturn(Optional.of(new TripPlanGroupMember(group, admin, GroupRole.ADMIN)));
         when(invites.findTop50ByGroup_IdOrderByCreatedAtDesc(group.getId())).thenReturn(List.of(invite));
 
         List<TripGroupInviteSummary> summaries = service.list(group.getId(), admin.getId());

@@ -19,6 +19,7 @@ import services.applicationapi.tripplan.dto.DirectInviteSummary;
 import services.applicationapi.tripplan.dto.InviteCandidate;
 import services.applicationapi.tripplan.dto.ReceivedDirectInvite;
 import services.applicationapi.tripplan.dto.TripGroupResponse;
+import services.applicationapi.tripplan.model.GroupRole;
 import services.applicationapi.tripplan.model.TripPlanGroup;
 import services.applicationapi.tripplan.model.TripPlanGroupDirectInvite;
 import services.applicationapi.tripplan.model.TripPlanGroupMember;
@@ -181,7 +182,7 @@ public class TripGroupDirectInviteServiceImpl implements TripGroupDirectInviteSe
         // The user may have joined in the meantime through a link; the invitation is then simply used.
         if (!members.existsByGroup_IdAndUser_Id(groupId, userId)) {
             User user = users.findById(userId).orElseThrow(TripPlanAuthenticationException::new);
-            members.save(new TripPlanGroupMember(group, user, "MEMBER"));
+            members.save(new TripPlanGroupMember(group, user, GroupRole.MEMBER));
         }
         invite.close(TripPlanGroupDirectInvite.ACCEPTED, now);
         log.info("User {} joined trip group {} through invitation {}", userId, groupId, inviteId);
@@ -207,7 +208,7 @@ public class TripGroupDirectInviteServiceImpl implements TripGroupDirectInviteSe
     private TripPlanGroupMember requireAdmin(UUID groupId, UUID userId) {
         TripPlanGroupMember membership = members.findByGroup_IdAndUser_Id(groupId, userId)
                 .orElseThrow(TripGroupNotFoundException::new);
-        if (!"ADMIN".equals(membership.getRole())) throw new TripGroupForbiddenException();
+        if (!GroupRole.ADMIN.equals(membership.getRole())) throw new TripGroupForbiddenException();
         return membership;
     }
 
