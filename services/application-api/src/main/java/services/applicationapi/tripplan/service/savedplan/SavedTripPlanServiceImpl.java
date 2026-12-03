@@ -3,6 +3,7 @@ package services.applicationapi.tripplan.service.savedplan;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +18,8 @@ import services.applicationapi.tripplan.dto.SaveTripPlanRequest;
 import services.applicationapi.tripplan.dto.TicketOption;
 import services.applicationapi.tripplan.dto.TransportMode;
 import services.applicationapi.tripplan.dto.TripPlanResponse;
+import services.applicationapi.tripplan.model.AccommodationAmenity;
+import services.applicationapi.tripplan.model.AccommodationPropertyType;
 import services.applicationapi.tripplan.model.GroupRole;
 import services.applicationapi.tripplan.model.TripPlan;
 import services.applicationapi.tripplan.model.TripPlanGroup;
@@ -162,6 +165,10 @@ public class SavedTripPlanServiceImpl implements SavedTripPlanService {
                 request.ticketOption().name(),
                 request.transportBudget(),
                 request.accommodationBudget(),
+                request.accommodationPropertyTypes(),
+                request.accommodationMinimumGuestRating(),
+                request.accommodationAmenities(),
+                request.accommodationSortOrder(),
                 current
         );
 
@@ -299,6 +306,11 @@ public class SavedTripPlanServiceImpl implements SavedTripPlanService {
     }
 
     private TripPlanResponse toResponse(TripPlan plan) {
+        Set<AccommodationPropertyType> propertyTypes =
+                Set.copyOf(plan.getAccommodationPropertyTypes());
+        Set<AccommodationAmenity> amenities =
+                Set.copyOf(plan.getAccommodationAmenities());
+
         return new TripPlanResponse(
                 plan.getId(),
                 plan.getGroup() == null ? null : plan.getGroup().getId(),
@@ -317,6 +329,10 @@ public class SavedTripPlanServiceImpl implements SavedTripPlanService {
                 TicketOption.valueOf(plan.getTicketOption()),
                 plan.getTransportBudget(),
                 plan.getAccommodationBudget(),
+                propertyTypes,
+                plan.getAccommodationMinimumGuestRating(),
+                amenities,
+                plan.getAccommodationSortOrder(),
                 plan.isCurrent(),
                 plan.getCreatedAt()
         );

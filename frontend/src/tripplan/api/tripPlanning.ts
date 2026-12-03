@@ -359,7 +359,27 @@ export interface AccommodationSearchInput {
   stayingNights: number;
   budget: number;
   adults: number;
+  propertyTypes: AccommodationPropertyType[];
+  minimumGuestRating: AccommodationGuestRating | null;
+  amenities: AccommodationAmenity[];
+  sortOrder: AccommodationSortOrder;
 }
+
+export type AccommodationPropertyType =
+  | 'BEACH_HOTEL' | 'BOUTIQUE_HOTEL' | 'HOSTEL' | 'INN' | 'MOTEL'
+  | 'RESORT' | 'SPA_HOTEL' | 'BED_AND_BREAKFAST' | 'OTHER'
+  | 'APARTMENT_HOTEL' | 'MINSHUKU' | 'JAPANESE_BUSINESS_HOTEL' | 'RYOKAN';
+
+export type AccommodationGuestRating = 'AT_LEAST_3_5' | 'AT_LEAST_4_0' | 'AT_LEAST_4_5';
+
+export type AccommodationSortOrder = 'LOWEST_PRICE' | 'HIGHEST_RATING' | 'MOST_REVIEWED';
+
+export type AccommodationAmenity =
+  | 'FREE_PARKING' | 'PARKING' | 'INDOOR_POOL' | 'OUTDOOR_POOL' | 'POOL'
+  | 'FITNESS_CENTER' | 'RESTAURANT' | 'FREE_BREAKFAST' | 'SPA'
+  | 'BEACH_ACCESS' | 'CHILD_FRIENDLY' | 'BAR' | 'PET_FRIENDLY'
+  | 'ROOM_SERVICE' | 'FREE_WIFI' | 'AIR_CONDITIONED'
+  | 'ALL_INCLUSIVE_AVAILABLE' | 'WHEELCHAIR_ACCESSIBLE' | 'EV_CHARGER';
 
 export interface AccommodationBookingOption {
   source: string;
@@ -400,6 +420,10 @@ export interface SaveTripPlanInput {
   ticketOption: TicketOption;
   transportBudget: number;
   accommodationBudget: number;
+  accommodationPropertyTypes: AccommodationPropertyType[];
+  accommodationMinimumGuestRating: AccommodationGuestRating | null;
+  accommodationAmenities: AccommodationAmenity[];
+  accommodationSortOrder: AccommodationSortOrder;
   adults: number;
 }
 
@@ -421,6 +445,10 @@ export interface SavedTripPlan {
   ticketOption: TicketOption;
   transportBudget: number;
   accommodationBudget: number;
+  accommodationPropertyTypes: AccommodationPropertyType[];
+  accommodationMinimumGuestRating: AccommodationGuestRating | null;
+  accommodationAmenities: AccommodationAmenity[];
+  accommodationSortOrder: AccommodationSortOrder;
   current: boolean;
   createdAt: string;
 }
