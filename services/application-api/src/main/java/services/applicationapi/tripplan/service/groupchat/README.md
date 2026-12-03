@@ -48,7 +48,7 @@ The relay logs a message ID, conversation ID, and sequence after a broker acknow
 
 ## Forwarded Messages
 
-Flyway V35 adds a non-null `forwarded` boolean column (defaulting to `false`) to `trip_group_chat_messages`. Flyway V36 replaces the 1:1 `UNIQUE` constraints on cloud file identifier columns in `trip_group_chat_images`, `trip_group_chat_videos`, and `trip_group_chat_documents` with standard non-unique indexes so forwarded media messages can reference the existing ImageKit object without re-uploading.
+Flyway V40 adds a non-null `forwarded` boolean column (defaulting to `false`) to `trip_group_chat_messages`. Flyway V41 replaces the 1:1 `UNIQUE` constraints on cloud file identifier columns in `trip_group_chat_images`, `trip_group_chat_videos`, and `trip_group_chat_documents` with standard non-unique indexes so forwarded media messages can reference the existing ImageKit object without re-uploading.
 
 `POST /api/trip-plan-groups/{groupId}/chat/messages/forward` accepts JSON `{messageId, sourceGroupId, sourceMessageId}`. The service checks current membership in both `sourceGroupId` and target `groupId` (`404` if inaccessible) and verifies that `sourceMessageId` belongs to `sourceGroupId` (`400` if missing or cross-group). `TEXT`, `IMAGE`, `VIDEO`, `DOCUMENT`, and `LOCATION` messages can be forwarded (including into the same group), whereas `POLL` messages are rejected with `400`.
 
