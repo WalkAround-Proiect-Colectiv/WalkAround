@@ -14,6 +14,8 @@
 
 `GroupChatVideoPreview` displays a playing chat video in a focused, modal overlay. Flexbox properties ensure the player centers dynamically regardless of device orientation or platform, avoiding layout clipping. Similar to image previews, it transparently refreshes expired member-authorized signed URLs if the primary URI fails playback.
 
+`GroupChatMediaSection` is the chat's shared-media modal. It requests paginated images, videos, or documents through the authenticated group chat API and offers a refresh action. Image and video entries open their respective previews; document entries use the existing document card. The parent chat screen mounts it only while the Media button's open state is true.
+
 `GroupChatDocumentCard` displays a file icon, the original file name, its formatted size, and an optional caption. A secure download action fetches a signed, short-lived ImageKit URL via getGroupChatDocumentUrl, redirecting the user's browser or device handler to safely retrieve the file. It isolates storage concerns, never exposing the backend provider's private details.
 
 `GroupChatLocationCard` renders a map pin, the shared location's title, optional description, and coordinates. Pressing the card navigates the user to the app's main map (`/map`), transferring the location data via an exported in-memory state object (`mapRedirectState`). This approach automatically centers and zooms the map on the shared point and opens its details panel without cluttering the URL with query parameters.

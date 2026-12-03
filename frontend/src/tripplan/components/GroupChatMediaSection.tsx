@@ -5,6 +5,8 @@ import { ArrowLeft, FileText, ImageIcon, RefreshCw, Video } from 'lucide-react-n
 import { getGroupChatImageUrl, getGroupChatMedia, type GroupChatMediaType, type GroupChatMessage } from '../api/groupChat';
 import GroupChatDocumentCard from './GroupChatDocumentCard';
 import GroupChatImagePreview, { type PreviewImage } from './GroupChatImagePreview';
+import GroupChatVideoCard from './GroupChatVideoCard';
+import GroupChatVideoPreview, { type PreviewVideo } from './GroupChatVideoPreview';
 
 const BLUE = '#0065EB';
 const tabs = [
@@ -58,6 +60,7 @@ export default function GroupChatMediaSection({ groupId, groupName, onClose }: {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewImage | null>(null);
+  const [videoPreview, setVideoPreview] = useState<PreviewVideo | null>(null);
   const generation = useRef(0);
   const fetching = useRef(false);
   const lastRequestWasReset = useRef(true);
@@ -86,6 +89,7 @@ export default function GroupChatMediaSection({ groupId, groupName, onClose }: {
     setItems([]);
     setNext(null);
     setPreview(null);
+    setVideoPreview(null);
     void load(true, current);
     return () => { generation.current++; };
     // Each tab starts a new cursor; stale responses must not replace the active tab.
@@ -119,12 +123,14 @@ export default function GroupChatMediaSection({ groupId, groupName, onClose }: {
           renderItem={({ item }) => <View style={columns > 1 ? [styles.gridItem, { maxWidth: columns === 3 ? '33.333%' : '50%' }] : styles.documentItem}>
             {type === 'IMAGE' ? <MediaImage groupId={groupId} message={item} onPreview={setPreview} />
               : <><Text style={styles.documentDate}>{new Date(item.createdAt).toLocaleDateString()}</Text>
-                <GroupChatDocumentCard groupId={groupId} message={item} own={false} /></>}
+                {type === 'VIDEO'
+                  ? <GroupChatVideoCard groupId={groupId} message={item} own={false} onPreview={setVideoPreview} />
+                  : <GroupChatDocumentCard groupId={groupId} message={item} own={false} />}</>}
           </View>}
           ListEmptyComponent={!loading && !error ? <View style={styles.empty}>
             {type === 'IMAGE' ? <ImageIcon size={38} color={BLUE} /> : type === 'VIDEO' ? <Video size={38} color={BLUE} /> : <FileText size={38} color={BLUE} />}
             <Text style={styles.emptyTitle}>No {label} yet</Text>
-            <Text style={styles.emptyText}>{type === 'VIDEO' ? 'Video sharing is not available yet.' : `Send ${label} in the conversation to see them here.`}</Text>
+            <Text style={styles.emptyText}>Send {label} in the conversation to see them here.</Text>
           </View> : undefined}
           ListFooterComponent={<View style={styles.footer}>
             {loading && <ActivityIndicator accessibilityLabel="Loading shared media" color={BLUE} />}
@@ -136,6 +142,8 @@ export default function GroupChatMediaSection({ groupId, groupName, onClose }: {
           </View>} />
       </View>
       <GroupChatImagePreview key={preview?.messageId ?? 'none'} image={preview} onClose={() => setPreview(null)} />
+      <GroupChatVideoPreview key={videoPreview?.messageId ?? 'none'}
+        video={videoPreview} onClose={() => setVideoPreview(null)} />
     </View>
   </Modal>;
 }
