@@ -45,3 +45,11 @@ The relay selects one eligible event at a time and repeats up to its configured 
 The relay logs a message ID, conversation ID, and sequence after a broker acknowledgement. If connected clients do not see an update, compare that entry with the realtime service's received-event log for the same conversation and sequence. Logs never include chat bodies.
 
 `GROUP_CHAT_TOPIC` defaults to `trip-group-chat-topic` with six partitions. Keep the topic's partition count fixed after messages have been published; changing it can remap a conversation key to a different partition. The Application API creates the topic on startup. Page size, poll interval, batch size, publish timeout, maximum retry delay, message length, ticket lifetime, image limits, ImageKit timeout, and signed URL lifetime are application settings.
+
+## Forwarded Messages
+
+Flyway V40 adds a non-null `forwarded` boolean column (defaulting to `false`) to `trip_group_chat_messages`. Flyway V41 replaces the 1:1 `UNIQUE` constraints on cloud file identifier columns in `trip_group_chat_images`, `trip_group_chat_videos`, and `trip_group_chat_documents` with standard non-unique indexes so forwarded media messages can reference the existing ImageKit object without re-uploading.
+
+`POST /api/trip-plan-groups/{groupId}/chat/messages/forward` accepts JSON `{messageId, sourceGroupId, sourceMessageId}`. The service checks current membership in both `sourceGroupId` and target `groupId` (`404` if inaccessible) and verifies that `sourceMessageId` belongs to `sourceGroupId` (`400` if missing or cross-group). `TEXT`, `IMAGE`, `VIDEO`, `DOCUMENT`, and `LOCATION` messages can be forwarded (including into the same group), whereas `POLL` messages are rejected with `400`.
+
+A forwarded message is persisted as a new sequenced message authored by the forwarding user, with `forwarded: true` and `replyToMessageId: null` (original reply quotes are stripped). Retrying with the same client `messageId`, target group, sender, and matching source content returns the existing message idempotently; reusing `messageId` with different content returns `409`. The `forwarded` flag is included in HTTP responses, history/catch-up reads, and stored `GROUP_CHAT_MESSAGE` outbox payloads.

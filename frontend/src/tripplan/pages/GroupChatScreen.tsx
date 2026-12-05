@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, FileText, ImagePlus, ListChecks, MessageCircle, Plus, Reply, Send, Smile, X, Video, MapPin, Navigation, FolderOpen } from 'lucide-react-native';
+import { ArrowLeft, FileText, Forward, ImagePlus, ListChecks, MessageCircle, Plus, Reply, Send, Smile, X, Video, MapPin, Navigation, FolderOpen } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import GroupChatDocumentCard, { documentSize } from '../components/GroupChatDocumentCard';
@@ -16,8 +16,8 @@ import GroupChatImageCard from '../components/GroupChatImageCard';
 import GroupChatVideoCard from '../components/GroupChatVideoCard';
 import GroupChatMediaSection from '../components/GroupChatMediaSection';
 import GroupChatLocationCard from '../components/GroupChatLocationCard';
-import {GroupChatLocation, sendGroupChatLocation} from '../api/groupChat';
-import { useLocalSearchParams } from 'expo-router';
+import GroupChatForwardedBadge from '../components/GroupChatForwardedBadge';
+import GroupChatForwardModal from '../components/GroupChatForwardModal';
 import * as Location from 'expo-location';
 import GroupChatImagePreview from '../components/GroupChatImagePreview';
 import GroupChatVideoPreview from '../components/GroupChatVideoPreview';
@@ -27,8 +27,8 @@ import GroupChatQuote from '../components/GroupChatQuote';
 import { loadReplyHistory, quoteMessage, readChatReply, type GroupChatReply } from '../api/chatReplies';
 import {
   closeGroupChatPoll, getGroupChatEventCursor, getGroupChatEvents,
-  getGroupChatMessages, getGroupChatTicket, sendGroupChatDocument, sendGroupChatImage, sendGroupChatMessage,
-  sendGroupChatVideo, voteInGroupChatPoll, type GroupChatMessage
+  getGroupChatMessages, getGroupChatTicket, sendGroupChatDocument, sendGroupChatImage, sendGroupChatLocation, sendGroupChatMessage,
+  sendGroupChatVideo, voteInGroupChatPoll, type GroupChatLocation, type GroupChatMessage
 } from '../api/groupChat';
 import type { CreatedTripGroup } from '../api/tripGroups';
 
@@ -124,8 +124,25 @@ function parseSocketEvent(data: unknown): SocketEvent | null {
       document,
       location,
       replyTo: readChatReply(event.replyTo),
+      forwarded: Boolean(event.forwarded),
     };
   } catch {
+    return null;
+  }
+}
+
+function parsePendingLocation(raw?: string): GroupChatLocation | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      latitude: parsed.lat,
+      longitude: parsed.lng,
+      title: parsed.title,
+      description: parsed.desc,
+    };
+  } catch {
+    console.warn('Could not parse pending location');
     return null;
   }
 }
@@ -140,14 +157,17 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   const insets = useSafeAreaInsets();
   const { session } = useSession();
   const signedInUserId = session?.user.id;
+  const { pendingLocation } = useLocalSearchParams<{ pendingLocation?: string }>();
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [mediaOpen, setMediaOpen] = useState(false);
   const [replyTarget, setReplyTarget] = useState<GroupChatReply | null>(null);
+  const [forwardTarget, setForwardTarget] = useState<GroupChatMessage | null>(null);
   const [imageAsset, setImageAsset] = useState<ImagePickerAsset | null>(null);
   const [videoAsset, setVideoAsset] = useState<ImagePickerAsset | null>(null);
   const [documentAsset, setDocumentAsset] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
-  const [locationAsset, setLocationAsset] = useState<GroupChatLocation | null>(null);
+  const [locationAsset, setLocationAsset] = useState<GroupChatLocation | null>(() => parsePendingLocation(pendingLocation));
+  const [consumedPendingLocation, setConsumedPendingLocation] = useState<string | undefined>(pendingLocation);
   const [previewImage, setPreviewImage] = useState<PreviewImage | null>(null);
   const [previewVideo, setPreviewVideo] = useState<PreviewVideo | null>(null);
   const [pollOpen, setPollOpen] = useState(false);
@@ -180,8 +200,13 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   const replyNavigation = useRef<{ messageId: string; ready: boolean } | null>(null);
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { pendingLocation } = useLocalSearchParams<{ pendingLocation?: string }>();
   const [locationMenuOpen, setLocationMenuOpen] = useState(false);
+
+  if (pendingLocation !== consumedPendingLocation) {
+    setConsumedPendingLocation(pendingLocation);
+    const parsed = parsePendingLocation(pendingLocation);
+    if (parsed) setLocationAsset(parsed);
+  }
 
   function showTemporaryError(message: string) {
     setSendError(message);
@@ -206,22 +231,6 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       setSendError(null);
     }
   }
-
-  useEffect(() => {
-    if (pendingLocation) {
-      try {
-        const parsed = JSON.parse(pendingLocation);
-        setLocationAsset({
-          latitude: parsed.lat,
-          longitude: parsed.lng,
-          title: parsed.title,
-          description: parsed.desc
-        });
-      } catch (e) {
-        console.warn("Could not parse pending location");
-      }
-    }
-  }, [pendingLocation]);
 
   useEffect(() => {
     if (!signedInUserId) return;
@@ -377,7 +386,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       setDocumentAsset(null);
       setPollOpen(false);
       setSendError(null);
-    } catch (e) {
+    } catch {
       setSendError("Could not fetch your location");
     }
   }
@@ -740,22 +749,35 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
             ? <GroupChatLocationCard message={message} own={own} />
             : <View style={[styles.bubble, own ? styles.ownBubble : styles.otherBubble]}>
               {!own && <Text style={styles.sender}>{message.senderName}</Text>}
+              {message.forwarded && <GroupChatForwardedBadge light={own} />}
               <GroupChatQuote reply={message.replyTo} onNavigate={onNavigateReply} disabled={replyNavigationDisabled} />
               <Text style={own ? styles.ownText : styles.messageText}>{message.body}</Text>
               <Text style={own ? styles.ownTime : styles.time}>
                 {new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </Text>
             </View>}
-          <Pressable accessibilityRole="button" accessibilityLabel={`Reply to ${message.senderName}`}
-            disabled={sending || Boolean(pending)} style={[styles.replyAction, own && styles.ownReplyAction,
-              message.messageType === 'POLL' && styles.pollReplyAction]}
-            onPress={() => {
-              setReplyTarget(quoteMessage(message));
-              setSendError(null);
-              composerRef.current?.focus();
-            }}>
-            <Reply size={15} color={BLUE} /><Text style={styles.replyActionText}>Reply</Text>
-          </Pressable>
+          <View style={[styles.messageActions, own && styles.ownMessageActions,
+            message.messageType === 'POLL' && styles.pollReplyAction]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Reply to ${message.senderName}`}
+              disabled={sending || Boolean(pending)} style={styles.replyAction}
+              onPress={() => {
+                setReplyTarget(quoteMessage(message));
+                setSendError(null);
+                composerRef.current?.focus();
+              }}>
+              <Reply size={15} color={BLUE} /><Text style={styles.replyActionText}>Reply</Text>
+            </Pressable>
+            {message.messageType !== 'POLL' && (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Forward message from ${message.senderName}`}
+                disabled={sending || Boolean(pending)} style={styles.replyAction}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setForwardTarget(message);
+                }}>
+                <Forward size={15} color={BLUE} /><Text style={styles.replyActionText}>Forward</Text>
+              </Pressable>
+            )}
+          </View>
           </View>
         </Fragment>;
       })}
@@ -954,6 +976,15 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
           </View>
         </View>
     )}
+    {forwardTarget && (
+      <GroupChatForwardModal
+        key={forwardTarget.id}
+        sourceGroupId={group.id}
+        message={forwardTarget}
+        onClose={() => setForwardTarget(null)}
+        onForwardedToCurrentGroup={(saved) => acceptMessages([saved])}
+      />
+    )}
   </KeyboardAvoidingView>;
 }
 
@@ -964,8 +995,9 @@ const styles = StyleSheet.create({
   highlightedMessage: { backgroundColor: '#DDEBFF' },
   replyNavigation: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 16 },
   replyNavigationText: { flex: 1, color: '#46566D', fontSize: 12 },
-  replyAction: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingHorizontal: 8 },
-  ownReplyAction: { alignSelf: 'flex-end' },
+  messageActions: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  ownMessageActions: { alignSelf: 'flex-end' },
+  replyAction: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingHorizontal: 8 },
   pollReplyAction: { alignSelf: 'center', width: '100%', maxWidth: 450 },
   replyActionText: { color: BLUE, fontSize: 12, fontWeight: '600' },
   replyComposer: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8 },

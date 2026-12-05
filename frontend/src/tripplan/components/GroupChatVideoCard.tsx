@@ -4,6 +4,7 @@ import { PlayCircle } from 'lucide-react-native';
 import { Video, ResizeMode } from 'expo-av';
 import { getGroupChatVideoUrl, type GroupChatMessage } from '../api/groupChat';
 import type { PreviewVideo } from './GroupChatVideoPreview';
+import GroupChatForwardedBadge from './GroupChatForwardedBadge';
 
 interface Props {
     groupId: string;
@@ -39,6 +40,7 @@ export default function GroupChatVideoCard({ groupId, message, own, onPreview }:
 
     return <View style={[styles.card, own ? styles.own : styles.other]}>
         {!own && <Text style={styles.sender}>{message.senderName}</Text>}
+        {message.forwarded && <View style={styles.forwardedWrap}><GroupChatForwardedBadge light={own} /></View>}
 
         {failed ? <Text style={styles.missing}>Video unavailable</Text>
             : <Pressable
@@ -86,6 +88,7 @@ export default function GroupChatVideoCard({ groupId, message, own, onPreview }:
 
 const styles = StyleSheet.create({
     card: { width: '72%', maxWidth: 300, padding: 7, borderRadius: 18, gap: 6 },
+    forwardedWrap: { marginHorizontal: 5 },
     own: { alignSelf: 'flex-end', backgroundColor: '#0065EB', borderBottomRightRadius: 6 },
     other: { alignSelf: 'flex-start', backgroundColor: '#fff', borderWidth: 1, borderColor: '#E7ECF4', borderBottomLeftRadius: 6 },
     sender: { color: '#23012C', fontSize: 11, fontWeight: '800', marginHorizontal: 5 },

@@ -3,6 +3,7 @@ import { MapPin, Navigation } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import type { GroupChatMessage } from '../api/groupChat';
 import { mapRedirectState } from '../../map/MapScreen';
+import GroupChatForwardedBadge from './GroupChatForwardedBadge';
 
 export default function GroupChatLocationCard({ message, own }: { message: GroupChatMessage, own: boolean }) {
     const router = useRouter();
@@ -22,6 +23,7 @@ export default function GroupChatLocationCard({ message, own }: { message: Group
     return (
         <View style={[styles.card, own ? styles.ownCard : styles.otherCard]}>
             {!own && <Text style={styles.sender}>{message.senderName}</Text>}
+            {message.forwarded && <GroupChatForwardedBadge light={own} />}
 
             <Pressable style={styles.mapContainer} onPress={openMaps}>
                 <View style={styles.iconContainer}>

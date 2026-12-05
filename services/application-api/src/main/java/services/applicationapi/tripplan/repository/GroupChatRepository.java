@@ -11,12 +11,13 @@ public interface GroupChatRepository {
     Optional<GroupChatMessage> findById(UUID messageId);
 
     default GroupChatMessage insert(UUID messageId, UUID conversationId, UUID senderId,
-                                    String body, String messageType, Instant createdAt) {
-        return insert(messageId, conversationId, senderId, body, messageType, createdAt, null);
+                                    String body, String messageType, Instant createdAt, UUID replyToMessageId) {
+        return insert(messageId, conversationId, senderId, body, messageType, createdAt, replyToMessageId, false);
     }
 
     GroupChatMessage insert(UUID messageId, UUID conversationId, UUID senderId,
-                            String body, String messageType, Instant createdAt, UUID replyToMessageId);
+                            String body, String messageType, Instant createdAt,
+                            UUID replyToMessageId, boolean forwarded);
 
     List<GroupChatMessage> latest(UUID conversationId, int limit);
 

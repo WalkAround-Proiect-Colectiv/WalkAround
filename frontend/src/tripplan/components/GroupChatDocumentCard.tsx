@@ -3,6 +3,7 @@ import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View
 import { Download, FileText } from 'lucide-react-native';
 import { getGroupChatDocumentUrl, type GroupChatMessage } from '../api/groupChat';
 import GroupChatQuote from './GroupChatQuote';
+import GroupChatForwardedBadge from './GroupChatForwardedBadge';
 
 export function documentSize(bytes: number): string {
   return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.ceil(bytes / 1024))} KB`;
@@ -47,6 +48,7 @@ export default function GroupChatDocumentCard({ groupId, message, own }: {
 
   return <View style={[styles.card, own && styles.own]}>
     {!own && <Text style={styles.sender}>{message.senderName}</Text>}
+    {message.forwarded && <GroupChatForwardedBadge />}
     <GroupChatQuote reply={message.replyTo} />
     <View style={styles.row}>
       <View style={styles.icon}><FileText size={25} color="#0065EB" /></View>

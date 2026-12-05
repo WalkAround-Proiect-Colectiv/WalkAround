@@ -19,8 +19,19 @@ public record GroupChatMessageResponse(
         GroupChatVideoResponse video,
         GroupChatLocationResponse location,
         GroupChatReplyResponse replyTo,
-        GroupChatDocumentMetadata document
+        GroupChatDocumentMetadata document,
+        boolean forwarded
 ) {
+    public GroupChatMessageResponse(
+            UUID id, UUID conversationId, long sequence, UUID senderId,
+            String senderName, String body, Instant createdAt, String messageType,
+            GroupChatPollResponse poll, GroupChatImageResponse image,
+            GroupChatVideoResponse video, GroupChatLocationResponse location,
+            GroupChatReplyResponse replyTo, GroupChatDocumentMetadata document) {
+        this(id, conversationId, sequence, senderId, senderName, body, createdAt, messageType,
+                poll, image, video, location, replyTo, document, false);
+    }
+
     public static GroupChatMessageResponse from(GroupChatMessage message, GroupChatPollResponse poll,
                                                 GroupChatImageResponse image) {
         return from(message, poll, image, null, null, null);
@@ -49,6 +60,6 @@ public record GroupChatMessageResponse(
         return new GroupChatMessageResponse(
                 message.id(), message.conversationId(), message.sequence(), message.senderId(),
                 message.senderName(), message.body(), message.createdAt(), message.messageType(),
-                poll, image, video, location, replyTo, message.document());
+                poll, image, video, location, replyTo, message.document(), message.forwarded());
     }
 }

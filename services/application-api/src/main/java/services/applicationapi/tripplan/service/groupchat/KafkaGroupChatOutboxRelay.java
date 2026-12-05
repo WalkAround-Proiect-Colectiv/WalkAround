@@ -48,7 +48,7 @@ public class KafkaGroupChatOutboxRelay implements GroupChatOutboxRelay {
                         : mapper.writeValueAsString(new ChatEvent("GROUP_CHAT_MESSAGE",
                         message.id(), message.conversationId(), message.sequence(), pending.eventSequence(),
                         message.senderId(), message.senderName(), message.body(), message.createdAt(),
-                        message.messageType()));
+                        message.messageType(), message.forwarded()));
                 kafka.send(properties.topic(), message.conversationId().toString(), payload)
                         .get(properties.publishTimeout().toMillis(), TimeUnit.MILLISECONDS);
                 outbox.markPublished(pending.eventId());
@@ -82,7 +82,8 @@ public class KafkaGroupChatOutboxRelay implements GroupChatOutboxRelay {
             String senderName,
             String body,
             Instant createdAt,
-            String messageType
+            String messageType,
+            boolean forwarded
     ) {
     }
 }
