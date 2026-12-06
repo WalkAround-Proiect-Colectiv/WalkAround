@@ -39,6 +39,9 @@ import TravelModeSwitch from '../transit/components/TravelModeSwitch';
 import { useTransitRoutes } from '../transit/useTransitRoutes';
 import type { TravelMode } from '../transit/types';
 import { policeDistance, policePins, policePoi, type PoliceSearchResult } from './nearbyPolice';
+import SearchHistoryPanel from './SearchHistoryPanel';
+import { parseCoordinateSearch, type RecentLocationSearch } from './searchHistory';
+import { useLocationSearchHistory } from '../hooks/useLocationSearchHistory';
 
 type LatLng = { lat: number; lng: number; name?: string };
 type RouteStop = { id: string; point: LatLng };
@@ -215,6 +218,7 @@ export default function MapScreen() {
   const map = useRef<MapHandle>(null);
   const { session } = useSession();
   const { unreadCount, showPopup, dismissPopup } = useMapInboxNotice(session?.user.id ?? null);
+  const searchHistory = useLocationSearchHistory(session?.user.id ?? null);
   const [style, setStyle] = useState<StyleSpecification | null>(null);
   const { pickingForGroup } = useLocalSearchParams<{ pickingForGroup?: string }>();
   const [redirectData] = useState(() => ({
@@ -446,6 +450,7 @@ export default function MapScreen() {
       }
       handleMapCoordinateSelect([longitude, latitude]);
       map.current?.goTo({ center: [longitude, latitude], zoom: 14 });
+      searchHistory.rememberSearch(query);
       return;
     }
 
@@ -453,6 +458,7 @@ export default function MapScreen() {
       setCoordinateError('Enter coordinates or a place name to search.');
       return;
     }
+    searchHistory.rememberSearch(query);
 
     if (poiResults.length > 0) {
       selectPoiResult(poiResults[0]);
@@ -552,7 +558,23 @@ export default function MapScreen() {
     });
   }
 
+  function selectRecentSearch({ query }: RecentLocationSearch) {
+    searchHistory.dismiss();
+    searchHistory.rememberSearch(query);
+    const coordinates = parseCoordinateSearch(query);
+    if (coordinates) {
+      handleMapCoordinateSelect(coordinates);
+      if (isInCoverage(coordinates[0], coordinates[1])) map.current?.goTo({ center: coordinates, zoom: 14 });
+      return;
+    }
+    immediatePoiQuery.current = query;
+    setCoordinateQuery(query);
+  }
+
   function selectPoiResult(result: PoiSearchResult) {
+    searchHistory.dismiss();
+    searchHistory.rememberSearch(coordinateQuery);
+    searchHistory.rememberView(result);
     suppressPoiQuery.current = result.name;
     handleMapCoordinateSelect(result.coordinates);
     setCoordinateQuery(result.name);
@@ -1610,6 +1632,8 @@ export default function MapScreen() {
                 value={coordinateQuery}
                 onChangeText={value => { setCoordinateQuery(value); setCoordinateError(null); setPoiResults([]); }}
                 onSubmitEditing={searchCoordinates}
+                onFocus={searchHistory.show}
+                onBlur={searchHistory.hide}
                 placeholder="Search places or coordinates"
                 placeholderTextColor="#8491a2"
                 returnKeyType="search"
@@ -1642,6 +1666,13 @@ export default function MapScreen() {
             <Text style={styles.planTripSearchText}>Plan a trip</Text>
             <Plus size={23} color="#0065EB" />
           </Pressable>}
+          {searchHistory.isOpen && !coordinateQuery.trim() && poiResults.length === 0 && <SearchHistoryPanel
+              history={searchHistory.history}
+              onSelectSearch={selectRecentSearch}
+              onSelectView={selectPoiResult}
+              onClearSearches={searchHistory.clearSearches}
+              onClearViews={searchHistory.clearViews}
+          />}
           {poiResults.length > 0 && <View style={[styles.poiResults, !compactSearchLayout && showPlanTripLink && styles.poiResultsJoined]}>
             <ScrollView
                 style={styles.poiResultsList}

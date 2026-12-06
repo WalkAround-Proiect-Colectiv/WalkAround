@@ -6,6 +6,12 @@ The search field below the map accepts `latitude, longitude` coordinates or a pl
 
 POI and coordinate interaction uses two platform gestures: native and web support a long press, while web also supports a single click. The target check uses the 15-meter physical radius around the gesture, converts it to screen pixels using the current zoom and latitude, and clamps the hit area to 8–24 px. A hit places or selects a POI pin. When several POIs match the same area, the detail panel exposes Previous/Next buttons and an `n/m` counter to cycle through the nearby cluster. If no POI is close enough, the gesture falls back to a coordinate-only selection named "Selected location". Double-click/double-tap can place the marker directly, and the X control is the explicit marker-removal action.
 
+## Location search history
+
+Signed-in users see their search history when they focus the empty search field: **Recent searched locations** (the text they searched for, including `latitude, longitude` coordinates) and **Recent viewed locations** (search results they opened). Tapping a recent search runs it again; tapping a viewed location opens it from its saved coordinates without a new place search. Each section has its own **Clear** action. Places tapped on the map are not recorded, and signed-out users have no history.
+
+`searchHistory.ts` holds the API calls and response parsing (covered by `tests/searchHistory.test.mjs`), `SearchHistoryPanel.tsx` draws the two sections, and `hooks/useLocationSearchHistory.ts` loads the history each time the field is focused and records searches and views without blocking the map. A failed history request only hides the panel. The history is stored by the Application API; see its [location search history README](../../../services/application-api/src/main/java/services/applicationapi/locationsearchhistory/README.md).
+
 ## Map filters
 
 The features menu's **Map filters** entry opens `PoiFilters.tsx`, where users can tick one or more filters: **Events**, **Tourist attractions** and the place filters in the table below. **Show all** and **Reset filters** clear the selection.
