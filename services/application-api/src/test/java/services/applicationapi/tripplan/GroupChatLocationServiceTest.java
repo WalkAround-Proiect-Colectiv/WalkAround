@@ -7,16 +7,29 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
 import services.applicationapi.tripplan.configurations.GroupChatProperties;
+import services.applicationapi.tripplan.controllers.GroupChatLocationController;
+import services.applicationapi.tripplan.controllers.exceptionhandlers.GroupChatExceptionHandler;
 import services.applicationapi.tripplan.dto.GroupChatLocationRequest;
 import services.applicationapi.tripplan.dto.GroupChatLocationResponse;
 import services.applicationapi.tripplan.dto.GroupChatMessageResponse;
@@ -143,5 +156,40 @@ class GroupChatLocationServiceTest {
         assertThatThrownBy(() -> service.sendLocation(
                 groupId, userId, messageId, "Other", new GroupChatLocationRequest(46.77, 23.59, "Park", "Cluj"), null))
                 .isInstanceOf(GroupChatConflictException.class);
+    }
+
+    @AfterEach
+    void clearSecurity() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void locationControllerMapsInvalidCoordinatesToBadRequestProblemDetail() throws Exception {
+        UUID groupId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(members.existsByGroup_IdAndUser_Id(groupId, userId)).thenReturn(true);
+
+        Jwt jwt = Jwt.withTokenValue("tok")
+                .header("alg", "HS256")
+                .subject(userId.toString())
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
+
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new GroupChatLocationController(service))
+                .setControllerAdvice(new GroupChatExceptionHandler())
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
+                .build();
+
+        mvc.perform(post("/api/trip-plan-groups/" + groupId + "/chat/messages/locations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "messageId": "%s",
+                                  "body": "Bad coords",
+                                  "location": { "latitude": 120.0, "longitude": 23.59, "title": "Bad" }
+                                }
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Invalid coordinates"));
     }
 }

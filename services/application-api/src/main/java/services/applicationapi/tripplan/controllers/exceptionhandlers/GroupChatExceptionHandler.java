@@ -3,6 +3,7 @@ package services.applicationapi.tripplan.controllers.exceptionhandlers;
 import services.applicationapi.tripplan.service.exceptions.GroupChatDocumentNotFoundException;
 import services.applicationapi.tripplan.service.exceptions.GroupChatDocumentStorageException;
 import services.applicationapi.tripplan.controllers.GroupChatDocumentController;
+import services.applicationapi.tripplan.controllers.GroupChatLocationController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -29,7 +30,9 @@ import services.applicationapi.tripplan.service.exceptions.TripPlanAuthenticatio
 import services.applicationapi.tripplan.service.exceptions.GroupChatVideoStorageException;
 import services.applicationapi.tripplan.service.exceptions.GroupChatVideoNotFoundException;
 
-@RestControllerAdvice(assignableTypes = {GroupChatController.class, GroupChatDocumentController.class})
+@RestControllerAdvice(assignableTypes = {
+        GroupChatController.class, GroupChatDocumentController.class, GroupChatLocationController.class
+})
 public class GroupChatExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GroupChatExceptionHandler.class);
