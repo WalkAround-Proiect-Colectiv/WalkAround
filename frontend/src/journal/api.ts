@@ -1,5 +1,3 @@
-import { Platform } from 'react-native';
-import type { ImagePickerAsset } from 'expo-image-picker';
 import type { SavedTripPlan } from '../tripplan/api/tripPlanning';
 
 export const MAX_COVER_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -18,6 +16,14 @@ export type JournalTrip = {
   updatedAt: string;
   coverImageUrl?: string | null;
   coverThumbnailUrl?: string | null;
+};
+
+export type CoverImageAsset = {
+  uri: string;
+  fileName?: string | null;
+  mimeType?: string | null;
+  fileSize?: number | null;
+  file?: File | Blob | null;
 };
 
 export type TripInput = {
@@ -39,12 +45,13 @@ export function isSafeImageUrl(url: string | null | undefined): url is string {
   return typeof url === 'string' && /^https:\/\/[^\s]+$/.test(url);
 }
 
-export function buildCoverFormData(asset: ImagePickerAsset): FormData {
+export function buildCoverFormData(asset: CoverImageAsset): FormData {
   if (typeof asset.fileSize === 'number' && asset.fileSize > MAX_COVER_IMAGE_BYTES) {
     throw { status: 413, detail: 'The selected cover image is too large. Choose one under 5 MB.' };
   }
   const body = new FormData();
-  if (Platform.OS === 'web') {
+  const isWeb = typeof document !== 'undefined';
+  if (isWeb) {
     if (!asset.file) {
       throw { status: 400, detail: 'Could not read the selected cover image. Please choose it again.' };
     }
@@ -74,7 +81,7 @@ export function createJournalApi(send: Sender) {
       send<JournalTrip>('/api/journal/trips', json('POST', { ...input, requestId })),
     update: (id: string, input: TripInput) =>
       send<JournalTrip>(`/api/journal/trips/${encodeURIComponent(id)}`, json('PUT', { ...input, requestId: id })),
-    uploadCoverImage: (id: string, asset: ImagePickerAsset) =>
+    uploadCoverImage: (id: string, asset: CoverImageAsset) =>
       send<JournalTrip>(`/api/journal/trips/${encodeURIComponent(id)}/cover-image`, {
         method: 'POST',
         body: buildCoverFormData(asset),
