@@ -1,16 +1,38 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, CalendarDays, ChevronRight, Download, MapPin, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { ArrowLeft, CalendarDays, ChevronRight, Download, ImagePlus, MapPin, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react-native';
 import type { SavedTripPlan } from '../tripplan/api/tripPlanning';
 import { journalApi } from './client';
-import { journalError, type JournalTrip } from './api';
+import { isSafeImageUrl, journalError, MAX_COVER_IMAGE_BYTES, type JournalTrip } from './api';
 import { dateLabel } from './dates';
 import JournalTripForm from './JournalTripForm';
 import { Command, JournalPage, styles } from './ui';
 
 export function JournalScreen() {
   return <JournalPage title="Private journal" root><TripList /></JournalPage>;
+}
+
+function TripCardCover({ trip }: { trip: JournalTrip }) {
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const uri = isSafeImageUrl(trip.coverThumbnailUrl)
+    ? trip.coverThumbnailUrl
+    : isSafeImageUrl(trip.coverImageUrl)
+      ? trip.coverImageUrl
+      : null;
+
+  if (!uri || failedUri === uri) return null;
+  return (
+    <Image
+      source={{ uri }}
+      style={styles.coverListImage}
+      resizeMode="cover"
+      onError={() => setFailedUri(uri)}
+      accessibilityLabel={`${trip.title} cover image`}
+      accessibilityIgnoresInvertColors
+    />
+  );
 }
 
 function TripList() {
@@ -53,6 +75,7 @@ function TripList() {
     {!loading && !error && !items.length && <Text style={styles.muted}>No trips yet.</Text>}
     {items.map(trip => <Pressable key={trip.id} accessibilityRole="button" accessibilityLabel={`Open ${trip.title}`}
       style={styles.tripRow} onPress={() => router.push({ pathname: '/journal/[id]', params: { id: trip.id } })}>
+      <TripCardCover trip={trip} />
       <View style={styles.between}><Text style={styles.heading}>{trip.title}</Text><ChevronRight size={20} color="#0065EB" /></View>
       <View style={styles.row}><MapPin size={16} color="#637084" /><Text style={styles.text}>{trip.destinationCity}, {trip.countryName}</Text></View>
       <Text style={styles.muted}>{dateLabel(trip.startDate)} - {dateLabel(trip.endDate)}</Text>
@@ -149,36 +172,105 @@ function TripDetail({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [coverImageFailed, setCoverImageFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const alive = useRef(true);
+
   useEffect(() => {
     alive.current = true;
     Promise.all([journalApi.get(id), journalApi.settings()]).then(([found, settings]) => {
-      if (alive.current) { setTrip(found); setToday(settings.today); }
+      if (alive.current) { setTrip(found); setCoverImageFailed(false); setToday(settings.today); }
     }).catch(failure => { if (alive.current) setError(journalError(failure)); })
       .finally(() => { if (alive.current) setLoading(false); });
     return () => { alive.current = false; };
   }, [id, attempt]);
+
+  async function uploadCover() {
+    if (!trip || uploadingCover || deleting) return;
+    setError(null);
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
+    if (result.canceled || !result.assets[0]) return;
+    const asset = result.assets[0];
+    if (typeof asset.fileSize === 'number' && asset.fileSize > MAX_COVER_IMAGE_BYTES) {
+      setError('The selected cover image is too large. Choose one under 5 MB.');
+      return;
+    }
+    setUploadingCover(true);
+    try {
+      const updated = await journalApi.uploadCoverImage(trip.id, asset);
+      if (alive.current) { setTrip(updated); setCoverImageFailed(false); }
+    } catch (failure) {
+      if (alive.current) setError(journalError(failure));
+    } finally {
+      if (alive.current) setUploadingCover(false);
+    }
+  }
+
+  async function removeCover() {
+    if (!trip || uploadingCover || deleting) return;
+    setUploadingCover(true);
+    setError(null);
+    try {
+      const updated = await journalApi.removeCoverImage(trip.id);
+      if (alive.current) { setTrip(updated); setCoverImageFailed(false); }
+    } catch (failure) {
+      if (alive.current) setError(journalError(failure));
+    } finally {
+      if (alive.current) setUploadingCover(false);
+    }
+  }
+
   async function remove() {
     if (deleting) return;
     setDeleting(true); setError(null);
     try { await journalApi.remove(id); if (alive.current) router.replace('/journal'); }
     catch (failure) { if (alive.current) { setError(journalError(failure)); setDeleting(false); } }
   }
-  if (editing && trip) return <JournalTripForm today={today} trip={trip} onSaved={saved => { setTrip(saved); setEditing(false); }} onCancel={() => setEditing(false)} />;
+
+  if (editing && trip) return <JournalTripForm today={today} trip={trip} onSaved={saved => { setTrip(saved); setCoverImageFailed(false); setEditing(false); }} onCancel={() => setEditing(false)} />;
+
+  const coverUri = trip && isSafeImageUrl(trip.coverImageUrl) ? trip.coverImageUrl : null;
+
   return <ScrollView contentContainerStyle={styles.content}>
     {loading && <ActivityIndicator color="#0065EB" accessibilityLabel="Loading journal trip" />}
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {!loading && !trip && <Command label="Retry trip" icon={RefreshCw} onPress={() => { setLoading(true); setError(null); setAttempt(value => value + 1); }} />}
     {trip && <>
+      {coverUri && !coverImageFailed && (
+        <Image
+          source={{ uri: coverUri }}
+          style={styles.coverDetailImage}
+          resizeMode="cover"
+          onError={() => setCoverImageFailed(true)}
+          accessibilityLabel={`${trip.title} cover image`}
+          accessibilityIgnoresInvertColors
+        />
+      )}
+      <View style={styles.row}>
+        <Command
+          label={uploadingCover ? 'Uploading cover…' : (coverUri ? 'Change cover image' : 'Add cover image')}
+          icon={ImagePlus}
+          disabled={uploadingCover || deleting}
+          onPress={() => { void uploadCover(); }}
+        />
+        {coverUri && (
+          <Command
+            label="Remove cover"
+            icon={Trash2}
+            disabled={uploadingCover || deleting}
+            onPress={() => { void removeCover(); }}
+          />
+        )}
+      </View>
       <Text accessibilityRole="header" style={styles.heading}>{trip.title}</Text>
       <View style={styles.row}><MapPin size={20} color="#0065EB" /><Text style={styles.text}>{trip.destinationCity}, {trip.countryName}</Text></View>
       <View style={styles.row}><CalendarDays size={20} color="#0065EB" /><Text style={styles.text}>{dateLabel(trip.startDate)} - {dateLabel(trip.endDate)}</Text></View>
       <View style={styles.section}><Text style={styles.label}>Description</Text><Text style={styles.text}>{trip.description}</Text></View>
       <View style={styles.row}>
-        <Command label="Edit trip" icon={Pencil} disabled={deleting} onPress={() => { setError(null); setEditing(true); setConfirming(false); }} />
-        <Command label="Delete trip" icon={Trash2} disabled={deleting} onPress={() => setConfirming(true)} />
+        <Command label="Edit trip" icon={Pencil} disabled={deleting || uploadingCover} onPress={() => { setError(null); setEditing(true); setConfirming(false); }} />
+        <Command label="Delete trip" icon={Trash2} disabled={deleting || uploadingCover} onPress={() => setConfirming(true)} />
       </View>
       {confirming && <View style={styles.warning}>
         <Text style={styles.text}>Delete {trip.title} from your private journal?</Text>
