@@ -1,5 +1,6 @@
 package services.applicationapi.journal.service;
 
+import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
@@ -8,11 +9,14 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import services.applicationapi.country.repository.CountryRepository;
 import services.applicationapi.journal.dto.*;
@@ -24,10 +28,13 @@ import services.applicationapi.tripplan.service.flightsearch.DestinationCityVali
 import services.applicationapi.tripplan.service.savedplan.SavedTripPlanService;
 import services.applicationapi.tripplan.service.utils.CityNameNormalizer;
 import tools.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
-@Transactional
 public class JournalTripService {
+    private static final Logger log = LoggerFactory.getLogger(JournalTripService.class);
+
     public record Page(List<JournalTrip> items, Integer nextPage) {}
     private final JournalTripRepository trips;
     private final SavedTripPlanService plans;
@@ -35,10 +42,36 @@ public class JournalTripService {
     private final DestinationCityValidator cities;
     private final Clock clock;
     private final ObjectMapper json;
+    private final JournalCoverImageProcessor coverProcessor;
+    private final JournalCoverImageStorage coverStorage;
+    private final TransactionTemplate transactions;
 
     public JournalTripService(JournalTripRepository trips, SavedTripPlanService plans, CountryRepository countries,
                               DestinationCityValidator cities, @Qualifier("journalClock") Clock clock, ObjectMapper json) {
-        this.trips = trips; this.plans = plans; this.countries = countries; this.cities = cities; this.clock = clock; this.json = json;
+        this(trips, plans, countries, cities, clock, json, null, null, null);
+    }
+
+    @Autowired
+    public JournalTripService(
+            JournalTripRepository trips,
+            SavedTripPlanService plans,
+            CountryRepository countries,
+            DestinationCityValidator cities,
+            @Qualifier("journalClock") Clock clock,
+            ObjectMapper json,
+            JournalCoverImageProcessor coverProcessor,
+            JournalCoverImageStorage coverStorage,
+            TransactionTemplate transactions
+    ) {
+        this.trips = trips;
+        this.plans = plans;
+        this.countries = countries;
+        this.cities = cities;
+        this.clock = clock;
+        this.json = json;
+        this.coverProcessor = coverProcessor;
+        this.coverStorage = coverStorage;
+        this.transactions = transactions;
     }
 
     public LocalDate today() { return LocalDate.now(clock); }
@@ -46,20 +79,25 @@ public class JournalTripService {
     @Transactional(readOnly = true)
     public Page list(UUID owner, int page) {
         if (page < 0 || page > 100000) throw failure(HttpStatus.BAD_REQUEST, "Invalid journal page.");
-        var rows = trips.list(owner, page);
-        return new Page(rows.stream().limit(20).toList(), rows.size() > 20 ? page + 1 : null);
+        var rows = trips.listStored(owner, page);
+        return new Page(rows.stream().limit(20).map(this::withCoverUrls).toList(), rows.size() > 20 ? page + 1 : null);
     }
 
     @Transactional(readOnly = true)
-    public JournalTrip get(UUID owner, UUID id) { return required(owner, id).trip(); }
+    public JournalTrip get(UUID owner, UUID id) {
+        return withCoverUrls(required(owner, id));
+    }
 
+    @Transactional
     public JournalTrip create(UUID owner, JournalTripRequest request) {
         if (!trips.lockOwner(owner)) throw failure(HttpStatus.UNAUTHORIZED, "Please sign in again.");
         String fingerprint = fingerprint(request);
         var existing = trips.find(owner, request.requestId());
         if (existing.isPresent()) {
-            if (!existing.get().fingerprint().equals(fingerprint)) throw failure(HttpStatus.CONFLICT, "This save request was already used. Please try saving again.");
-            return existing.get().trip();
+            if (!existing.get().fingerprint().equals(fingerprint)) {
+                throw failure(HttpStatus.CONFLICT, "This save request was already used. Please try saving again.");
+            }
+            return withCoverUrls(existing.get());
         }
         TripPlanResponse source = null;
         if (request.sourcePlanId() != null) {
@@ -69,20 +107,102 @@ public class JournalTripService {
         }
         var prepared = prepare(request, source, null);
         try { return trips.create(owner, prepared, fingerprint); }
-        catch (DataIntegrityViolationException exception) { throw failure(HttpStatus.CONFLICT, "The trip could not be saved. Refresh and try again."); }
+        catch (DataIntegrityViolationException exception) {
+            throw failure(HttpStatus.CONFLICT, "The trip could not be saved. Refresh and try again.");
+        }
     }
 
+    @Transactional
     public JournalTrip update(UUID owner, UUID id, JournalTripRequest request) {
-        var current = required(owner, id).trip();
+        var current = required(owner, id);
         if (!id.equals(request.requestId()) || request.sourcePlanId() != null || request.startMode() != null || request.keepNights() != null) {
             throw failure(HttpStatus.BAD_REQUEST, "Edit this journal trip independently of its source plan.");
         }
-        var prepared = prepare(request, null, current);
-        return trips.update(owner, prepared);
+        var prepared = prepare(request, null, current.trip());
+        return attachCoverUrls(trips.update(owner, prepared), current.coverImageFilePath());
+    }
+
+    public JournalTrip uploadCoverImage(UUID owner, UUID id, MultipartFile file) {
+        if (coverProcessor == null || coverStorage == null) {
+            throw failure(HttpStatus.SERVICE_UNAVAILABLE, "Cover image storage is not configured.");
+        }
+        required(owner, id);
+        byte[] rawBytes;
+        try {
+            rawBytes = file == null ? new byte[0] : file.getBytes();
+        } catch (IOException exception) {
+            throw failure(HttpStatus.BAD_REQUEST, "Could not read uploaded cover image.");
+        }
+        byte[] processedJpeg = coverProcessor.process(rawBytes);
+        UUID imageId = UUID.randomUUID();
+        var storedCover = coverStorage.upload(owner, id, imageId, processedJpeg);
+
+        record Result(JournalTripRepository.Stored updated, String previousFileId) {}
+        Result result;
+        try {
+            result = executeInTransaction(() -> {
+                var current = required(owner, id);
+                trips.updateCoverImage(owner, id, storedCover.fileId(), storedCover.filePath());
+                return new Result(required(owner, id), current.coverImageFileId());
+            });
+        } catch (RuntimeException exception) {
+            coverStorage.delete(storedCover.fileId());
+            throw exception;
+        }
+        if (result.previousFileId() != null && !result.previousFileId().equals(storedCover.fileId())) {
+            coverStorage.delete(result.previousFileId());
+        }
+        return withCoverUrls(result.updated());
+    }
+
+    public JournalTrip deleteCoverImage(UUID owner, UUID id) {
+        record Result(JournalTripRepository.Stored updated, String previousFileId) {}
+        Result result = executeInTransaction(() -> {
+            var current = required(owner, id);
+            trips.updateCoverImage(owner, id, null, null);
+            return new Result(required(owner, id), current.coverImageFileId());
+        });
+        if (result.previousFileId() != null && coverStorage != null) {
+            coverStorage.delete(result.previousFileId());
+        }
+        return withCoverUrls(result.updated());
     }
 
     public void delete(UUID owner, UUID id) {
-        if (trips.delete(owner, id) == 0) throw failure(HttpStatus.NOT_FOUND, "Journal trip not found.");
+        String previousFileId = executeInTransaction(() -> {
+            var current = required(owner, id);
+            if (trips.delete(owner, id) == 0) {
+                throw failure(HttpStatus.NOT_FOUND, "Journal trip not found.");
+            }
+            return current.coverImageFileId();
+        });
+        if (previousFileId != null && coverStorage != null) {
+            coverStorage.delete(previousFileId);
+        }
+    }
+
+    private <T> T executeInTransaction(java.util.function.Supplier<T> action) {
+        if (transactions == null) {
+            return action.get();
+        }
+        return transactions.execute(status -> action.get());
+    }
+
+    private JournalTrip withCoverUrls(JournalTripRepository.Stored stored) {
+        return attachCoverUrls(stored.trip(), stored.coverImageFilePath());
+    }
+
+    private JournalTrip attachCoverUrls(JournalTrip base, String path) {
+        if (path == null || path.isBlank() || coverStorage == null) {
+            return base;
+        }
+        return new JournalTrip(
+                base.id(), base.title(), base.description(), base.destinationCity(),
+                base.countryCode(), base.countryName(), base.startDate(), base.endDate(),
+                base.sourcePlanId(), base.createdAt(), base.updatedAt(),
+                coverStorage.imageUrl(path),
+                coverStorage.thumbnailUrl(path)
+        );
     }
 
     private JournalTrip prepare(JournalTripRequest request, TripPlanResponse source, JournalTrip current) {
@@ -97,7 +217,10 @@ public class JournalTripService {
             city = current.destinationCity();
         } else {
             try { city = cities.validate(city, code).name(); }
-            catch (InvalidFlightSearchException exception) { throw failure(HttpStatus.BAD_REQUEST, "The destination city was not found in the selected country."); }
+            catch (InvalidFlightSearchException exception) {
+                log.warn("Destination validation failed for city='{}', country='{}': {}", city, code, exception.getMessage());
+                throw failure(HttpStatus.BAD_REQUEST, "The destination city was not found in the selected country.");
+            }
         }
         var window = source == null ? null : new JournalDates.PlanWindow(source.departureFrom().toLocalDate(), source.departureUntil().toLocalDate(), source.stayingNights());
         var dates = JournalDates.resolve(request.startDate(), request.endDate(), window, request.startMode(), request.keepNights());
@@ -116,7 +239,7 @@ public class JournalTripService {
     private String text(String value, int limit, boolean multiline, String field) {
         if (value == null || value.isBlank() || value.strip().length() > limit
                 || value.codePoints().anyMatch(character -> Character.isISOControl(character)
-                    && !(multiline && (character == '\n' || character == '\r' || character == '\t')))) {
+                && !(multiline && (character == '\n' || character == '\r' || character == '\t')))) {
             throw failure(HttpStatus.BAD_REQUEST, field + " must contain 1 to " + limit + " valid characters.");
         }
         return value.strip();
@@ -127,5 +250,8 @@ public class JournalTripService {
         catch (NoSuchAlgorithmException exception) { throw new IllegalStateException(exception); }
     }
 
-    private static ResponseStatusException failure(HttpStatus status, String message) { return new ResponseStatusException(status, message); }
+    private static ResponseStatusException failure(HttpStatus status, String message) {
+        log.warn("Journal request rejected ({}): {}", status.value(), message);
+        return new ResponseStatusException(status, message);
+    }
 }
