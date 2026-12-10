@@ -1,6 +1,6 @@
 # Private Journal Trips
 
-Journal trips belong to one user and are stored independently from saved planning presets. Flyway V33 adds `journal_trips` with an owner foreign key, required title/description/location, date-only duration, an optional personal source-plan reference, timestamps, and a creation-request fingerprint. V32 is reserved for the group-chat location migration already on main. Deleting a source plan clears only the reference; deleting a journal trip does not delete or change its source.
+Journal trips belong to one user and are stored independently from saved planning presets. Flyway V33 adds `journal_trips` with an owner foreign key, required title/description/location, date-only duration, an optional personal source-plan reference, timestamps, and a creation-request fingerprint. V32 is reserved for the group-chat location migration already on main. Deleting a source plan clears only the reference; deleting a journal trip does not delete or change its source. Flyway V44 enables PostgreSQL's `pg_trgm` extension and adds GIN trigram indexes on `title` and `destination_city` to support similarity-ranked trip search.
 
 ## Rules And Reuse
 
@@ -13,6 +13,7 @@ Journal trips belong to one user and are stored independently from saved plannin
 - The user explicitly chooses `startMode: PLANNED | CUSTOM` and `keepNights: true | false`. PLANNED enforces the saved departure dates; CUSTOM allows any non-past start, including for an expired plan.
 - Keeping nights computes start plus saved nights server-side. Otherwise `endDate` is mandatory. Name, description, and destination may differ from the source; blank source descriptions do not waive the journal's required description.
 - Imports copy values and have no live synchronization with the source. Editing uses normal dates and cannot replace the original source-plan reference.
+- Optional `query` filters on the list endpoint are trimmed, capped at 120 valid characters (rejecting ISO control characters with `400`), and matched against `title`, `destination_city`, and `title || ' ' || destination_city` via escaped `ILIKE` substring matching combined with `pg_trgm` `word_similarity` (`>= 0.35` for terms of at least 3 characters). Substring matches rank first, followed by highest trigram similarity and creation order.
 
 ## API
 
@@ -21,7 +22,7 @@ Every endpoint requires a Bearer access JWT. Reads use `Cache-Control: no-store`
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/journal/trips/settings` | `{today,timeZone}` for consistent date controls; UTC |
-| GET | `/api/journal/trips?page=0` | Owner-only `{items,nextPage}`, 20 items per page |
+| GET | `/api/journal/trips?page=0&query=...` | Owner-only `{items,nextPage}`, 20 items per page, optionally filtered and relevance-ranked by title or destination city |
 | GET | `/api/journal/trips/{id}` | Private detail |
 | POST | `/api/journal/trips` | Manual creation or personal-plan import |
 | PUT | `/api/journal/trips/{id}` | Owner-only full-field edit |
@@ -51,6 +52,6 @@ The request UUID is also the new trip's ID. A transaction-level user-row lock se
 
 ## Verification
 
-Use Java 25 and the module wrapper: `./mvnw '-Dtest=Journal*Test' test` (Windows: `mvnw.cmd`). Unit tests cover date boundaries/leap days, private ownership, mandatory fields, catalog validation, import confirmation and duplicate submissions. HTTP security tests use the production security chain. `JournalFlowIntegrationTest` boots the API, applies all migrations through V33 to disposable PostgreSQL, signs test JWTs, and exercises CRUD, personal-only plan listing/import, expired windows, computed dates, repeat imports, source deletion, and unauthorized access. The existing external destination and image-storage boundaries are mocked, not the database.
+Use Java 25 and the module wrapper: `./mvnw '-Dtest=Journal*Test' test` (Windows: `mvnw.cmd`). Unit tests cover date boundaries/leap days, private ownership, mandatory fields, catalog validation, import confirmation and duplicate submissions. HTTP security tests use the production security chain. `JournalFlowIntegrationTest` boots the API, applies all migrations through V44 to disposable PostgreSQL, signs test JWTs, and exercises CRUD, search, personal-only plan listing/import, expired windows, computed dates, repeat imports, source deletion, and unauthorized access. The existing external destination and image-storage boundaries are mocked, not the database.
 
 Database tests require Docker and default to `postgres:18`. A cached compatible image can be selected with `-Djournal.test-image=postgis/postgis:17-3.5`. Skips caused by missing Docker must not be reported as passed database verification. No extra production service or scheduler is added.
