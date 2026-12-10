@@ -1,6 +1,6 @@
 # Private Journal Trips
 
-Open **Private journal** from the map's features menu. `/journal` lists only the signed-in user's trips. `/journal/new` supports manual creation and importing a personal saved plan; `/journal/[id]` shows a trip with Edit and confirmed Delete actions. Signed-out users are redirected to login. Expenses, bookings, photos, and attraction collections are not implemented by this feature.
+Open **Private journal** from the map's features menu. `/journal` lists only the signed-in user's trips. `/journal/new` supports manual creation and importing a personal saved plan; `/journal/[id]` shows a trip with Edit and confirmed Delete actions. Signed-out users are redirected to login. Each trip supports an optional cover image shown on the trip list and detail screens. Expenses, bookings, multi-photo galleries, and attraction collections are not implemented by this feature.
 
 ## Creation And Import
 
@@ -16,6 +16,12 @@ Import lists all personal saved plans with pagination, including expired windows
 - **No, choose an end date**: an explicit end is required; same-day trips are allowed.
 
 Imports are independent snapshots. Editing a journal trip does not modify the source plan and uses normal journal date fields rather than repeating import choices. A plan may be imported repeatedly for different trips. Deleting a source plan does not delete journal trips. Existing journal records remain readable after their dates pass.
+
+## Cover Image
+
+- Users can choose an optional JPEG or PNG cover image (up to 5 MB) during manual creation, saved-plan import, trip editing, or directly from `/journal/[id]`.
+- Images are picked with `expo-image-picker` and uploaded via `POST /api/journal/trips/{id}/cover-image`; existing covers can be replaced or removed (`DELETE /api/journal/trips/{id}/cover-image`).
+- Cover thumbnails and full images are rendered only from validated `https://` signed ImageKit URLs returned by the API.
 
 ## Reliability And Privacy
 
