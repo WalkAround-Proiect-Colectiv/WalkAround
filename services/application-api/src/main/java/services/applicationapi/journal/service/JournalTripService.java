@@ -45,8 +45,16 @@ public class JournalTripService {
 
     @Transactional(readOnly = true)
     public Page list(UUID owner, int page) {
+        return list(owner, page, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Page list(UUID owner, int page, String query) {
         if (page < 0 || page > 100000) throw failure(HttpStatus.BAD_REQUEST, "Invalid journal page.");
-        var rows = trips.list(owner, page);
+        String normalizedQuery = normalizeQuery(query);
+        var rows = normalizedQuery == null
+                ? trips.list(owner, page)
+                : trips.search(owner, normalizedQuery, page);
         return new Page(rows.stream().limit(20).toList(), rows.size() > 20 ? page + 1 : null);
     }
 
@@ -120,6 +128,15 @@ public class JournalTripService {
             throw failure(HttpStatus.BAD_REQUEST, field + " must contain 1 to " + limit + " valid characters.");
         }
         return value.strip();
+    }
+
+    private String normalizeQuery(String query) {
+        if (query == null || query.isBlank()) return null;
+        String stripped = query.strip();
+        if (stripped.length() > 120 || stripped.codePoints().anyMatch(Character::isISOControl)) {
+            throw failure(HttpStatus.BAD_REQUEST, "Search query must contain 1 to 120 valid characters.");
+        }
+        return stripped;
     }
 
     private String fingerprint(JournalTripRequest request) {

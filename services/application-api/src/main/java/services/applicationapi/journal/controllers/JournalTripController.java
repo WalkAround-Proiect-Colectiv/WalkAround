@@ -24,8 +24,8 @@ public class JournalTripController {
     public ResponseEntity<Settings> settings() { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Settings(trips.today(), "UTC")); }
 
     @GetMapping
-    public ResponseEntity<JournalTripService.Page> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "0") int page) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trips.list(owner(jwt), page));
+    public ResponseEntity<JournalTripService.Page> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "0") int page, @RequestParam(required = false) String query) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(trips.list(owner(jwt), page, query));
     }
 
     @GetMapping("/{id}")

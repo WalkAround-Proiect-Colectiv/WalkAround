@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, CalendarDays, ChevronRight, Download, MapPin, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react-native';
+import { ArrowLeft, CalendarDays, ChevronRight, Download, MapPin, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react-native';
 import type { SavedTripPlan } from '../tripplan/api/tripPlanning';
 import { journalApi } from './client';
 import { journalError, type JournalTrip } from './api';
@@ -20,39 +20,103 @@ function TripList() {
   const [loading, setLoading] = useState(true);
   const [more, setMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const generation = useRef(0);
-  const refresh = useCallback(() => {
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (trimmed === debouncedQuery) return;
+    const timer = setTimeout(() => {
+      setLoading(true);
+      setDebouncedQuery(trimmed);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery, debouncedQuery]);
+
+  const refresh = useCallback((query: string) => {
     const active = ++generation.current;
-    return journalApi.list().then(page => { if (generation.current === active) { setItems(page.items); setNext(page.nextPage); setError(null); } })
-      .catch(failure => { if (generation.current === active) setError(journalError(failure)); })
-      .finally(() => { if (generation.current === active) { setLoading(false); setMore(false); } });
+    return journalApi.list(0, query)
+        .then(page => {
+          if (generation.current === active) {
+            setItems(page.items);
+            setNext(page.nextPage);
+            setError(null);
+          }
+        })
+        .catch(failure => {
+          if (generation.current === active) setError(journalError(failure));
+        })
+        .finally(() => {
+          if (generation.current === active) {
+            setLoading(false);
+            setMore(false);
+          }
+        });
   }, []);
+
   useFocusEffect(useCallback(() => {
-    void refresh();
+    void refresh(debouncedQuery);
     return () => { generation.current += 1; };
-  }, [refresh]));
+  }, [refresh, debouncedQuery]));
 
   async function loadMore() {
     if (next === null || more) return;
     const active = generation.current;
     setMore(true);
     try {
-      const page = await journalApi.list(next);
+      const page = await journalApi.list(next, debouncedQuery);
       if (active !== generation.current) return;
       setItems(current => [...current, ...page.items.filter(item => !current.some(existing => existing.id === item.id))]);
-      setNext(page.nextPage); setError(null);
-    } catch (failure) { if (active === generation.current) setError(journalError(failure)); }
-    finally { if (active === generation.current) setMore(false); }
+      setNext(page.nextPage);
+      setError(null);
+    } catch (failure) {
+      if (active === generation.current) setError(journalError(failure));
+    } finally {
+      if (active === generation.current) setMore(false);
+    }
   }
 
   return <ScrollView contentContainerStyle={styles.content}>
     <View style={styles.between}><Text style={styles.heading}>Your trips</Text><Command label="Add trip" icon={Plus} primary onPress={() => router.push('/journal/new')} /></View>
+    <View style={styles.searchRow}>
+      <Search size={18} color="#637084" />
+      <TextInput
+          accessibilityLabel="Search journal trips"
+          placeholder="Search by trip title or city"
+          placeholderTextColor="#637084"
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          returnKeyType="search"
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={styles.searchInput}
+      />
+      {searchQuery.length > 0 && (
+          <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              onPress={() => {
+                setSearchQuery('');
+                if (debouncedQuery !== '') {
+                  setLoading(true);
+                  setDebouncedQuery('');
+                }
+              }}
+              style={styles.clearButton}
+          >
+            <X size={18} color="#637084" />
+          </Pressable>
+      )}
+    </View>
     {loading && <ActivityIndicator color="#0065EB" accessibilityLabel="Loading journal" />}
     {!!error && <View style={styles.field}><Text accessibilityRole="alert" style={styles.error}>{error}</Text>
-      <Command label="Retry journal" icon={RefreshCw} onPress={() => { setLoading(true); void refresh(); }} /></View>}
-    {!loading && !error && !items.length && <Text style={styles.muted}>No trips yet.</Text>}
+      <Command label="Retry journal" icon={RefreshCw} onPress={() => { setLoading(true); void refresh(debouncedQuery); }} /></View>}
+    {!loading && !error && !items.length && (
+        <Text style={styles.muted}>{debouncedQuery ? `No trips match "${debouncedQuery}".` : 'No trips yet.'}</Text>
+    )}
     {items.map(trip => <Pressable key={trip.id} accessibilityRole="button" accessibilityLabel={`Open ${trip.title}`}
-      style={styles.tripRow} onPress={() => router.push({ pathname: '/journal/[id]', params: { id: trip.id } })}>
+                                  style={styles.tripRow} onPress={() => router.push({ pathname: '/journal/[id]', params: { id: trip.id } })}>
       <View style={styles.between}><Text style={styles.heading}>{trip.title}</Text><ChevronRight size={20} color="#0065EB" /></View>
       <View style={styles.row}><MapPin size={16} color="#637084" /><Text style={styles.text}>{trip.destinationCity}, {trip.countryName}</Text></View>
       <Text style={styles.muted}>{dateLabel(trip.startDate)} - {dateLabel(trip.endDate)}</Text>
