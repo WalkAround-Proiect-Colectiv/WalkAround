@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { CalendarDays, Check, RefreshCw, X } from 'lucide-react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { CalendarDays, Check, ImagePlus, RefreshCw, Trash2, X } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
 import CalendarPicker from '../tripplan/components/CalendarPicker';
 import { searchCities, type CitySuggestion, type SavedTripPlan } from '../tripplan/api/tripPlanning';
 import { journalApi } from './client';
-import { journalError, type JournalTrip, type TripInput } from './api';
+import { isSafeImageUrl, journalError, MAX_COVER_IMAGE_BYTES, type JournalTrip, type TripInput } from './api';
 import { addNights, dateError, dateLabel, departureWindow } from './dates';
 import { Command, Field, styles } from './ui';
 
@@ -30,13 +31,19 @@ export default function JournalTripForm({ today, source, trip, onSaved, onCancel
   const [startMode, setStartMode] = useState<'PLANNED' | 'CUSTOM' | null>(null);
   const [keepNights, setKeepNights] = useState<boolean | null>(null);
   const [calendar, setCalendar] = useState<'start' | 'end' | null>(null);
+  const [pendingCover, setPendingCover] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [removeExistingCover, setRemoveExistingCover] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const attempt = useRef<{ fingerprint: string; id: string } | null>(null);
+  const createdTrip = useRef<JournalTrip | null>(null);
   const savingRef = useRef(false);
   const alive = useRef(true);
   const window = source ? departureWindow(source.departureFrom, source.departureUntil) : null;
   const finalEnd = source && keepNights ? addNights(start, source.stayingNights) : end;
+
+  const existingCoverUrl = !removeExistingCover && isSafeImageUrl(trip?.coverImageUrl) ? trip.coverImageUrl : null;
+  const previewUri = pendingCover?.uri ?? existingCoverUrl;
 
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
@@ -58,6 +65,28 @@ export default function JournalTripForm({ today, source, trip, onSaved, onCancel
     setStartMode(mode); setStart(''); setEnd(''); setCalendar(null); setError(null);
   }
 
+  async function pickCoverImage() {
+    setError(null);
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      if (typeof asset.fileSize === 'number' && asset.fileSize > MAX_COVER_IMAGE_BYTES) {
+        setError('The selected cover image is too large. Choose one under 5 MB.');
+        return;
+      }
+      setPendingCover(asset);
+      setRemoveExistingCover(false);
+    }
+  }
+
+  function clearCoverImage() {
+    if (pendingCover) {
+      setPendingCover(null);
+    } else if (existingCoverUrl) {
+      setRemoveExistingCover(true);
+    }
+  }
+
   async function save() {
     if (savingRef.current) return;
     let problem: string | null = null;
@@ -76,7 +105,16 @@ export default function JournalTripForm({ today, source, trip, onSaved, onCancel
     if (!attempt.current || attempt.current.fingerprint !== fingerprint) attempt.current = { fingerprint, id: Crypto.randomUUID() };
     savingRef.current = true; setSaving(true); setError(null);
     try {
-      const saved = trip ? await journalApi.update(trip.id, input) : await journalApi.create(input, attempt.current.id);
+      let saved = trip
+        ? await journalApi.update(trip.id, input)
+        : (createdTrip.current ?? await journalApi.create(input, attempt.current.id));
+      if (!trip) createdTrip.current = saved;
+
+      if (pendingCover) {
+        saved = await journalApi.uploadCoverImage(saved.id, pendingCover);
+      } else if (trip && removeExistingCover) {
+        saved = await journalApi.removeCoverImage(saved.id);
+      }
       if (alive.current) onSaved(saved);
     } catch (failure) { if (alive.current) setError(journalError(failure)); }
     finally { savingRef.current = false; if (alive.current) setSaving(false); }
@@ -95,6 +133,22 @@ export default function JournalTripForm({ today, source, trip, onSaved, onCancel
         <Text style={styles.label}>Saved plan</Text><Text style={styles.text}>{source.title}</Text>
         <Text style={styles.muted}>{dateLabel(source.departureFrom.slice(0, 10))} - {dateLabel(source.departureUntil.slice(0, 10))} | {source.stayingNights} nights</Text>
       </View>}
+      <Field label="Cover image (optional)">
+        {previewUri && (
+          <Image source={{ uri: previewUri }} style={styles.coverPreviewImage} resizeMode="cover" accessibilityLabel="Trip cover preview" />
+        )}
+        <View style={styles.row}>
+          <Command
+            label={previewUri ? 'Change cover image' : 'Choose cover image'}
+            icon={ImagePlus}
+            disabled={saving}
+            onPress={() => { void pickCoverImage(); }}
+          />
+          {previewUri && (
+            <Command label="Remove cover" icon={Trash2} disabled={saving} onPress={clearCoverImage} />
+          )}
+        </View>
+      </Field>
       <Field label="Trip name *"><TextInput accessibilityLabel="Trip name" maxLength={120} value={title} onChangeText={setTitle} editable={!saving} style={styles.input} /></Field>
       <Field label="Description *"><TextInput accessibilityLabel="Trip description" maxLength={2000} multiline value={description} onChangeText={setDescription}
         editable={!saving} style={[styles.input, styles.description]} /></Field>
