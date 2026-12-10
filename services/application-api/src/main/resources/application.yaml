@@ -58,6 +58,19 @@ logging:
     root: info
 
 app:
+  journal:
+    cover-image:
+      max-bytes: ${JOURNAL_COVER_IMAGE_MAX_BYTES:5242880}
+      max-pixels: ${JOURNAL_COVER_IMAGE_MAX_PIXELS:25000000}
+      output-size: ${JOURNAL_COVER_IMAGE_OUTPUT_SIZE:1600}
+      thumbnail-size: ${JOURNAL_COVER_IMAGE_THUMBNAIL_SIZE:640}
+      imagekit:
+        private-key: ${JOURNAL_IMAGEKIT_PRIVATE_KEY:${IMAGEKIT_PRIVATE_KEY:}}
+        url-endpoint: ${JOURNAL_IMAGEKIT_URL_ENDPOINT:${IMAGEKIT_URL_ENDPOINT:}}
+        upload-url: ${JOURNAL_IMAGEKIT_UPLOAD_URL:${IMAGEKIT_UPLOAD_URL:https://upload.imagekit.io/api/v1/files/upload}}
+        files-url: ${JOURNAL_IMAGEKIT_FILES_URL:${IMAGEKIT_FILES_URL:https://api.imagekit.io/v1/files}}
+        timeout: ${JOURNAL_IMAGEKIT_TIMEOUT:PT10S}
+        signed-url-ttl: ${JOURNAL_IMAGEKIT_SIGNED_URL_TTL:PT1H}
   calendar:
     sync:
       topic: ${CALENDAR_CHANGE_TOPIC:calendar-changes-topic}
