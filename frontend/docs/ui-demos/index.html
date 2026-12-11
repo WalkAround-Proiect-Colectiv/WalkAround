@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WalkAround · three UI directions</title>
+<style>
+:root{--ink:#16313C;--ink-2:#46606B;--bg:#EEF2F5;--card:#FFFDF9;--line:rgba(22,49,60,.12);--blue:#0B4FBF}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:400 17px/1.5 ui-rounded,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+a{color:inherit}
+.wrap{width:min(1180px,100%);margin:0 auto;padding:56px 24px 64px}
+header h1{margin:0 0 10px;font:800 clamp(34px,6vw,56px)/1.04 ui-rounded,"Segoe UI",system-ui,sans-serif;letter-spacing:-.025em}
+header p{margin:0;max-width:62ch;color:var(--ink-2);font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:40px}
+.card{display:flex;flex-direction:column;overflow:hidden;border-radius:34px;background:var(--card);box-shadow:0 1px 2px rgba(80,50,20,.06),0 18px 40px -22px rgba(80,50,20,.4)}
+.art{position:relative;height:210px;overflow:hidden}
+.card-b{display:flex;flex-direction:column;gap:12px;padding:22px 24px 26px;flex:1}
+.card h2{margin:0;font:800 26px/1.1 ui-rounded,"Segoe UI",system-ui,sans-serif;letter-spacing:-.01em}
+.tag{margin:0;color:var(--ink-2);font-weight:600}
+.card ul{margin:2px 0 6px;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px;color:var(--ink-2);font-size:15.5px}
+.card li{padding-left:20px;position:relative}
+.card li::before{content:"";position:absolute;left:2px;top:.62em;width:8px;height:8px;border-radius:50%;background:var(--dot,#0B4FBF)}
+.go{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 15px;border-radius:99px;font-weight:700;font-size:15px;text-decoration:none;transition:transform .12s,background .15s}
+.btn:active{transform:scale(.97)}
+.btn.p{background:var(--ink);color:#fff}.btn.p:hover{background:#0c2029}
+.btn.s{background:rgba(22,49,60,.07);color:var(--ink)}.btn.s:hover{background:rgba(22,49,60,.13)}
+a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.tips{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:34px}
+.tip{padding:22px 24px;border-radius:28px;background:rgba(255,253,249,.7);border:1px solid var(--line)}
+.tip h3{margin:0 0 6px;font:800 19px/1.2 ui-rounded,"Segoe UI",system-ui,sans-serif}
+.tip p,.tip li{margin:0;color:var(--ink-2);font-size:15.5px}
+.tip ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+code{padding:2px 7px;border-radius:8px;background:rgba(22,49,60,.08);font:600 13.5px ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+footer{margin-top:30px;color:var(--ink-2);font-size:14.5px}
+/* css-only previews */
+.a1{background:linear-gradient(180deg,#2c5aa6,#5d8fd0 55%,#cfe2f4)}
+.a1 .land{position:absolute;inset:0;overflow:hidden}
+.a1 .land::before,.a1 .land::after{content:"";position:absolute;border-radius:50%}
+.a1 .land::before{left:-30%;bottom:-48%;width:110%;height:88%;background:#41704f}
+.a1 .land::after{right:-45%;bottom:-56%;width:115%;height:90%;background:#2e5a40}
+.a1 .dock{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;border-radius:24px;background:rgba(255,253,249,.94);box-shadow:0 10px 24px -8px rgba(0,0,0,.5)}
+.a1 .dock i{width:34px;height:34px;border-radius:14px;background:#e9e1d2}.a1 .dock i:first-child{width:74px;background:#dce9fd}
+.a1 .rt{position:absolute;left:22%;top:30%;width:52%;height:38%;border:5px dotted #e8338f;border-color:#e8338f transparent transparent #e8338f;border-radius:70% 0 0 0}
+.a1 .chip{position:absolute;top:16px;left:16px;right:16px;height:36px;border-radius:99px;background:#fffdf9;opacity:.95}
+.a2{background:#fff8ec;display:grid;grid-template-columns:1.2fr 1fr;grid-template-rows:1fr 1fr;gap:10px;padding:16px}
+.a2 i{border-radius:20px}.a2 i:nth-child(1){grid-row:1/3;background:linear-gradient(180deg,#355f47,#6f8a58)}
+.a2 i:nth-child(2){background:#ffdcc9}.a2 i:nth-child(3){background:#fff0b3}
+.a2 .stamp{position:absolute;right:30px;top:26px;width:30px;height:36px;border-radius:5px;background:#fff;outline:2px dashed #8a3b10;outline-offset:-4px;transform:rotate(5deg)}
+.a3{background:#fff2ee;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr .8fr;gap:10px;padding:46px 16px 16px}
+.a3 i{border-radius:20px}.a3 i:nth-of-type(1){grid-column:1/3;background:#ffe3d1}.a3 i:nth-of-type(2){background:#d9eafe}.a3 i:nth-of-type(3){background:#eae3fb}
+.a3 .bar{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:62%;height:28px;border-radius:99px;background:#fff;box-shadow:0 4px 12px -6px rgba(29,39,87,.5)}
+.a3 .bar::after{content:"";position:absolute;left:5px;top:5px;width:60px;height:18px;border-radius:99px;background:#1d2757}
+@media (max-width:980px){.grid{grid-template-columns:1fr}.tips{grid-template-columns:1fr}.art{height:190px}}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>WalkAround · three UI directions</h1>
+    <p>Three clickable takes on the same five rooms: Map &amp; Routing, Explore, Trips &amp; Groups, Journal and Account. Every demo has a scenic landing for signed-out visitors, a Google Earth style map with an animated trip preview, and a mobile (390 px) and desktop (1440 px) view. Sample content is illustrative.</p>
+  </header>
+
+  <main class="grid">
+    <article class="card" style="--dot:#0B4FBF">
+      <div class="art a1" aria-hidden="true"><div class="land"></div><div class="rt"></div><div class="chip"></div><div class="dock"><i></i><i></i><i></i><i></i></div></div>
+      <div class="card-b">
+        <h2>1 · Sandbar</h2><p class="tag">Dock and segments, morning at the shore</p>
+        <ul><li>Floating dock on phones, labelled rail on desktop</li><li>Side features as segmented pills</li><li>One quiet shield button for safety, on every screen</li></ul>
+        <div class="go"><a class="btn p" href="demo-1.html">Open demo 1</a><a class="btn s" href="demo-1.html#vp=mobile">Mobile</a><a class="btn s" href="demo-1.html#vp=desktop">Desktop</a></div>
+      </div>
+    </article>
+    <article class="card" style="--dot:#0A656B">
+      <div class="art a2" aria-hidden="true"><i></i><i></i><i></i><span class="stamp"></span></div>
+      <div class="card-b">
+        <h2>2 · Postcard</h2><p class="tag">Compass and shelves, golden afternoon</p>
+        <ul><li>Compass pill opens a Hub of five postcards</li><li>Each room has its own pastel field, side features sit on shelves</li><li>Quick-actions tray for danger reports, police and 112</li></ul>
+        <div class="go"><a class="btn p" href="demo-2.html">Open demo 2</a><a class="btn s" href="demo-2.html#vp=mobile">Mobile</a><a class="btn s" href="demo-2.html#vp=desktop">Desktop</a></div>
+      </div>
+    </article>
+    <article class="card" style="--dot:#3347E0">
+      <div class="art a3" aria-hidden="true"><span class="bar"></span><i></i><i></i><i></i></div>
+      <div class="card-b">
+        <h2>3 · Dusk</h2><p class="tag">Command bar and bento, sunset mood</p>
+                <ul><li>Title-pill switcher on phones, Ctrl K command search on desktop</li><li>Bento dashboards that open into master-detail panes</li><li>Route console with an optional Flyover tilt, and a scroll-story landing</li></ul>
+        <div class="go"><a class="btn p" href="demo-3.html">Open demo 3</a><a class="btn s" href="demo-3.html#vp=mobile">Mobile</a><a class="btn s" href="demo-3.html#vp=desktop">Desktop</a></div>
+      </div>
+    </article>
+  </main>
+
+  <section class="tips" aria-label="How to use the demos">
+    <div class="tip"><h3>Inside a demo</h3><ul><li>Use <b>Mobile 390</b> and <b>Desktop 1440</b> in the top bar to switch the frame.</li><li>Use <b>Signed out</b> and <b>Signed in</b> to compare the landing with the map.</li><li>On a real phone the demo fills the screen without the frame.</li></ul></div>
+    <div class="tip"><h3>Deep links</h3><p>Append a hash to jump to a screen, for example <code>demo-3.html#vp=desktop&amp;auth=in&amp;page=explore&amp;sub=safety</code>. Keys: <code>vp</code> (mobile, desktop), <code>auth</code> (out, in), <code>page</code> (landing, map, explore, trips, journal, you), <code>sub</code>.</p></div>
+  </section>
+  <footer>Open this file straight from disk in Chrome, Edge or Safari. No server or network is needed. Landing photographs come from Wikimedia Commons; credits are on each landing page.</footer>
+</div>
+</body>
+</html>
