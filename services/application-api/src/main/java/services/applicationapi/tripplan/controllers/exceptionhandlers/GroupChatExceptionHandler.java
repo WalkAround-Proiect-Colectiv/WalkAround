@@ -5,6 +5,7 @@ import services.applicationapi.tripplan.service.exceptions.GroupChatDocumentStor
 import services.applicationapi.tripplan.controllers.GroupChatDocumentController;
 import services.applicationapi.tripplan.controllers.GroupChatLocationController;
 import services.applicationapi.tripplan.controllers.GroupChatVoiceController;
+import services.applicationapi.tripplan.controllers.GroupChatLocationController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
