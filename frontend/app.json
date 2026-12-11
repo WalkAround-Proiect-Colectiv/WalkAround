@@ -20,6 +20,14 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow WalkAround to use the microphone to record voice messages for your trip group."
+        }
+      ]
+    ]
   }
 }

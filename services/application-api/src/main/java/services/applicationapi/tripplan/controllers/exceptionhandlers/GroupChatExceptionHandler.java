@@ -4,6 +4,8 @@ import services.applicationapi.tripplan.service.exceptions.GroupChatDocumentNotF
 import services.applicationapi.tripplan.service.exceptions.GroupChatDocumentStorageException;
 import services.applicationapi.tripplan.controllers.GroupChatDocumentController;
 import services.applicationapi.tripplan.controllers.GroupChatLocationController;
+import services.applicationapi.tripplan.controllers.GroupChatVoiceController;
+import services.applicationapi.tripplan.controllers.GroupChatLocationController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -29,9 +31,12 @@ import services.applicationapi.tripplan.service.exceptions.TripGroupNotFoundExce
 import services.applicationapi.tripplan.service.exceptions.TripPlanAuthenticationException;
 import services.applicationapi.tripplan.service.exceptions.GroupChatVideoStorageException;
 import services.applicationapi.tripplan.service.exceptions.GroupChatVideoNotFoundException;
+import services.applicationapi.tripplan.service.exceptions.GroupChatVoiceNotFoundException;
+import services.applicationapi.tripplan.service.exceptions.GroupChatVoiceStorageException;
 
 @RestControllerAdvice(assignableTypes = {
-        GroupChatController.class, GroupChatDocumentController.class, GroupChatLocationController.class
+        GroupChatController.class, GroupChatDocumentController.class,
+        GroupChatLocationController.class, GroupChatVoiceController.class
 })
 public class GroupChatExceptionHandler {
 
@@ -83,6 +88,16 @@ public class GroupChatExceptionHandler {
 
     @ExceptionHandler(GroupChatDocumentNotFoundException.class)
     ResponseEntity<ProblemDetail> documentMissing(GroupChatDocumentNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler(GroupChatVoiceStorageException.class)
+    ResponseEntity<ProblemDetail> voiceStorage(GroupChatVoiceStorageException exception) {
+        return problem(HttpStatus.BAD_GATEWAY, exception.getMessage());
+    }
+
+    @ExceptionHandler(GroupChatVoiceNotFoundException.class)
+    ResponseEntity<ProblemDetail> voiceMissing(GroupChatVoiceNotFoundException exception) {
         return problem(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 

@@ -155,6 +155,10 @@ app:
     documents:
       max-bytes: ${GROUP_CHAT_DOCUMENT_MAX_BYTES:5242880}
       signed-url-ttl: ${GROUP_CHAT_DOCUMENT_URL_TTL:PT5M}
+    voice:
+      max-bytes: ${GROUP_CHAT_VOICE_MAX_BYTES:2097152}
+      max-duration-seconds: ${GROUP_CHAT_VOICE_MAX_DURATION:60}
+      signed-url-ttl: ${GROUP_CHAT_VOICE_URL_TTL:PT5M}
     socket-token-ttl: ${GROUP_CHAT_SOCKET_TOKEN_TTL:PT5M}
     outbox-poll-ms: ${GROUP_CHAT_OUTBOX_POLL_MS:1000}
     outbox-batch-size: ${GROUP_CHAT_OUTBOX_BATCH_SIZE:50}
