@@ -29,6 +29,8 @@ import services.applicationapi.tripplan.service.exceptions.TripGroupNotFoundExce
 import services.applicationapi.tripplan.service.exceptions.TripPlanAuthenticationException;
 import services.applicationapi.tripplan.service.exceptions.GroupChatVideoStorageException;
 import services.applicationapi.tripplan.service.exceptions.GroupChatVideoNotFoundException;
+import services.applicationapi.tripplan.service.exceptions.GroupChatVoiceNotFoundException;
+import services.applicationapi.tripplan.service.exceptions.GroupChatVoiceStorageException;
 
 @RestControllerAdvice(assignableTypes = {
         GroupChatController.class, GroupChatDocumentController.class, GroupChatLocationController.class
@@ -83,6 +85,16 @@ public class GroupChatExceptionHandler {
 
     @ExceptionHandler(GroupChatDocumentNotFoundException.class)
     ResponseEntity<ProblemDetail> documentMissing(GroupChatDocumentNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler(GroupChatVoiceStorageException.class)
+    ResponseEntity<ProblemDetail> voiceStorage(GroupChatVoiceStorageException exception) {
+        return problem(HttpStatus.BAD_GATEWAY, exception.getMessage());
+    }
+
+    @ExceptionHandler(GroupChatVoiceNotFoundException.class)
+    ResponseEntity<ProblemDetail> voiceMissing(GroupChatVoiceNotFoundException exception) {
         return problem(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
