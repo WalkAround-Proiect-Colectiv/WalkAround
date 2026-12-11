@@ -56,7 +56,7 @@ A forwarded message is persisted as a new sequenced message authored by the forw
 
 ## Voice Messages
 
-Flyway V43 allows `VOICE` messages (with an empty text body) and adds `trip_group_chat_voice_messages` to store private ImageKit file identifiers, SHA-256 digests, content types (`audio/mp4` or `audio/webm`), duration in seconds (`1..60`), and byte sizes (up to 2 MiB).
+Flyway V44 allows `VOICE` messages (with an empty text body) and adds `trip_group_chat_voice_messages` to store private ImageKit file identifiers, SHA-256 digests, content types (`audio/mp4` or `audio/webm`), duration in seconds (`1..60`), and byte sizes (up to 2 MiB).
 
 `POST /api/trip-plan-groups/{groupId}/chat/messages/voice` accepts authenticated multipart HTTP with `messageId`, `durationSeconds`, optional `replyToMessageId`, and one `audio` part. `AudioGroupChatVoiceValidator` verifies magic bytes (`ftyp` for M4A `audio/mp4`, `1A 45 DF A3` for WebM `audio/webm`) rather than trusting client headers. Recordings longer than 60 seconds roll over client-side into sequential continuation messages.
 
