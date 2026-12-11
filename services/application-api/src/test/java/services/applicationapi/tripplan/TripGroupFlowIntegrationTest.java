@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -135,5 +136,60 @@ class TripGroupFlowIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + guestToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.memberRole").value("MEMBER"));
+    }
+
+    @Test
+    void listMembersAndAssignRoleFlow() throws Exception {
+        User admin = users.save(new User("Alex", "Pop", null));
+        User member = users.save(new User("Dana", "Ionescu", null));
+        String adminToken = token(admin.getId());
+        String memberToken = token(member.getId());
+
+        MvcResult created = mvc.perform(multipart("/api/trip-plan-groups")
+                        .param("name", "Carpathians")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String groupId = mapper.readTree(created.getResponse().getContentAsString()).get("id").asText();
+
+        MvcResult inviteResult = mvc.perform(post("/api/trip-plan-groups/" + groupId + "/invitations")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String inviteToken = mapper.readTree(inviteResult.getResponse().getContentAsString()).get("token").asText();
+
+        mvc.perform(post("/api/trip-plan-groups/invitations/accept")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + inviteToken + "\"}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/trip-plan-groups/" + groupId + "/members")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)));
+
+        mvc.perform(put("/api/trip-plan-groups/" + groupId + "/members/" + admin.getId() + "/role")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"ADMIN\"}"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(put("/api/trip-plan-groups/" + groupId + "/members/" + member.getId() + "/role")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"MEMBER\"}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(put("/api/trip-plan-groups/" + groupId + "/members/" + member.getId() + "/role")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"ADMIN\"}"))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/trip-plan-groups/" + groupId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberRole").value("ADMIN"));
     }
 }

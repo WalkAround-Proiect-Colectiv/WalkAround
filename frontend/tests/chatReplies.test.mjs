@@ -6,6 +6,10 @@ test('reply previews handle text, polls, images and Unicode without nested conte
   const parent = { id: 'parent', senderName: 'Walker', messageType: 'TEXT', body: ' Meet\n at the entrance ', replyTo: { private: 'not copied' } };
   assert.deepEqual(quoteMessage(parent), { messageId: 'parent', senderName: 'Walker', messageType: 'TEXT', preview: 'Meet at the entrance' });
   assert.equal(quoteMessage({ ...parent, messageType: 'IMAGE', body: 'private media URL' }).preview, 'Photo');
+  assert.equal(quoteMessage({ ...parent, messageType: 'VIDEO', body: 'private video URL' }).preview, 'Video');
+  assert.equal(quoteMessage({ ...parent, messageType: 'LOCATION', location: { title: 'Central Park' } }).preview, 'Location: Central Park');
+  assert.equal(quoteMessage({ ...parent, messageType: 'LOCATION', location: null }).preview, 'Location: Map pin');
+  assert.equal(quoteMessage({ ...parent, messageType: 'DOCUMENT', document: { fileName: 'tickets.pdf' } }).preview, 'Document: tickets.pdf');
   assert.equal(quoteMessage({ ...parent, messageType: 'POLL', body: 'Where?' }).preview, 'Poll: Where?');
   const emoji = String.fromCodePoint(0x1f600);
   assert.equal(quoteMessage({ ...parent, body: emoji.repeat(170) }).preview, emoji.repeat(160));
