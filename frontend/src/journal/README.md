@@ -1,6 +1,6 @@
 # Private Journal Trips
 
-Open **Private journal** from the map's features menu. `/journal` lists only the signed-in user's trips. `/journal/new` supports manual creation and importing a personal saved plan; `/journal/[id]` shows a trip with Edit and confirmed Delete actions. Signed-out users are redirected to login. Each trip supports an optional cover image shown on the trip list and detail screens. Expenses, bookings, multi-photo galleries, and attraction collections are not implemented by this feature.
+Open **Private journal** from the map's features menu. `/journal` lists only the signed-in user's trips and supports debounced search by trip title or destination city (backed by PostgreSQL `pg_trgm` similarity and substring matching); `/journal/new` supports manual creation and importing a personal saved plan; `/journal/[id]` shows a trip with Edit and confirmed Delete actions.  Signed-out users are redirected to login. Each trip supports an optional cover image shown on the trip list and detail screens. Expenses, bookings, multi-photo galleries, and attraction collections are not implemented by this feature.
 
 ## Creation And Import
 

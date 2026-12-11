@@ -68,4 +68,7 @@ export const styles = StyleSheet.create({
   suggestions: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#dce2e9', borderRadius: 6 },
   suggestion: { padding: 12, borderBottomWidth: 1, borderColor: '#edf0f4' },
   warning: { borderLeftWidth: 3, borderColor: '#bd2938', padding: 16, gap: 14, backgroundColor: '#fff' },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: '#b7c2d0', borderRadius: 6, backgroundColor: '#fff', paddingHorizontal: 12, minHeight: 46 },
+  searchInput: { flex: 1, color: '#202632', fontSize: 15, paddingVertical: 10 },
+  clearButton: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
 });
