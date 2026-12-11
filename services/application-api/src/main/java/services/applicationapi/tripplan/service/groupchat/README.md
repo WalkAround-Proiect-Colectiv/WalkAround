@@ -53,3 +53,11 @@ Flyway V40 adds a non-null `forwarded` boolean column (defaulting to `false`) to
 `POST /api/trip-plan-groups/{groupId}/chat/messages/forward` accepts JSON `{messageId, sourceGroupId, sourceMessageId}`. The service checks current membership in both `sourceGroupId` and target `groupId` (`404` if inaccessible) and verifies that `sourceMessageId` belongs to `sourceGroupId` (`400` if missing or cross-group). `TEXT`, `IMAGE`, `VIDEO`, `DOCUMENT`, and `LOCATION` messages can be forwarded (including into the same group), whereas `POLL` messages are rejected with `400`.
 
 A forwarded message is persisted as a new sequenced message authored by the forwarding user, with `forwarded: true` and `replyToMessageId: null` (original reply quotes are stripped). Retrying with the same client `messageId`, target group, sender, and matching source content returns the existing message idempotently; reusing `messageId` with different content returns `409`. The `forwarded` flag is included in HTTP responses, history/catch-up reads, and stored `GROUP_CHAT_MESSAGE` outbox payloads.
+
+## Voice Messages
+
+Flyway V43 allows `VOICE` messages (with an empty text body) and adds `trip_group_chat_voice_messages` to store private ImageKit file identifiers, SHA-256 digests, content types (`audio/mp4` or `audio/webm`), duration in seconds (`1..60`), and byte sizes (up to 2 MiB).
+
+`POST /api/trip-plan-groups/{groupId}/chat/messages/voice` accepts authenticated multipart HTTP with `messageId`, `durationSeconds`, optional `replyToMessageId`, and one `audio` part. `AudioGroupChatVoiceValidator` verifies magic bytes (`ftyp` for M4A `audio/mp4`, `1A 45 DF A3` for WebM `audio/webm`) rather than trusting client headers. Recordings longer than 60 seconds roll over client-side into sequential continuation messages.
+
+Every voice operation enforces current group membership (`404` for non-members before validation/upload and inside the DB transaction). `ImageKitGroupChatVoiceStorage` stores files privately under `/walkaround/group-chat-voice/{groupId}/`, and `GET /api/trip-plan-groups/{groupId}/chat/messages/{messageId}/voice-url` issues short-lived signed streaming URLs with `Cache-Control: no-store`. Retrying with the same `messageId`, sender, group, reply target, SHA-256, and metadata returns the existing message idempotently; conflicting content returns `409`.

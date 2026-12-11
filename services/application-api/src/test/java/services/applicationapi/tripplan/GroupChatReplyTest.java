@@ -102,6 +102,7 @@ class GroupChatReplyTest {
     void imageQuotesNeverContainSignedMediaUrlsAndPollsShowTheQuestion() {
         assertThat(GroupChatReplyResponse.from(message("IMAGE", "https://private.example/photo?signature=test")).preview()).isEqualTo("Photo");
         assertThat(GroupChatReplyResponse.from(message("POLL", "Where shall we meet?")).preview()).isEqualTo("Poll: Where shall we meet?");
+        assertThat(GroupChatReplyResponse.from(message("VOICE", "")).preview()).isEqualTo("Voice message");
     }
 
     @Test

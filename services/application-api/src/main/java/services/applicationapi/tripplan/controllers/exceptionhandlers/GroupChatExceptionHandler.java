@@ -4,6 +4,7 @@ import services.applicationapi.tripplan.service.exceptions.GroupChatDocumentNotF
 import services.applicationapi.tripplan.service.exceptions.GroupChatDocumentStorageException;
 import services.applicationapi.tripplan.controllers.GroupChatDocumentController;
 import services.applicationapi.tripplan.controllers.GroupChatLocationController;
+import services.applicationapi.tripplan.controllers.GroupChatVoiceController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -33,7 +34,8 @@ import services.applicationapi.tripplan.service.exceptions.GroupChatVoiceNotFoun
 import services.applicationapi.tripplan.service.exceptions.GroupChatVoiceStorageException;
 
 @RestControllerAdvice(assignableTypes = {
-        GroupChatController.class, GroupChatDocumentController.class, GroupChatLocationController.class
+        GroupChatController.class, GroupChatDocumentController.class,
+        GroupChatLocationController.class, GroupChatVoiceController.class
 })
 public class GroupChatExceptionHandler {
 
