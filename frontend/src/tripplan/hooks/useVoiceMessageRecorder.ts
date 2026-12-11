@@ -42,7 +42,9 @@ export function useVoiceMessageRecorder(
   onClipReady: (clip: VoiceClip) => void,
 ): VoiceRecorderState & VoiceRecorderActions {
   const onClipReadyRef = useRef(onClipReady);
-  onClipReadyRef.current = onClipReady;
+  useEffect(() => {
+    onClipReadyRef.current = onClipReady;
+  }, [onClipReady]);
 
   const mimeType: VoiceMimeType = useMemo(() => {
     if (Platform.OS !== 'web') return 'audio/mp4';
