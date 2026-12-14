@@ -30,6 +30,7 @@ export default function JournalDayForm({ trip, onSaved, onCancel }: {
   const [cover, setCover] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedDay, setSavedDay] = useState<JournalDay | null>(null);
+  const [coverUploadFailed, setCoverUploadFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<{ key: string; id: string } | null>(null);
   const searchVersion = useRef(0);
@@ -77,9 +78,11 @@ export default function JournalDayForm({ trip, onSaved, onCancel }: {
     if (savedDay) {
       setSaving(true);
       setError(null);
+      setCoverUploadFailed(false);
       try {
         onSaved(cover ? await journalApi.uploadDayCover(trip.id, savedDay.id, cover) : savedDay);
       } catch (failure) {
+        setCoverUploadFailed(!!cover);
         setError(journalError(failure));
       } finally {
         setSaving(false);
@@ -100,6 +103,7 @@ export default function JournalDayForm({ trip, onSaved, onCancel }: {
     const input: JournalDayInput = { ...inputWithoutId, requestId: request.current.id };
     setSaving(true);
     setError(null);
+    setCoverUploadFailed(false);
     let persisted: JournalDay | null = null;
     try {
       const day = await journalApi.createDay(trip.id, input);
@@ -111,6 +115,7 @@ export default function JournalDayForm({ trip, onSaved, onCancel }: {
         onSaved(day);
       }
     } catch (failure) {
+      if (persisted && cover) setCoverUploadFailed(true);
       setError(persisted ? 'The day was saved. The cover upload failed; retry or continue without it.' : journalError(failure));
     } finally {
       setSaving(false);
@@ -126,13 +131,13 @@ export default function JournalDayForm({ trip, onSaved, onCancel }: {
 
     <Field label="Cover photo">
       <Pressable accessibilityRole="button" accessibilityLabel={cover ? 'Change day cover photo' : 'Add day cover photo'}
-        onPress={() => { void pickCover(); }} style={sheet.coverPicker}>
+        disabled={saving} onPress={() => { void pickCover(); }} style={sheet.coverPicker}>
         {cover ? <Image source={{ uri: cover.uri }} style={sheet.coverImage} resizeMode="cover" /> : <>
           <ImagePlus size={28} color="#0065EB" />
           <Text style={sheet.coverText}>Add a photo that sets the scene</Text>
         </>}
       </Pressable>
-      {cover && <Command label="Remove photo" icon={X} onPress={() => setCover(null)} />}
+      {cover && <Command label="Remove photo" icon={X} disabled={saving} onPress={() => setCover(null)} />}
     </Field>
 
     <Field label="Day title">
@@ -196,12 +201,12 @@ export default function JournalDayForm({ trip, onSaved, onCancel }: {
     </Field>
 
     {!!error && <Text accessibilityRole="alert" style={shared.error}>{error}</Text>}
-    {savedDay && <Command label="Continue without cover" icon={Check} onPress={() => onSaved(savedDay)} />}
+    {savedDay && !saving && (!cover || coverUploadFailed) &&
+      <Command label="Continue without cover" icon={Check} onPress={() => onSaved(savedDay)} />}
     <View style={sheet.actions}>
-      <Command label={savedDay ? 'Back to trip' : 'Cancel'} icon={X}
-        onPress={() => savedDay ? onSaved(savedDay) : onCancel()} disabled={saving} />
-      <Command label={saving ? 'Saving day' : savedDay ? 'Retry cover upload' : 'Save day'}
-        icon={Check} primary onPress={() => { void save(); }} disabled={saving} />
+      {!savedDay && <Command label="Cancel" icon={X} onPress={onCancel} disabled={saving} />}
+      {(!savedDay || cover) && <Command label={saving ? 'Saving day' : savedDay ? 'Retry cover upload' : 'Save day'}
+        icon={Check} primary onPress={() => { void save(); }} disabled={saving} />}
     </View>
 
     <CalendarPicker label="Day date" value={date} visible={showDate} allowPastDates
