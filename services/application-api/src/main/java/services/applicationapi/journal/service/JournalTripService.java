@@ -118,6 +118,7 @@ public class JournalTripService {
 
     @Transactional
     public JournalTrip update(UUID owner, UUID id, JournalTripRequest request) {
+        required(owner, id);
         if (!trips.lockOwner(owner)) throw failure(HttpStatus.UNAUTHORIZED, "Please sign in again.");
         var current = required(owner, id);
         if (!id.equals(request.requestId()) || request.sourcePlanId() != null || request.startMode() != null || request.keepNights() != null) {
@@ -179,6 +180,7 @@ public class JournalTripService {
     public void delete(UUID owner, UUID id) {
         record Covers(String tripCover, List<String> dayCovers) {}
         Covers covers = executeInTransaction(() -> {
+            required(owner, id);
             if (!trips.lockOwner(owner)) throw failure(HttpStatus.UNAUTHORIZED, "Please sign in again.");
             var current = required(owner, id);
             var dayCovers = days == null ? List.<String>of() : days.coverFileIds(id);
