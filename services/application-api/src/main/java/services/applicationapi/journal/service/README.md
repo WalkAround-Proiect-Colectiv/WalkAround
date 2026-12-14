@@ -7,3 +7,5 @@ Trip edits and deletions resolve the owner-scoped trip before acquiring the owne
 `JournalLocationSearch` is the granular place-search boundary for day creation and editing. It uses the trip country with the configured Photon client and falls back to the configured Nominatim client on upstream failure. A successful empty Nominatim result remains an empty search; public Nominatim may need a complete place name. Map searches remain restricted to Romania. The fallback respects its provider toggle and request spacing. Keep upstream response bodies out of API errors.
 
 Day edits verify the owner-scoped day, lock the owner, and re-read before updating to serialize them with trip date edits. The update validates the same title, date range, and optional place shape as creation. Cover deletion clears the database reference in a transaction, then removes the private ImageKit file. Cover replacement uses the existing upload path.
+
+Day deletion follows the same owner check and lock. It deletes the row inside a transaction, then removes its private cover after commit. A failed ImageKit cleanup is logged by the storage adapter and does not restore a deleted day.

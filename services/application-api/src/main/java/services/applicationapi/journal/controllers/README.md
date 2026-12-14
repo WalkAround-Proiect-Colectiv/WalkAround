@@ -4,6 +4,8 @@
 
 `PUT /api/journal/trips/{tripId}/days/{dayId}` edits a saved day. Its JSON body uses the create fields; `requestId` may be omitted or must match the path day ID. A missing `occurredAt` retains the current time, while missing place fields clear the optional location. Cover upload replaces the existing image. `DELETE /api/journal/trips/{tripId}/days/{dayId}/cover-image` removes it. Unknown or other users' day IDs return 404.
 
+`DELETE /api/journal/trips/{tripId}/days/{dayId}` deletes an owned day and returns 204 with no body. A missing day or another user's day returns 404. The frontend asks for confirmation before calling it.
+
 A day can be created with `POST /api/journal/trips/{tripId}/days`:
 
 ```json

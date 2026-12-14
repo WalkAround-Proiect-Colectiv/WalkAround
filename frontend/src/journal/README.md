@@ -10,6 +10,8 @@ Creation uses a stable request UUID for retries. Photo upload is a second step a
 
 Tapping a timeline card opens its story; **Edit day** opens the same form prefilled with its current details. Users can change title, description, date/time, place, and cover, or clear the optional place and cover. `PUT /api/journal/trips/{tripId}/days/{dayId}` saves the text/date/place first; cover replacement or removal uses its separate media endpoint. If a cover change fails after the day update, the saved details remain and the form offers a media retry or return to the timeline with the current cover. The timeline reorders days by the updated local time.
 
+**Delete** in the day story opens an inline confirmation. Only confirmation sends `DELETE /api/journal/trips/{tripId}/days/{dayId}`. The modal stays open with a retryable error if deletion fails; success removes the day from the timeline immediately. The backend also removes its private cover file.
+
 The layout uses rounded surface cards, a readable light palette, 48-pixel actions, and the shared modal date/time pickers in line with [Material Design 3 date](https://m3.material.io/components/date-pickers) and [time picker](https://m3.material.io/components/time-pickers/) guidance.
 
 Open **Private journal** from the map's features menu. `/journal` lists only the signed-in user's trips. `/journal/new` supports manual creation and importing a personal saved plan; `/journal/[id]` shows a trip with Edit and confirmed Delete actions. Signed-out users are redirected to login. Each trip supports an optional cover image shown on the trip list and detail screens. Expenses, bookings, multi-photo galleries, and attraction collections are not implemented by this feature.

@@ -12,6 +12,8 @@ The API response uses local date/time without UTC conversion so the date selecte
 
 Day editing uses owner-scoped `PUT /api/journal/trips/{tripId}/days/{dayId}`. It replaces title, description, date/time, and optional place data without changing the cover or creation fingerprint. Omitting `occurredAt` retains the saved time; omitting the optional place fields clears the place. `DELETE /api/journal/trips/{tripId}/days/{dayId}/cover-image` removes the private cover after clearing its database reference. Existing cover upload replaces a cover and removes the previous file. No migration is needed for editing.
 
+`DELETE /api/journal/trips/{tripId}/days/{dayId}` removes one owner-scoped day and returns 204. The service obtains the cover file ID before deleting the row, commits the database deletion, then removes the private ImageKit file. Other users' or missing day IDs return 404. No migration is needed.
+
 Journal trips belong to one user and are stored independently from saved planning presets. Flyway V33 adds journal_trips with an owner foreign key, required title/description/location, date-only duration, an optional personal source-plan reference, timestamps, and a creation-request fingerprint, and V43 adds optional cover_image_file_id and cover_image_file_path columns for private cover images. V32 is reserved for the group-chat location migration already on main. Deleting a source plan clears only the reference; deleting a journal trip does not delete or change its source.
 
 ## Rules And Reuse

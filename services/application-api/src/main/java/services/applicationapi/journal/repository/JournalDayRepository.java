@@ -77,6 +77,14 @@ public class JournalDayRepository {
                 request.latitude(), request.longitude(), dayId, tripId, owner);
     }
 
+    public int delete(UUID owner, UUID tripId, UUID dayId) {
+        return jdbc.update("""
+                DELETE FROM journal_days d
+                USING journal_trips t
+                WHERE d.id = ? AND d.trip_id = ? AND t.id = d.trip_id AND t.owner_id = ?
+                """, dayId, tripId, owner);
+    }
+
     public void updateCover(UUID tripId, UUID id, String fileId, String path) {
         jdbc.update("""
                 UPDATE journal_days SET cover_image_file_id = ?, cover_image_file_path = ?

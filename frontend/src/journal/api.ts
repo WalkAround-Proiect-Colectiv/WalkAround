@@ -115,6 +115,10 @@ export function createJournalApi(send: Sender) {
     updateDay: (tripId: string, dayId: string, input: JournalDayInput) =>
       send<JournalDay>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}`,
         json('PUT', { ...input, requestId: dayId })),
+    removeDay: (tripId: string, dayId: string) =>
+      send<void>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}`, {
+        method: 'DELETE',
+      }),
     uploadDayCover: (tripId: string, dayId: string, asset: CoverImageAsset) =>
       send<JournalDay>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/cover-image`, {
         method: 'POST',

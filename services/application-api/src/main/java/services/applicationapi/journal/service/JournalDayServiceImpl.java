@@ -155,6 +155,23 @@ public class JournalDayServiceImpl implements JournalDayService {
         return withCover(requireDay(owner, tripId, dayId));
     }
 
+    @Override
+    public void delete(UUID owner, UUID tripId, UUID dayId) {
+        String coverFileId = transactions.execute(status -> {
+            requireDay(owner, tripId, dayId);
+            if (!trips.lockOwner(owner)) {
+                throw new JournalDayException(HttpStatus.UNAUTHORIZED, "Please sign in again.");
+            }
+            var current = requireDay(owner, tripId, dayId);
+            if (days.delete(owner, tripId, dayId) != 1) {
+                throw new JournalDayException(HttpStatus.NOT_FOUND, "Journal day not found.");
+            }
+            return current.coverFileId();
+        });
+        if (coverFileId != null) storage.delete(coverFileId);
+        log.info("Journal day {} deleted from trip {}", dayId, tripId);
+    }
+
     private void validate(JournalDayRequest request, LocalDate start, LocalDate end) {
         if (request.occurredAt() == null || request.occurredAt().toLocalDate().isBefore(start)
                 || request.occurredAt().toLocalDate().isAfter(end)) {

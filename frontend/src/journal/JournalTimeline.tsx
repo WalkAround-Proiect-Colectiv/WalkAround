@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CalendarDays, Clock3, Image as ImageIcon, MapPin, Pencil, Plus, X } from 'lucide-react-native';
-import { isSafeImageUrl, type JournalDay, type JournalTrip } from './api';
+import { CalendarDays, Clock3, Image as ImageIcon, MapPin, Pencil, Plus, Trash2, X } from 'lucide-react-native';
+import { isSafeImageUrl, journalError, type JournalDay, type JournalTrip } from './api';
 import { dateLabel } from './dates';
 
 const INK = '#202632';
@@ -20,14 +20,40 @@ function photo(day: JournalDay, full = false) {
   return null;
 }
 
-export default function JournalTimeline({ trip, days, onAdd, onEdit }: {
+export default function JournalTimeline({ trip, days, onAdd, onEdit, onDelete }: {
   trip: JournalTrip;
   days: JournalDay[];
   onAdd(): void;
   onEdit(day: JournalDay): void;
+  onDelete(day: JournalDay): Promise<void>;
 }) {
   const [selected, setSelected] = useState<JournalDay | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const ordered = [...days].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id));
+
+  function close() {
+    if (deleting) return;
+    setSelected(null);
+    setConfirmingDelete(false);
+    setDeleteError(null);
+  }
+
+  async function deleteSelected() {
+    if (!selected || deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await onDelete(selected);
+      setSelected(null);
+      setConfirmingDelete(false);
+    } catch (failure) {
+      setDeleteError(journalError(failure));
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return <View style={timeline.section}>
     <View style={timeline.header}>
@@ -59,7 +85,7 @@ export default function JournalTimeline({ trip, days, onAdd, onEdit }: {
             {index < ordered.length - 1 && <View style={timeline.line} />}
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={`Read day ${dayNumber(trip.startDate, date)}: ${day.title}`}
-            onPress={() => setSelected(day)} style={timeline.card}>
+            onPress={() => { setSelected(day); setConfirmingDelete(false); setDeleteError(null); }} style={timeline.card}>
             {image ? <Image source={{ uri: image }} style={timeline.cardImage} resizeMode="cover" />
               : <View style={timeline.imageFallback}><ImageIcon size={34} color="#92add4" /></View>}
             <View style={timeline.cardBody}>
@@ -78,19 +104,40 @@ export default function JournalTimeline({ trip, days, onAdd, onEdit }: {
       })}
     </View>}
 
-    <Modal visible={selected !== null} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
+    <Modal visible={selected !== null} transparent animationType="fade" onRequestClose={close}>
       <View style={timeline.modalBackdrop}>
         <View style={timeline.modalSurface}>
           <ScrollView contentContainerStyle={timeline.modalContent}>
             <View style={timeline.modalActions}>
-              {selected && <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${selected.title}`}
-                onPress={() => { if (selected) onEdit(selected); setSelected(null); }} style={timeline.edit}>
-                <Pencil size={17} color={BLUE} /><Text style={timeline.editText}>Edit day</Text>
-              </Pressable>}
-              <Pressable accessibilityRole="button" accessibilityLabel="Close day story" onPress={() => setSelected(null)} style={timeline.close}>
+              {selected && !confirmingDelete && <View style={timeline.modalActionGroup}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${selected.title}`}
+                  onPress={() => { if (selected) onEdit(selected); close(); }} style={timeline.edit}>
+                  <Pencil size={17} color={BLUE} /><Text style={timeline.editText}>Edit day</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${selected.title}`}
+                  onPress={() => setConfirmingDelete(true)} style={timeline.deleteAction}>
+                  <Trash2 size={17} color="#a52236" /><Text style={timeline.deleteActionText}>Delete</Text>
+                </Pressable>
+              </View>}
+              <Pressable accessibilityRole="button" accessibilityLabel="Close day story" disabled={deleting} onPress={close} style={timeline.close}>
                 <X size={21} color={INK} />
               </Pressable>
             </View>
+            {selected && confirmingDelete && <View style={timeline.confirmation}>
+              <Text style={timeline.confirmTitle}>Delete this day?</Text>
+              <Text style={timeline.confirmText}>“{selected.title}” and its cover photo will be removed from your journal.</Text>
+              {!!deleteError && <Text accessibilityRole="alert" style={timeline.deleteError}>{deleteError}</Text>}
+              <View style={timeline.confirmActions}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Cancel day deletion" disabled={deleting}
+                  onPress={() => { setConfirmingDelete(false); setDeleteError(null); }} style={timeline.cancelDelete}>
+                  <Text style={timeline.editText}>Cancel</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Confirm day deletion" disabled={deleting}
+                  onPress={() => { void deleteSelected(); }} style={timeline.confirmDelete}>
+                  <Text style={timeline.confirmDeleteText}>{deleting ? 'Deleting…' : 'Delete day'}</Text>
+                </Pressable>
+              </View>
+            </View>}
             {selected && <>
               {photo(selected, true) && <Image source={{ uri: photo(selected, true)! }} style={timeline.modalImage} resizeMode="cover" />}
               <Text style={timeline.dateTag}>DAY {dayNumber(trip.startDate, selected.occurredAt.slice(0, 10))}</Text>
@@ -142,10 +189,24 @@ const timeline = StyleSheet.create({
   modalSurface: { width: '100%', maxWidth: 650, maxHeight: '90%', borderRadius: 28, backgroundColor: '#fff', overflow: 'hidden' },
   modalContent: { padding: 20, gap: 14 },
   modalActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  modalActionGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, flex: 1 },
   edit: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, flexDirection: 'row',
     alignItems: 'center', gap: 8, backgroundColor: '#eaf2ff' },
   editText: { color: BLUE, fontWeight: '700' },
-  close: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#eef2f6', alignSelf: 'flex-end',
+  deleteAction: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, flexDirection: 'row',
+    alignItems: 'center', gap: 8, backgroundColor: '#fff0f2' },
+  deleteActionText: { color: '#a52236', fontWeight: '700' },
+  confirmation: { borderRadius: 20, padding: 18, gap: 10, backgroundColor: '#fff0f2' },
+  confirmTitle: { color: INK, fontSize: 18, fontWeight: '800' },
+  confirmText: { color: '#354257', fontSize: 14, lineHeight: 21 },
+  confirmActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 10 },
+  cancelDelete: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: '#fff',
+    alignItems: 'center', justifyContent: 'center' },
+  confirmDelete: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: '#bd2938',
+    alignItems: 'center', justifyContent: 'center' },
+  confirmDeleteText: { color: '#fff', fontWeight: '700' },
+  deleteError: { color: '#a52236', fontSize: 14 },
+  close: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#eef2f6', marginLeft: 'auto',
     alignItems: 'center', justifyContent: 'center' },
   modalImage: { width: '100%', height: 230, borderRadius: 20 },
   modalTitle: { color: INK, fontSize: 30, lineHeight: 36, fontWeight: '800' },

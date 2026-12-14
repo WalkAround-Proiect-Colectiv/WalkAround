@@ -12,4 +12,5 @@ public interface JournalDayService {
     JournalDay update(UUID owner, UUID tripId, UUID dayId, JournalDayRequest request);
     JournalDay uploadCover(UUID owner, UUID tripId, UUID dayId, MultipartFile file);
     JournalDay removeCover(UUID owner, UUID tripId, UUID dayId);
+    void delete(UUID owner, UUID tripId, UUID dayId);
 }

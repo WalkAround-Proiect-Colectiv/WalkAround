@@ -56,6 +56,13 @@ public class JournalDayController {
                 .body(days.update(owner(jwt), tripId, dayId, request));
     }
 
+    @DeleteMapping("/days/{dayId}")
+    public ResponseEntity<Void> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID tripId,
+                                       @PathVariable UUID dayId) {
+        days.delete(owner(jwt), tripId, dayId);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
+
     @PostMapping(value = "/days/{dayId}/cover-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<JournalDay> cover(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID tripId,
                                             @PathVariable UUID dayId, @RequestParam("file") MultipartFile file) {
