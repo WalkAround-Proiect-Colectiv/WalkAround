@@ -1,5 +1,15 @@
 # Private Journal Trips
 
+## Daily journal
+
+Flyway V45 creates `journal_days` beneath `journal_trips` with a cascading trip foreign key, local `occurred_at` timestamp, required title, optional description, private ImageKit cover metadata, and a request fingerprint. V46 makes the place fields optional as a complete group. The `(trip_id, occurred_at, id)` index supports chronological reads. No media or activity tables are created yet.
+
+`JournalDayController` exposes owner-scoped `GET` and `POST /api/journal/trips/{tripId}/days`, `POST /api/journal/trips/{tripId}/days/{dayId}/cover-image`, and `GET /api/journal/trips/{tripId}/locations?q=...`. `JournalDayService` is the service boundary. The owner comes only from the JWT, and queries join the parent trip before exposing a day. Only the title is user-required: omitted date/time defaults to noon on the trip's first day, and any supplied date must fall within the trip. Place name and both coordinates must be supplied together, or all place fields must be omitted. The service validates coordinates and text, locks the owner for idempotent creation, and compares a request fingerprint on retries. Its cover upload reuses the journal's JPEG/PNG inspection, pixel and size limits, metadata-stripping JPEG conversion, private ImageKit folder, and signed URLs. A trip delete removes day cover files after its database transaction, and changing trip dates cannot strand an existing day outside the range.
+
+`JournalLocationSearch` searches granular places in the selected trip country using the existing configured Photon and Nominatim HTTP clients. Photon is attempted first; Nominatim is attempted only on failure and honors the existing fallback-provider setting. Nominatim receives the trip's `countrycodes` filter; a conflicting response country is rejected, while a place without an address country code is kept. Both providers use the configured place-search result count. The map's Romania-only endpoint and providers are unchanged. A successful empty result does not trigger fallback; an empty Nominatim result is returned as an empty search, not an upstream error. Nominatim may need a full place name for a match. Its fallback calls are spaced by at least 1.1 seconds. HTTP status and error class are logged; upstream bodies stay out of client responses.
+
+The API response uses local date/time without UTC conversion so the date selected for a trip day remains the date shown in its timeline. Cover upload is separate from creation: a failed upload leaves the saved day intact and can be retried with the same day ID.
+
 Journal trips belong to one user and are stored independently from saved planning presets. Flyway V33 adds journal_trips with an owner foreign key, required title/description/location, date-only duration, an optional personal source-plan reference, timestamps, and a creation-request fingerprint, and V43 adds optional cover_image_file_id and cover_image_file_path columns for private cover images. V32 is reserved for the group-chat location migration already on main. Deleting a source plan clears only the reference; deleting a journal trip does not delete or change its source.
 
 ## Rules And Reuse
@@ -7,10 +17,10 @@ Journal trips belong to one user and are stored independently from saved plannin
 - Name and description are required; limits are 120 and 2000 characters, with the planner's text/control-character policy.
 - Country codes must exist in the same local catalog used by the planner. Its current importer loads EU members only.
 - Manual and changed destinations reuse `CityNameNormalizer` and `DestinationCityValidator`. An unchanged destination from an authorized saved plan or journal trip is already validated and does not make another provider request.
-- Creation and updates require a start on or after the journal's UTC reference day. End must be on or after start; same-day trips are valid. Dates are `LocalDate`, not elapsed hours or UTC timestamps.
+- Creation and updates accept past dates. End must be on or after start; same-day trips are valid. Dates are `LocalDate`, not elapsed hours or UTC timestamps.
 - Import accepts only a source returned by the existing owner-authorized personal-plan lookup. Shared/group plans cannot be imported.
 - The saved-plan lookup returns a complete detached response, including its accommodation filter collections, before the journal service reads the source dates and destination. The journal import itself copies only the selected source fields.
-- The user explicitly chooses `startMode: PLANNED | CUSTOM` and `keepNights: true | false`. PLANNED enforces the saved departure dates; CUSTOM allows any non-past start, including for an expired plan.
+- The user explicitly chooses `startMode: PLANNED | CUSTOM` and `keepNights: true | false`. PLANNED enforces the saved departure dates; CUSTOM allows any valid start, including a past date for an expired plan.
 - Keeping nights computes start plus saved nights server-side. Otherwise `endDate` is mandatory. Name, description, and destination may differ from the source; blank source descriptions do not waive the journal's required description.
 - Imports copy values and have no live synchronization with the source. Editing uses normal dates and cannot replace the original source-plan reference.
 

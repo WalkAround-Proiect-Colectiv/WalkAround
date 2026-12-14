@@ -1,0 +1,5 @@
+# Journal services
+
+`JournalTripService` manages private trip records, validates destinations with the planner's city validator, and owns trip cover lifecycle. `JournalDayService` manages chronological day records under a trip. It verifies ownership through the parent, validates the selected local date/time and place coordinates, and makes create retries idempotent through the request UUID and fingerprint. Day cover uploads reuse `JournalCoverImageProcessor` and `JournalCoverImageStorage`; they are private ImageKit files with signed read URLs. Trip deletion also cleans up day covers.
+
+`JournalLocationSearch` is the granular place-search boundary for day creation. It uses the trip country with the configured Photon client and falls back to the configured Nominatim client on upstream failure. A successful empty Nominatim result remains an empty search; public Nominatim may need a complete place name. Map searches remain restricted to Romania. The fallback respects its provider toggle and request spacing. Keep upstream response bodies out of API errors.

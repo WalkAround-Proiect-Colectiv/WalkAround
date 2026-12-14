@@ -1,0 +1,86 @@
+package services.applicationapi.journal.repository;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import services.applicationapi.journal.dto.JournalDay;
+import services.applicationapi.journal.dto.JournalDayRequest;
+
+@Repository
+public class JournalDayRepository {
+
+    public record Stored(JournalDay day, String fingerprint, String coverFileId, String coverPath) {}
+
+    private final JdbcTemplate jdbc;
+
+    public JournalDayRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public List<Stored> list(UUID owner, UUID tripId) {
+        return jdbc.query("""
+                SELECT d.* FROM journal_days d
+                JOIN journal_trips t ON t.id = d.trip_id
+                WHERE t.owner_id = ? AND d.trip_id = ?
+                ORDER BY d.occurred_at, d.id
+                """, (result, row) -> map(result), owner, tripId);
+    }
+
+    public Optional<Stored> find(UUID owner, UUID tripId, UUID id) {
+        return jdbc.query("""
+                SELECT d.* FROM journal_days d
+                JOIN journal_trips t ON t.id = d.trip_id
+                WHERE t.owner_id = ? AND d.trip_id = ? AND d.id = ?
+                """, (result, row) -> map(result), owner, tripId, id).stream().findFirst();
+    }
+
+    public List<String> coverFileIds(UUID tripId) {
+        return jdbc.query("SELECT cover_image_file_id FROM journal_days WHERE trip_id = ? AND cover_image_file_id IS NOT NULL",
+                (result, row) -> result.getString(1), tripId);
+    }
+
+    public boolean hasDayOutside(UUID tripId, LocalDate start, LocalDate end) {
+        Long count = jdbc.queryForObject("""
+                SELECT count(*) FROM journal_days
+                WHERE trip_id = ? AND (occurred_at::date < ? OR occurred_at::date > ?)
+                """, Long.class, tripId, start, end);
+        return count != null && count > 0;
+    }
+
+    public void create(UUID tripId, JournalDayRequest request, String fingerprint) {
+        jdbc.update("""
+                INSERT INTO journal_days(id, trip_id, title, description, occurred_at,
+                    location_name, location_detail, latitude, longitude, request_fingerprint)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, request.requestId(), tripId, request.title().strip(),
+                request.description() == null ? null : request.description().strip(), request.occurredAt(),
+                request.locationName() == null ? null : request.locationName().strip(),
+                request.locationDetail() == null ? null : request.locationDetail().strip(),
+                request.latitude(), request.longitude(), fingerprint);
+    }
+
+    public void updateCover(UUID tripId, UUID id, String fileId, String path) {
+        jdbc.update("""
+                UPDATE journal_days SET cover_image_file_id = ?, cover_image_file_path = ?
+                WHERE trip_id = ? AND id = ?
+                """, fileId, path, tripId, id);
+    }
+
+    private Stored map(ResultSet result) throws SQLException {
+        return new Stored(new JournalDay(
+                result.getObject("id", UUID.class), result.getObject("trip_id", UUID.class),
+                result.getString("title"), result.getString("description"),
+                result.getObject("occurred_at", LocalDateTime.class), result.getString("location_name"),
+                result.getString("location_detail"), result.getObject("latitude", Double.class),
+                result.getObject("longitude", Double.class),
+                result.getTimestamp("created_at").toInstant(), null, null),
+                result.getString("request_fingerprint"), result.getString("cover_image_file_id"),
+                result.getString("cover_image_file_path"));
+    }
+}

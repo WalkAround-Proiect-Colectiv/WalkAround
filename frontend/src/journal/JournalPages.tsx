@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { ArrowLeft, CalendarDays, ChevronRight, Download, ImagePlus, MapPin, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react-native';
 import type { SavedTripPlan } from '../tripplan/api/tripPlanning';
 import { journalApi } from './client';
-import { isSafeImageUrl, journalError, MAX_COVER_IMAGE_BYTES, type JournalTrip } from './api';
+import { isSafeImageUrl, journalError, MAX_COVER_IMAGE_BYTES, type JournalDay, type JournalTrip } from './api';
 import { dateLabel } from './dates';
 import JournalTripForm from './JournalTripForm';
+import JournalDayForm from './JournalDayForm';
+import JournalTimeline from './JournalTimeline';
 import { Command, JournalPage, styles } from './ui';
 
 export function JournalScreen() {
@@ -167,9 +169,11 @@ export function JournalTripScreen() {
 function TripDetail({ id }: { id: string }) {
   const router = useRouter();
   const [trip, setTrip] = useState<JournalTrip | null>(null);
+  const [days, setDays] = useState<JournalDay[]>([]);
   const [today, setToday] = useState('');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
+  const [creatingDay, setCreatingDay] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -180,8 +184,8 @@ function TripDetail({ id }: { id: string }) {
 
   useEffect(() => {
     alive.current = true;
-    Promise.all([journalApi.get(id), journalApi.settings()]).then(([found, settings]) => {
-      if (alive.current) { setTrip(found); setCoverImageFailed(false); setToday(settings.today); }
+    Promise.all([journalApi.get(id), journalApi.settings(), journalApi.days(id)]).then(([found, settings, foundDays]) => {
+      if (alive.current) { setTrip(found); setDays(foundDays); setCoverImageFailed(false); setToday(settings.today); }
     }).catch(failure => { if (alive.current) setError(journalError(failure)); })
       .finally(() => { if (alive.current) setLoading(false); });
     return () => { alive.current = false; };
@@ -230,6 +234,10 @@ function TripDetail({ id }: { id: string }) {
   }
 
   if (editing && trip) return <JournalTripForm today={today} trip={trip} onSaved={saved => { setTrip(saved); setCoverImageFailed(false); setEditing(false); }} onCancel={() => setEditing(false)} />;
+  if (creatingDay && trip) return <JournalDayForm trip={trip} onSaved={saved => {
+    setDays(current => [...current.filter(day => day.id !== saved.id), saved]);
+    setCreatingDay(false);
+  }} onCancel={() => setCreatingDay(false)} />;
 
   const coverUri = trip && isSafeImageUrl(trip.coverImageUrl) ? trip.coverImageUrl : null;
 
@@ -238,17 +246,22 @@ function TripDetail({ id }: { id: string }) {
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     {!loading && !trip && <Command label="Retry trip" icon={RefreshCw} onPress={() => { setLoading(true); setError(null); setAttempt(value => value + 1); }} />}
     {trip && <>
-      {coverUri && !coverImageFailed && (
-        <Image
-          source={{ uri: coverUri }}
-          style={styles.coverDetailImage}
-          resizeMode="cover"
-          onError={() => setCoverImageFailed(true)}
-          accessibilityLabel={`${trip.title} cover image`}
-          accessibilityIgnoresInvertColors
-        />
-      )}
-      <View style={styles.row}>
+      <View style={detail.hero}>
+        {coverUri && !coverImageFailed ? <Image source={{ uri: coverUri }} style={detail.heroImage}
+          resizeMode="cover" onError={() => setCoverImageFailed(true)} accessibilityLabel={`${trip.title} cover image`}
+          accessibilityIgnoresInvertColors /> : <View style={detail.heroFallback} />}
+        <View style={detail.heroShade} />
+        <View style={detail.heroContent}>
+          <Text style={detail.heroEyebrow}>PRIVATE JOURNAL</Text>
+          <Text accessibilityRole="header" style={detail.heroTitle}>{trip.title}</Text>
+          <View style={detail.heroMeta}><MapPin size={17} color="#fff" />
+            <Text style={detail.heroMetaText}>{trip.destinationCity}, {trip.countryName}</Text></View>
+          <View style={detail.heroMeta}><CalendarDays size={17} color="#fff" />
+            <Text style={detail.heroMetaText}>{dateLabel(trip.startDate)} - {dateLabel(trip.endDate)}</Text></View>
+        </View>
+      </View>
+      <Text style={detail.tripDescription}>{trip.description}</Text>
+      <View style={detail.coverActions}>
         <Command
           label={uploadingCover ? 'Uploading cover…' : (coverUri ? 'Change cover image' : 'Add cover image')}
           icon={ImagePlus}
@@ -264,19 +277,34 @@ function TripDetail({ id }: { id: string }) {
           />
         )}
       </View>
-      <Text accessibilityRole="header" style={styles.heading}>{trip.title}</Text>
-      <View style={styles.row}><MapPin size={20} color="#0065EB" /><Text style={styles.text}>{trip.destinationCity}, {trip.countryName}</Text></View>
-      <View style={styles.row}><CalendarDays size={20} color="#0065EB" /><Text style={styles.text}>{dateLabel(trip.startDate)} - {dateLabel(trip.endDate)}</Text></View>
-      <View style={styles.section}><Text style={styles.label}>Description</Text><Text style={styles.text}>{trip.description}</Text></View>
-      <View style={styles.row}>
-        <Command label="Edit trip" icon={Pencil} disabled={deleting || uploadingCover} onPress={() => { setError(null); setEditing(true); setConfirming(false); }} />
-        <Command label="Delete trip" icon={Trash2} disabled={deleting || uploadingCover} onPress={() => setConfirming(true)} />
+      <JournalTimeline trip={trip} days={days} onAdd={() => setCreatingDay(true)} />
+      <View style={detail.management}>
+        <Text style={styles.label}>Trip settings</Text>
+        <View style={styles.row}>
+          <Command label="Edit trip" icon={Pencil} disabled={deleting || uploadingCover} onPress={() => { setError(null); setEditing(true); setConfirming(false); }} />
+          <Command label="Delete trip" icon={Trash2} disabled={deleting || uploadingCover} onPress={() => setConfirming(true)} />
+        </View>
+        {confirming && <View style={styles.warning}>
+          <Text style={styles.text}>Delete {trip.title} from your private journal?</Text>
+          <View style={styles.row}><Command label={deleting ? 'Deleting trip' : 'Confirm deletion'} icon={Trash2} danger disabled={deleting} onPress={() => { void remove(); }} />
+            <Command label="Cancel deletion" icon={X} disabled={deleting} onPress={() => setConfirming(false)} /></View>
+        </View>}
       </View>
-      {confirming && <View style={styles.warning}>
-        <Text style={styles.text}>Delete {trip.title} from your private journal?</Text>
-        <View style={styles.row}><Command label={deleting ? 'Deleting trip' : 'Confirm deletion'} icon={Trash2} danger disabled={deleting} onPress={() => { void remove(); }} />
-          <Command label="Cancel deletion" icon={X} disabled={deleting} onPress={() => setConfirming(false)} /></View>
-      </View>}
     </>}
   </ScrollView>;
 }
+
+const detail = StyleSheet.create({
+  hero: { height: 310, borderRadius: 28, overflow: 'hidden', backgroundColor: '#d9e8fb', justifyContent: 'flex-end' },
+  heroImage: { position: 'absolute', width: '100%', height: '100%' },
+  heroFallback: { position: 'absolute', width: '100%', height: '100%', backgroundColor: '#2a74bc' },
+  heroShade: { position: 'absolute', width: '100%', height: '100%', backgroundColor: '#0b203e88' },
+  heroContent: { padding: 24, gap: 8 },
+  heroEyebrow: { color: '#bdf1df', fontSize: 12, fontWeight: '800', letterSpacing: 2 },
+  heroTitle: { color: '#fff', fontSize: 34, lineHeight: 40, fontWeight: '800' },
+  heroMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  heroMetaText: { color: '#fff', fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  tripDescription: { color: '#354257', fontSize: 16, lineHeight: 25 },
+  coverActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  management: { borderTopWidth: 1, borderColor: '#dce2e9', paddingTop: 18, gap: 12 },
+});
