@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CalendarDays, Clock3, Image as ImageIcon, MapPin, Plus, X } from 'lucide-react-native';
+import { CalendarDays, Clock3, Image as ImageIcon, MapPin, Pencil, Plus, X } from 'lucide-react-native';
 import { isSafeImageUrl, type JournalDay, type JournalTrip } from './api';
 import { dateLabel } from './dates';
 
@@ -20,10 +20,11 @@ function photo(day: JournalDay, full = false) {
   return null;
 }
 
-export default function JournalTimeline({ trip, days, onAdd }: {
+export default function JournalTimeline({ trip, days, onAdd, onEdit }: {
   trip: JournalTrip;
   days: JournalDay[];
   onAdd(): void;
+  onEdit(day: JournalDay): void;
 }) {
   const [selected, setSelected] = useState<JournalDay | null>(null);
   const ordered = [...days].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id));
@@ -81,9 +82,15 @@ export default function JournalTimeline({ trip, days, onAdd }: {
       <View style={timeline.modalBackdrop}>
         <View style={timeline.modalSurface}>
           <ScrollView contentContainerStyle={timeline.modalContent}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close day story" onPress={() => setSelected(null)} style={timeline.close}>
-              <X size={21} color={INK} />
-            </Pressable>
+            <View style={timeline.modalActions}>
+              {selected && <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${selected.title}`}
+                onPress={() => { if (selected) onEdit(selected); setSelected(null); }} style={timeline.edit}>
+                <Pencil size={17} color={BLUE} /><Text style={timeline.editText}>Edit day</Text>
+              </Pressable>}
+              <Pressable accessibilityRole="button" accessibilityLabel="Close day story" onPress={() => setSelected(null)} style={timeline.close}>
+                <X size={21} color={INK} />
+              </Pressable>
+            </View>
             {selected && <>
               {photo(selected, true) && <Image source={{ uri: photo(selected, true)! }} style={timeline.modalImage} resizeMode="cover" />}
               <Text style={timeline.dateTag}>DAY {dayNumber(trip.startDate, selected.occurredAt.slice(0, 10))}</Text>
@@ -134,6 +141,10 @@ const timeline = StyleSheet.create({
   modalBackdrop: { flex: 1, backgroundColor: '#17283f99', padding: 16, alignItems: 'center', justifyContent: 'center' },
   modalSurface: { width: '100%', maxWidth: 650, maxHeight: '90%', borderRadius: 28, backgroundColor: '#fff', overflow: 'hidden' },
   modalContent: { padding: 20, gap: 14 },
+  modalActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  edit: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, flexDirection: 'row',
+    alignItems: 'center', gap: 8, backgroundColor: '#eaf2ff' },
+  editText: { color: BLUE, fontWeight: '700' },
   close: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#eef2f6', alignSelf: 'flex-end',
     alignItems: 'center', justifyContent: 'center' },
   modalImage: { width: '100%', height: 230, borderRadius: 20 },

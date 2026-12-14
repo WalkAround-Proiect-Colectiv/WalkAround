@@ -9,5 +9,7 @@ import services.applicationapi.journal.dto.JournalDayRequest;
 public interface JournalDayService {
     List<JournalDay> list(UUID owner, UUID tripId);
     JournalDay create(UUID owner, UUID tripId, JournalDayRequest request);
+    JournalDay update(UUID owner, UUID tripId, UUID dayId, JournalDayRequest request);
     JournalDay uploadCover(UUID owner, UUID tripId, UUID dayId, MultipartFile file);
+    JournalDay removeCover(UUID owner, UUID tripId, UUID dayId);
 }

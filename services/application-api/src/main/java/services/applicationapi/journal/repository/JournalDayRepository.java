@@ -65,6 +65,18 @@ public class JournalDayRepository {
                 request.latitude(), request.longitude(), fingerprint);
     }
 
+    public int update(UUID owner, UUID tripId, UUID dayId, JournalDayRequest request) {
+        return jdbc.update("""
+                UPDATE journal_days d
+                SET title = ?, description = ?, occurred_at = ?, location_name = ?, location_detail = ?,
+                    latitude = ?, longitude = ?
+                FROM journal_trips t
+                WHERE d.id = ? AND d.trip_id = ? AND t.id = d.trip_id AND t.owner_id = ?
+                """, request.title().strip(), optionalText(request.description()), request.occurredAt(),
+                optionalText(request.locationName()), optionalText(request.locationDetail()),
+                request.latitude(), request.longitude(), dayId, tripId, owner);
+    }
+
     public void updateCover(UUID tripId, UUID id, String fileId, String path) {
         jdbc.update("""
                 UPDATE journal_days SET cover_image_file_id = ?, cover_image_file_path = ?
@@ -82,5 +94,9 @@ public class JournalDayRepository {
                 result.getTimestamp("created_at").toInstant(), null, null),
                 result.getString("request_fingerprint"), result.getString("cover_image_file_id"),
                 result.getString("cover_image_file_path"));
+    }
+
+    private String optionalText(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
     }
 }

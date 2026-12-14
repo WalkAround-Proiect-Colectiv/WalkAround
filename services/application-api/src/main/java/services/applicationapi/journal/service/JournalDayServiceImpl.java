@@ -86,6 +86,35 @@ public class JournalDayServiceImpl implements JournalDayService {
     }
 
     @Override
+    @Transactional
+    public JournalDay update(UUID owner, UUID tripId, UUID dayId, JournalDayRequest request) {
+        requireDay(owner, tripId, dayId);
+        if (!trips.lockOwner(owner)) {
+            throw new JournalDayException(HttpStatus.UNAUTHORIZED, "Please sign in again.");
+        }
+        var current = requireDay(owner, tripId, dayId).day();
+        var trip = requireTrip(owner, tripId).trip();
+        if (request.requestId() != null && !dayId.equals(request.requestId())) {
+            throw new JournalDayException(HttpStatus.BAD_REQUEST, "The day ID does not match this request.");
+        }
+        var prepared = new JournalDayRequest(dayId, request.title(), request.description(),
+                request.occurredAt() == null ? current.occurredAt() : request.occurredAt(),
+                optionalText(request.locationName()), optionalText(request.locationDetail()),
+                request.latitude(), request.longitude());
+        validate(prepared, trip.startDate(), trip.endDate());
+        try {
+            if (days.update(owner, tripId, dayId, prepared) != 1) {
+                throw new JournalDayException(HttpStatus.NOT_FOUND, "Journal day not found.");
+            }
+        } catch (DataIntegrityViolationException exception) {
+            log.warn("Journal day update conflict for trip {} and day {}", tripId, dayId);
+            throw new JournalDayException(HttpStatus.CONFLICT, "This day could not be updated. Refresh and try again.");
+        }
+        log.info("Journal day {} updated for trip {}", dayId, tripId);
+        return withCover(requireDay(owner, tripId, dayId));
+    }
+
+    @Override
     public JournalDay uploadCover(UUID owner, UUID tripId, UUID dayId, MultipartFile file) {
         requireDay(owner, tripId, dayId);
         byte[] raw;
@@ -111,6 +140,18 @@ public class JournalDayServiceImpl implements JournalDayService {
             storage.delete(previous.coverFileId());
         }
         log.info("Cover image uploaded for journal day {}", dayId);
+        return withCover(requireDay(owner, tripId, dayId));
+    }
+
+    @Override
+    public JournalDay removeCover(UUID owner, UUID tripId, UUID dayId) {
+        var previous = transactions.execute(status -> {
+            var current = requireDay(owner, tripId, dayId);
+            days.updateCover(tripId, dayId, null, null);
+            return current.coverFileId();
+        });
+        if (previous != null) storage.delete(previous);
+        log.info("Cover image removed from journal day {}", dayId);
         return withCover(requireDay(owner, tripId, dayId));
     }
 

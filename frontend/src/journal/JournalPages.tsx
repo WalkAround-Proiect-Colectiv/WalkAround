@@ -174,6 +174,7 @@ function TripDetail({ id }: { id: string }) {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [creatingDay, setCreatingDay] = useState(false);
+  const [editingDay, setEditingDay] = useState<JournalDay | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -238,6 +239,10 @@ function TripDetail({ id }: { id: string }) {
     setDays(current => [...current.filter(day => day.id !== saved.id), saved]);
     setCreatingDay(false);
   }} onCancel={() => setCreatingDay(false)} />;
+  if (editingDay && trip) return <JournalDayForm trip={trip} day={editingDay} onSaved={saved => {
+    setDays(current => current.map(day => day.id === saved.id ? saved : day));
+    setEditingDay(null);
+  }} onCancel={() => setEditingDay(null)} />;
 
   const coverUri = trip && isSafeImageUrl(trip.coverImageUrl) ? trip.coverImageUrl : null;
 
@@ -277,7 +282,7 @@ function TripDetail({ id }: { id: string }) {
           />
         )}
       </View>
-      <JournalTimeline trip={trip} days={days} onAdd={() => setCreatingDay(true)} />
+      <JournalTimeline trip={trip} days={days} onAdd={() => setCreatingDay(true)} onEdit={setEditingDay} />
       <View style={detail.management}>
         <Text style={styles.label}>Trip settings</Text>
         <View style={styles.row}>

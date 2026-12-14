@@ -2,6 +2,8 @@
 
 `JournalTripController` exposes private trip CRUD and trip cover upload. `JournalDayController` exposes chronological day reads and creation, day cover upload, and trip-country-scoped location suggestions under `/api/journal/trips/{tripId}`. Both derive the owner UUID from the authenticated JWT; no owner ID is accepted from a request. `JournalExceptionHandler` maps validation and malformed requests to client-friendly `ProblemDetail` responses and hides unexpected upstream details.
 
+`PUT /api/journal/trips/{tripId}/days/{dayId}` edits a saved day. Its JSON body uses the create fields; `requestId` may be omitted or must match the path day ID. A missing `occurredAt` retains the current time, while missing place fields clear the optional location. Cover upload replaces the existing image. `DELETE /api/journal/trips/{tripId}/days/{dayId}/cover-image` removes it. Unknown or other users' day IDs return 404.
+
 A day can be created with `POST /api/journal/trips/{tripId}/days`:
 
 ```json
