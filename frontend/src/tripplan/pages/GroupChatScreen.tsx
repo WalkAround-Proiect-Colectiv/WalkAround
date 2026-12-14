@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, FileText, Forward, ImagePlus, ListChecks, MessageCircle, Plus, Reply, Send, Smile, X, Video, MapPin, Navigation, FolderOpen } from 'lucide-react-native';
+import { ArrowLeft, FileText, Forward, ImagePlus, ListChecks, MessageCircle, Mic, Plus, Reply, Send, Smile, X, Video, MapPin, Navigation, FolderOpen } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import GroupChatDocumentCard, { documentSize } from '../components/GroupChatDocumentCard';
@@ -18,6 +18,11 @@ import GroupChatMediaSection from '../components/GroupChatMediaSection';
 import GroupChatLocationCard from '../components/GroupChatLocationCard';
 import GroupChatForwardedBadge from '../components/GroupChatForwardedBadge';
 import GroupChatForwardModal from '../components/GroupChatForwardModal';
+import GroupChatVoiceCard from '../components/GroupChatVoiceCard';
+import GroupChatVoiceRecorderBar from '../components/GroupChatVoiceRecorderBar';
+import { useVoiceMessageRecorder } from '../hooks/useVoiceMessageRecorder';
+import { createSerialQueue } from '../voice/serialQueue';
+import { formatVoiceDuration, VOICE_CONTENT_TYPES, type VoiceClip } from '../voice/voiceMessage';
 import * as Location from 'expo-location';
 import GroupChatImagePreview from '../components/GroupChatImagePreview';
 import GroupChatVideoPreview from '../components/GroupChatVideoPreview';
@@ -28,7 +33,7 @@ import { loadReplyHistory, quoteMessage, readChatReply, type GroupChatReply } fr
 import {
   closeGroupChatPoll, getGroupChatEventCursor, getGroupChatEvents,
   getGroupChatMessages, getGroupChatTicket, sendGroupChatDocument, sendGroupChatImage, sendGroupChatLocation, sendGroupChatMessage,
-  sendGroupChatVideo, voteInGroupChatPoll, type GroupChatLocation, type GroupChatMessage
+  sendGroupChatVideo, sendGroupChatVoice, voteInGroupChatPoll, type GroupChatLocation, type GroupChatMessage
 } from '../api/groupChat';
 import type { CreatedTripGroup } from '../api/tripGroups';
 
@@ -47,6 +52,7 @@ const MAX_UPLOAD_MB = Math.round(MAX_UPLOAD_BYTES / (1024 * 1024));
 
 type PendingMessage = { id: string; body: string; messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'VIDEO' | 'DOCUMENT' | 'LOCATION';
   options?: string[]; image?: ImagePickerAsset; video?: ImagePickerAsset; document?: DocumentPicker.DocumentPickerAsset; location?: GroupChatLocation; replyTo?: GroupChatReply | null };
+type PendingVoiceUpload = { id: string; clip: VoiceClip; replyTo: GroupChatReply | null; status: 'sending' | 'failed'; error?: string };
 type SocketEvent = { type: 'SUBSCRIBED'; conversationId: string }
   | ({ type: 'GROUP_CHAT_MESSAGE'; eventSequence: number } & GroupChatMessage);
 
@@ -106,6 +112,11 @@ function parseSocketEvent(data: unknown): SocketEvent | null {
       location.longitude = Number(location.longitude);
       if (Number.isNaN(location.latitude) || Number.isNaN(location.longitude)) return null;
     }
+    const voice = event.messageType === 'VOICE' ? event.voice : null;
+    if (event.messageType === 'VOICE' && (!voice
+        || !(VOICE_CONTENT_TYPES as readonly string[]).includes(voice.contentType)
+        || !Number.isSafeInteger(voice.durationSeconds) || voice.durationSeconds < 1 || voice.durationSeconds > 60
+        || !Number.isSafeInteger(voice.sizeBytes) || voice.sizeBytes < 1)) return null;
     return {
       type: 'GROUP_CHAT_MESSAGE',
       eventSequence: event.eventSequence,
@@ -116,13 +127,14 @@ function parseSocketEvent(data: unknown): SocketEvent | null {
       senderName: event.senderName,
       body: event.body,
       createdAt: event.createdAt,
-      messageType: event.messageType === 'POLL' || event.messageType === 'IMAGE' || event.messageType === 'VIDEO' || event.messageType === 'DOCUMENT' || event.messageType === 'LOCATION'
+      messageType: event.messageType === 'POLL' || event.messageType === 'IMAGE' || event.messageType === 'VIDEO' || event.messageType === 'DOCUMENT' || event.messageType === 'LOCATION' || event.messageType === 'VOICE'
           ? event.messageType : 'TEXT',
       poll,
       image,
       video,
       document,
       location,
+      voice,
       replyTo: readChatReply(event.replyTo),
       forwarded: Boolean(event.forwarded),
     };
@@ -201,6 +213,11 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [locationMenuOpen, setLocationMenuOpen] = useState(false);
+  const [voiceUploads, setVoiceUploads] = useState<PendingVoiceUpload[]>([]);
+  const [voicePartCount, setVoicePartCount] = useState(0);
+  const voiceQueueRef = useRef(createSerialQueue());
+  const replyTargetRef = useRef<GroupChatReply | null>(null);
+  replyTargetRef.current = replyTarget;
 
   if (pendingLocation !== consumedPendingLocation) {
     setConsumedPendingLocation(pendingLocation);
@@ -208,13 +225,79 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
     if (parsed) setLocationAsset(parsed);
   }
 
-  function showTemporaryError(message: string) {
+  const showTemporaryError = useCallback((message: string) => {
     setSendError(message);
     if (errorTimer.current) clearTimeout(errorTimer.current);
     errorTimer.current = setTimeout(() => {
       setSendError(null);
       errorTimer.current = null;
     }, 3000);
+  }, []);
+
+  function revokeWebClip(uri: string) {
+    if (Platform.OS === 'web' && uri.startsWith('blob:')) {
+      URL.revokeObjectURL(uri);
+    }
+  }
+
+  function enqueueVoiceUpload(upload: PendingVoiceUpload) {
+    void voiceQueueRef.current.enqueue(async () => {
+      try {
+        const saved = await sendGroupChatVoice(group.id, upload.id, upload.clip, upload.replyTo);
+        setVoiceUploads((current) => current.filter((item) => item.id !== upload.id));
+        revokeWebClip(upload.clip.uri);
+        acceptMessages([saved]);
+      } catch (reason) {
+        const message = reason instanceof Error ? reason.message : 'Could not send the voice message.';
+        setVoiceUploads((current) => current.map((item) =>
+          item.id === upload.id ? { ...item, status: 'failed', error: message } : item,
+        ));
+      }
+    });
+  }
+
+  function onVoiceClipReady(clip: VoiceClip) {
+    const replyTo = replyTargetRef.current;
+    if (replyTo) {
+      replyTargetRef.current = null;
+      setReplyTarget(null);
+    }
+    const upload: PendingVoiceUpload = {
+      id: Crypto.randomUUID(),
+      clip,
+      replyTo,
+      status: 'sending',
+    };
+    setVoicePartCount((count) => count + 1);
+    cancelReplyNavigation();
+    followLatest.current = true;
+    scrollOnNextChange.current = true;
+    setVoiceUploads((current) => [...current, upload]);
+    enqueueVoiceUpload(upload);
+  }
+
+  const voiceRecorder = useVoiceMessageRecorder(onVoiceClipReady);
+
+  function startVoiceRecording() {
+    if (sending || Boolean(pending) || voiceRecorder.isStarting) return;
+    Keyboard.dismiss();
+    setShowEmojis(false);
+    setPollOpen(false);
+    setSendError(null);
+    setVoicePartCount(0);
+    void voiceRecorder.start();
+  }
+
+  function retryVoiceUpload(upload: PendingVoiceUpload) {
+    setVoiceUploads((current) => current.map((item) =>
+      item.id === upload.id ? { ...item, status: 'sending', error: undefined } : item,
+    ));
+    enqueueVoiceUpload(upload);
+  }
+
+  function discardVoiceUpload(upload: PendingVoiceUpload) {
+    setVoiceUploads((current) => current.filter((item) => item.id !== upload.id));
+    revokeWebClip(upload.clip.uri);
   }
 
   function acceptMessages(incoming: GroupChatMessage[]) {
@@ -747,6 +830,9 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
             ? <GroupChatVideoCard groupId={group.id} message={message} own={own} onPreview={setPreviewVideo} />
             : message.messageType === 'LOCATION' && message.location
             ? <GroupChatLocationCard message={message} own={own} />
+            : message.messageType === 'VOICE' && message.voice
+            ? <GroupChatVoiceCard groupId={group.id} message={message} own={own}
+              onNavigateReply={onNavigateReply} replyNavigationDisabled={replyNavigationDisabled} />
             : <View style={[styles.bubble, own ? styles.ownBubble : styles.otherBubble]}>
               {!own && <Text style={styles.sender}>{message.senderName}</Text>}
               {message.forwarded && <GroupChatForwardedBadge light={own} />}
@@ -759,7 +845,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
           <View style={[styles.messageActions, own && styles.ownMessageActions,
             message.messageType === 'POLL' && styles.pollReplyAction]}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Reply to ${message.senderName}`}
-              disabled={sending || Boolean(pending)} style={styles.replyAction}
+              disabled={sending || Boolean(pending) || voiceRecorder.isRecording} style={styles.replyAction}
               onPress={() => {
                 setReplyTarget(quoteMessage(message));
                 setSendError(null);
@@ -767,9 +853,9 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
               }}>
               <Reply size={15} color={BLUE} /><Text style={styles.replyActionText}>Reply</Text>
             </Pressable>
-            {message.messageType !== 'POLL' && (
+            {message.messageType !== 'POLL' && message.messageType !== 'VOICE' && (
               <Pressable accessibilityRole="button" accessibilityLabel={`Forward message from ${message.senderName}`}
-                disabled={sending || Boolean(pending)} style={styles.replyAction}
+                disabled={sending || Boolean(pending) || voiceRecorder.isRecording} style={styles.replyAction}
                 onPress={() => {
                   Keyboard.dismiss();
                   setForwardTarget(message);
@@ -792,6 +878,26 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
         {Boolean(pending.body) && <Text style={styles.ownText}>{pending.body}</Text>}
         <Text style={styles.ownTime}>{sending ? 'Sending…' : 'Not confirmed'}</Text>
       </View>}
+      {voiceUploads.map((upload) => (
+        <View key={upload.id} style={[styles.bubble, styles.ownBubble]}>
+          <GroupChatQuote reply={upload.replyTo} onNavigate={onNavigateReply} disabled={replyNavigationDisabled} />
+          <Text style={styles.ownText}>
+            {upload.status === 'sending'
+              ? `Sending voice message · ${formatVoiceDuration(upload.clip.durationSeconds)}…`
+              : `Voice message (${formatVoiceDuration(upload.clip.durationSeconds)}) not sent`}
+          </Text>
+          {upload.status === 'failed' && (
+            <View style={styles.voiceUploadActions}>
+              <Pressable accessibilityRole="button" onPress={() => retryVoiceUpload(upload)}>
+                <Text style={styles.voiceUploadActionText}>Retry</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => discardVoiceUpload(upload)}>
+                <Text style={styles.voiceUploadActionText}>Discard</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+      ))}
     </ScrollView>
 
     {replyTarget && <View style={styles.replyComposer}>
@@ -881,7 +987,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
       video={previewVideo} onClose={() => setPreviewVideo(null)} />
     {mediaOpen && <GroupChatMediaSection groupId={group.id} groupName={group.name}
       onClose={() => setMediaOpen(false)} />}
-    {sendError && <Text accessibilityRole="alert" style={styles.error}>{sendError}</Text>}
+    {(sendError ?? voiceRecorder.error) && <Text accessibilityRole="alert" style={styles.error}>{sendError ?? voiceRecorder.error}</Text>}
     {pending && !sending && <View style={styles.retryRow}>
       <Pressable accessibilityRole="button" onPress={() => { void send(pending); }}>
         <Text style={styles.retryText}>Retry this message</Text>
@@ -892,6 +998,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
         setSendError(null);
       }}><Text style={styles.discardText}>Discard</Text></Pressable>
     </View>}
+    {!voiceRecorder.isRecording && (
     <View style={styles.toolsRow}>
       <Pressable accessibilityRole="button" accessibilityLabel="Share location"
                  disabled={sending || Boolean(pending)}
@@ -927,25 +1034,62 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
         <ListChecks size={17} color={BLUE} /><Text style={styles.toolText}>Poll</Text>
       </Pressable>
     </View>
+    )}
     <View style={styles.composer}>
-      <Pressable accessibilityRole="button" accessibilityLabel={showEmojis ? 'Close emoji palette' : 'Open emoji palette'}
-        accessibilityState={{ expanded: showEmojis }} onPress={() => {
-          Keyboard.dismiss();
-          setPollOpen(false);
-          setShowEmojis((open) => !open);
-        }} style={[styles.emojiToggle, showEmojis && styles.emojiToggleActive]}>
-        <Smile size={21} color={showEmojis ? BLUE : '#7D8B9E'} />
-      </Pressable>
-      <TextInput ref={composerRef} accessibilityLabel={documentAsset ? 'Document caption' : imageAsset ? 'Image caption' : 'Group message'} multiline maxLength={2000}
-        placeholder={imageAsset || documentAsset ? 'Add a caption (optional)' : 'Message your group'} placeholderTextColor="#8A96A6"
-        style={styles.input} value={draft} onChangeText={setDraft} selection={selection}
-        onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
-        onFocus={() => setShowEmojis(false)} />
-      <Pressable accessibilityRole="button" accessibilityLabel="Send message"
-                 disabled={sending || Boolean(pending) || (!draft.trim() && !imageAsset && !videoAsset && !documentAsset && !locationAsset)} onPress={submit}
-                 style={[styles.sendButton, (sending || Boolean(pending) || (!draft.trim() && !imageAsset && !videoAsset && !documentAsset && !locationAsset)) && styles.disabled]}>
-        <Send size={19} color="#fff" />
-      </Pressable>
+      {voiceRecorder.isRecording ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cancel voice message"
+            onPress={() => { void voiceRecorder.cancel(); }}
+            style={styles.cancelVoiceButton}
+          >
+            <X size={20} color="#fff" />
+          </Pressable>
+          <GroupChatVoiceRecorderBar
+            elapsedMs={voiceRecorder.elapsedMs}
+            levels={voiceRecorder.levels}
+            partNumber={voicePartCount + 1}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send voice message"
+            onPress={() => { void voiceRecorder.finish(); }}
+            style={styles.sendButton}
+          >
+            <Send size={19} color="#fff" />
+          </Pressable>
+        </>
+      ) : (
+        <>
+          <Pressable accessibilityRole="button" accessibilityLabel={showEmojis ? 'Close emoji palette' : 'Open emoji palette'}
+            accessibilityState={{ expanded: showEmojis }} onPress={() => {
+              Keyboard.dismiss();
+              setPollOpen(false);
+              setShowEmojis((open) => !open);
+            }} style={[styles.emojiToggle, showEmojis && styles.emojiToggleActive]}>
+            <Smile size={21} color={showEmojis ? BLUE : '#7D8B9E'} />
+          </Pressable>
+          <TextInput ref={composerRef} accessibilityLabel={documentAsset ? 'Document caption' : imageAsset ? 'Image caption' : 'Group message'} multiline maxLength={2000}
+            placeholder={imageAsset || documentAsset ? 'Add a caption (optional)' : 'Message your group'} placeholderTextColor="#8A96A6"
+            style={styles.input} value={draft} onChangeText={setDraft} selection={selection}
+            onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
+            onFocus={() => setShowEmojis(false)} />
+          {Boolean(draft.trim() || imageAsset || videoAsset || documentAsset || locationAsset) ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Send message"
+                       disabled={sending || Boolean(pending)} onPress={submit}
+                       style={[styles.sendButton, (sending || Boolean(pending)) && styles.disabled]}>
+              <Send size={19} color="#fff" />
+            </Pressable>
+          ) : (
+            <Pressable accessibilityRole="button" accessibilityLabel="Record voice message"
+                       disabled={sending || Boolean(pending) || voiceRecorder.isStarting} onPress={startVoiceRecording}
+                       style={[styles.sendButton, (sending || Boolean(pending) || voiceRecorder.isStarting) && styles.disabled]}>
+              <Mic size={19} color="#fff" />
+            </Pressable>
+          )}
+        </>
+      )}
     </View>
     {locationMenuOpen && (
         <View style={styles.locationMenuOverlay}>
@@ -1091,6 +1235,10 @@ const styles = StyleSheet.create({
     color: '#202632', paddingHorizontal: 14, paddingVertical: 11, fontSize: 14, outlineWidth: 0 },
   sendButton: { width: 43, height: 43, borderRadius: 15, backgroundColor: BLUE,
     alignItems: 'center', justifyContent: 'center' },
+  cancelVoiceButton: { width: 43, height: 43, borderRadius: 15, backgroundColor: '#C51B2D',
+    alignItems: 'center', justifyContent: 'center' },
+  voiceUploadActions: { flexDirection: 'row', gap: 14, justifyContent: 'flex-end' },
+  voiceUploadActionText: { color: '#fff', fontSize: 12, fontWeight: '800', textDecorationLine: 'underline' },
   disabled: { opacity: 0.5 },
   error: { color: '#C51B2D', fontSize: 12, paddingHorizontal: 16, paddingTop: 8 },
   retryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 },

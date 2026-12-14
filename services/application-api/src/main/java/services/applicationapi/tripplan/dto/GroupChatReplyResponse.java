@@ -8,6 +8,7 @@ public record GroupChatReplyResponse(UUID messageId, String senderName, String m
         String text = switch (message.messageType()) {
             case "IMAGE" -> "Photo";
             case "DOCUMENT" -> "Document: " + (message.document() == null ? "Attachment" : message.document().fileName());
+            case "VOICE" -> "Voice message";
             case "POLL" -> "Poll: " + message.body();
             default -> message.body();
         };

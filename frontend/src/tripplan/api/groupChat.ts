@@ -5,6 +5,7 @@ import { ApiError } from '../../login/api/http';
 import { authenticatedRequest } from '../../login/api/session';
 import type { GroupChatReply } from './chatReplies';
 import { replyRequest } from './chatReplies';
+import { voiceFileName, type VoiceClip } from '../voice/voiceMessage';
 
 export interface GroupChatMessage {
   id: string;
@@ -14,14 +15,21 @@ export interface GroupChatMessage {
   senderName: string;
   body: string;
   createdAt: string;
-  messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'DOCUMENT' | 'VIDEO' | 'LOCATION';
+  messageType: 'TEXT' | 'POLL' | 'IMAGE' | 'DOCUMENT' | 'VIDEO' | 'LOCATION' | 'VOICE';
   document?: { fileName: string; contentType: string; sizeBytes: number } | null;
   poll: GroupChatPoll | null;
   image: GroupChatImage | null;
   video: GroupChatVideo | null;
   location?: GroupChatLocation | null;
+  voice?: GroupChatVoice | null;
   replyTo?: GroupChatReply | null;
   forwarded?: boolean;
+}
+
+export interface GroupChatVoice {
+  contentType: string;
+  durationSeconds: number;
+  sizeBytes: number;
 }
 
 export interface GroupChatImage {
@@ -164,6 +172,33 @@ export function sendGroupChatDocument(groupId: string, messageId: string, captio
 
 export function getGroupChatDocumentUrl(groupId: string, messageId: string): Promise<{ url: string }> {
   return chatRequest(`${chatPath(groupId)}/messages/${encodeURIComponent(messageId)}/document-url`);
+}
+
+export async function sendGroupChatVoice(
+  groupId: string,
+  messageId: string,
+  clip: VoiceClip,
+  replyTo?: GroupChatReply | null,
+): Promise<GroupChatMessage> {
+  const body = new FormData();
+  body.append('messageId', messageId);
+  body.append('durationSeconds', String(clip.durationSeconds));
+  if (replyTo) body.append('replyToMessageId', replyTo.messageId);
+  if (Platform.OS === 'web') {
+    const blob = await (await fetch(clip.uri)).blob();
+    body.append('audio', blob, voiceFileName(clip.mimeType));
+  } else {
+    body.append('audio', {
+      uri: clip.uri,
+      name: voiceFileName(clip.mimeType),
+      type: clip.mimeType,
+    } as unknown as Blob);
+  }
+  return chatRequest(`${chatPath(groupId)}/messages/voice`, { method: 'POST', body }, 60000);
+}
+
+export function getGroupChatVoiceUrl(groupId: string, messageId: string): Promise<{ url: string }> {
+  return chatRequest(`${chatPath(groupId)}/messages/${encodeURIComponent(messageId)}/voice-url`);
 }
 
 export function sendGroupChatLocation(groupId: string, messageId: string,
