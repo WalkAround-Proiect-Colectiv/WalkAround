@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   PLACES,
   MIN_ZOOM,
@@ -10,6 +11,7 @@ import {
   isInCoverage,
   MAP_STYLE_URL,
   getPoiHitRadiusPixels,
+  EVENT_PIN_MIN_ZOOM,
 } from '../src/map/config.ts';
 import { resolveStyleResources, styleMap } from '../src/map/style.ts';
 import { commentablePoiId, readPoi, selectMapHit, selectMapPois } from '../src/map/poi.ts';
@@ -134,4 +136,12 @@ test('empty map and malformed categories do not leave a stale or invalid selecti
   assert.deepEqual(selectMapHit([], []), { poi: null, zone: null });
   assert.deepEqual(selectMapHit([], [{ properties: null }]), { poi: null, zone: null });
   assert.deepEqual(selectMapHit([], [{ properties: { h3Index: 'zone', intensity: 2, topCategories: 'bad JSON' } }]).zone?.categories, []);
+});
+
+test('event pins are hidden below a zoom threshold in both map adapters', () => {
+  assert.ok(EVENT_PIN_MIN_ZOOM > MIN_ZOOM && EVENT_PIN_MIN_ZOOM <= MAX_ZOOM);
+  const web = readFileSync(new URL('../src/map/MapCanvas.web.tsx', import.meta.url), 'utf8');
+  const native = readFileSync(new URL('../src/map/MapCanvas.tsx', import.meta.url), 'utf8');
+  assert.match(web, /minzoom: EVENT_PIN_MIN_ZOOM/);
+  assert.match(native, /minzoom=\{EVENT_PIN_MIN_ZOOM\}/);
 });

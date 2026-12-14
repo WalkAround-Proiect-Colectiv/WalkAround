@@ -49,7 +49,7 @@ Parking and police have deliberately no filter: parking matters little to people
 
 To add another place filter, add its value to `PoiFilter`, its OSM types to `PLACE_FILTERS` and its label to `POI_OPTIONS` in `filters.ts`, and a one-line hint in `PoiFilters.tsx`.
 
-Selecting any place filter (every option except **Events**) hides the zoom 10–14 POI cluster bubbles, because cluster counts include every category. Places therefore appear from zoom 15. Event pins stay visible only when **Events** is ticked or nothing is selected, and the **Event type** choice is shown in those cases. Ticking only **Events** hides all POI layers, as before. Tapping the map only selects POIs that are still drawn. `tests/mapFilters.test.mjs` covers the filters.
+Selecting any place filter (every option except **Events**) hides the zoom 10–14 POI cluster bubbles, because cluster counts include every category. Places therefore appear from zoom 15. Event pins stay visible only when **Events** is ticked or nothing is selected, and the **Event type** choice is shown in those cases. Ticking only **Events** hides all POI layers, as before. Tapping the map only selects POIs that are still drawn. Event pins follow the same zoom rule as individual POIs: the `event-pins-layer` has a `minzoom` of `EVENT_PIN_MIN_ZOOM` (15, defined in `config.ts`) on both the web and native adapters, so pins are hidden while the map is zoomed out and appear from zoom 15. The event popup is hidden together with its pin when the map is zoomed out below that level. Events are still loaded in the background; only their display depends on zoom. `tests/mapFilters.test.mjs` covers the filters.
 
 ## Shared location redirect
 
