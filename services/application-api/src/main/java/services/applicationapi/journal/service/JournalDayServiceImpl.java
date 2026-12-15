@@ -22,10 +22,12 @@ import services.applicationapi.journal.dto.JournalDayRequest;
 import services.applicationapi.journal.repository.JournalDayRepository;
 import services.applicationapi.journal.repository.JournalTripRepository;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
 
 @Service
 public class JournalDayServiceImpl implements JournalDayService {
     private static final Logger log = LoggerFactory.getLogger(JournalDayServiceImpl.class);
+    private static final String RICH_PREFIX = "WA_RICH_TEXT_V1:";
 
     private final JournalDayRepository days;
     private final JournalTripRepository trips;
@@ -173,6 +175,7 @@ public class JournalDayServiceImpl implements JournalDayService {
     }
 
     private void validate(JournalDayRequest request, LocalDate start, LocalDate end) {
+        validateDescription(request.description());
         if (request.occurredAt() == null || request.occurredAt().toLocalDate().isBefore(start)
                 || request.occurredAt().toLocalDate().isAfter(end)) {
             throw new JournalDayException(HttpStatus.BAD_REQUEST, "Choose a date within this trip.");
@@ -190,6 +193,52 @@ public class JournalDayServiceImpl implements JournalDayService {
                 || hasControl(request.locationDetail(), false) || hasControl(request.description(), true)) {
             throw new JournalDayException(HttpStatus.BAD_REQUEST, "Remove unsupported characters from the day details.");
         }
+    }
+
+    private void validateDescription(String description) {
+        if (description == null) return;
+        if (!description.startsWith(RICH_PREFIX)) {
+            if (description.length() > 4000) invalidDescription();
+            return;
+        }
+        if (description.length() > 65536) invalidDescription();
+        try {
+            JsonNode document = json.readTree(description.substring(RICH_PREFIX.length()));
+            JsonNode text = document.path("text");
+            JsonNode runs = document.path("runs");
+            if (!document.path("version").isIntegralNumber() || document.path("version").asInt() != 1 || !text.isTextual()
+                    || text.asText().length() > 4000 || hasControl(text.asText(), true)
+                    || !runs.isArray() || runs.size() > 200) invalidDescription();
+            int previousEnd = 0;
+            for (JsonNode run : runs) {
+                JsonNode start = run.path("start");
+                JsonNode end = run.path("end");
+                JsonNode marks = run.path("marks");
+                if (!start.isIntegralNumber() || !end.isIntegralNumber() || start.asInt() < previousEnd
+                        || start.asInt() >= end.asInt() || end.asInt() > text.asText().length()
+                        || !marks.isObject()) invalidDescription();
+                previousEnd = end.asInt();
+                for (String key : List.of("bold", "italic", "underline")) {
+                    if (marks.has(key) && !marks.path(key).isBoolean()) invalidDescription();
+                }
+                if (marks.has("font") && !List.of("sans", "serif", "mono").contains(marks.path("font").asText())) invalidDescription();
+                if (marks.has("size") && (!marks.path("size").isIntegralNumber()
+                        || !List.of(14, 16, 18, 22, 26).contains(marks.path("size").asInt()))) invalidDescription();
+                if (marks.has("color") && !List.of("#202632", "#0065EB", "#A52236", "#16856A", "#7651A8")
+                        .contains(marks.path("color").asText())) invalidDescription();
+                if (marks.has("highlight") && !List.of("transparent", "#FFF1A8", "#DDEBFF", "#DDF3E9", "#F3DFF7")
+                        .contains(marks.path("highlight").asText())) invalidDescription();
+            }
+        } catch (JournalDayException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            log.debug("Invalid formatted journal description", exception);
+            invalidDescription();
+        }
+    }
+
+    private void invalidDescription() {
+        throw new JournalDayException(HttpStatus.BAD_REQUEST, "The story formatting is invalid. Edit the story and try again.");
     }
 
     private boolean hasControl(String value, boolean multiline) {

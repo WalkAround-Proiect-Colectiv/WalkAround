@@ -1,0 +1,142 @@
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import RichStory, { markStyle } from './RichStory';
+import { COLORS, editStory, FONTS, formatSelection, HIGHLIGHTS, marksAt, MAX_RICH_RUNS, MAX_STORY_LENGTH,
+  segments, selectionHasMark, SIZES,
+  type Marks, type RichDocument } from './richText';
+
+type StyleKey = keyof Marks;
+
+export default function RichStoryEditor({ value, onChange, disabled }: {
+  value: RichDocument;
+  onChange(value: RichDocument): void;
+  disabled?: boolean;
+}) {
+  const [tab, setTab] = useState<'write' | 'preview'>('write');
+  const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const [typingMarks, setTypingMarks] = useState<Marks | null>(null);
+  const selected = selection.end > selection.start;
+  const currentMarks = typingMarks ?? marksAt(value, selection.start);
+
+  function isActive(key: StyleKey, next: Marks[StyleKey]) {
+    return selected
+      ? selectionHasMark(value, selection.start, selection.end, key, next)
+      : currentMarks[key] === next;
+  }
+
+  function apply(key: StyleKey, next: Marks[StyleKey]) {
+    if (disabled) return;
+    const chosen = next === false || next === 'transparent' || isActive(key, next) ? undefined : next;
+    if (selected) {
+      const updated = formatSelection(value, selection.start, selection.end, key, chosen);
+      if (updated.runs.length <= MAX_RICH_RUNS) onChange(updated);
+      return;
+    }
+    const updated = { ...currentMarks, [key]: chosen };
+    if (chosen === undefined) delete updated[key];
+    setTypingMarks(updated);
+  }
+
+  function option(label: string, key: StyleKey, next: Marks[StyleKey], color?: string) {
+    return <Pressable key={`${key}-${label}-${String(next)}`} accessibilityRole="button"
+      accessibilityLabel={key === 'color' ? `Set selected text color to ${color}` : `${label} selected text`}
+      accessibilityState={{ selected: isActive(key, next) }} disabled={disabled} onPress={() => apply(key, next)}
+      style={[editor.option, isActive(key, next) && editor.activeOption, disabled && editor.disabled]}>
+      <Text style={[editor.optionText, color ? { color } : null]}>{label}</Text>
+    </Pressable>;
+  }
+
+  return <View style={editor.container}>
+    <View style={editor.tabs}>
+      {(['write', 'preview'] as const).map(item => <Pressable key={item} accessibilityRole="tab"
+        accessibilityState={{ selected: tab === item }} onPress={() => setTab(item)}
+        style={[editor.tab, tab === item && editor.activeTab]}>
+        <Text style={[editor.tabText, tab === item && editor.activeTabText]}>{item === 'write' ? 'Write' : 'Preview'}</Text>
+      </Pressable>)}
+    </View>
+    {tab === 'write' ? <>
+      <Text style={editor.hint}>Choose a style before typing, or select words to format them. Tap an active style again to turn it off.</Text>
+      <Text style={editor.typingStyle}>Typing style: {markNames(currentMarks).join(' · ') || 'Plain text'}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={editor.tools}>
+        {option('B', 'bold', true)}{option('I', 'italic', true)}{option('U', 'underline', true)}
+      </ScrollView>
+      <Text style={editor.toolLabel}>Font</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={editor.tools}>
+        {FONTS.map(font => option(font === 'sans' ? 'Sans' : font === 'serif' ? 'Editorial' : 'Typewriter', 'font', font))}
+      </ScrollView>
+      <Text style={editor.toolLabel}>Size</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={editor.tools}>
+        {SIZES.map(size => option(String(size), 'size', size))}
+      </ScrollView>
+      <Text style={editor.toolLabel}>Text color</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={editor.tools}>
+        {COLORS.map(color => option('●', 'color', color, color))}
+      </ScrollView>
+      <Text style={editor.toolLabel}>Highlight</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={editor.tools}>
+        {HIGHLIGHTS.map(color => <Pressable key={color} accessibilityRole="button" accessibilityLabel={color === 'transparent' ? 'Remove highlight' : `Highlight ${color}`}
+          disabled={disabled} onPress={() => apply('highlight', color)}
+          style={[editor.swatch, { backgroundColor: color === 'transparent' ? '#fff' : color },
+            isActive('highlight', color) && editor.activeOption, disabled && editor.disabled]}>
+          {color === 'transparent' && <Text style={editor.optionText}>None</Text>}
+        </Pressable>)}
+      </ScrollView>
+      <TextInput value={value.text} onChangeText={text => {
+        if (text.length <= MAX_STORY_LENGTH) onChange(editStory(value, text, typingMarks, selection));
+      }} onSelectionChange={event => setSelection(event.nativeEvent.selection)}
+        editable={!disabled} maxLength={MAX_STORY_LENGTH} multiline textAlignVertical="top"
+        placeholder="What happened? What made it memorable?" placeholderTextColor="#69788b"
+        accessibilityLabel="Day description" style={editor.input} />
+      <Text style={editor.counter}>{value.text.length}/{MAX_STORY_LENGTH}</Text>
+      {!!value.text && <View style={editor.markedStory}>
+        <Text style={editor.toolLabel}>Formatting marks</Text>
+        <Text style={editor.markedText}>{segments(value).map((part, index) => {
+          const names = markNames(part.marks);
+          return <Text key={index}>
+            {names.length > 0 && <Text style={editor.marker}>⟦{names.join(', ')}⟧</Text>}
+            <Text style={markStyle(part.marks)}>{part.text}</Text>
+            {names.length > 0 && <Text style={editor.marker}>⟦/⟧</Text>}
+          </Text>;
+        })}</Text>
+      </View>}
+    </> : <View style={editor.preview}>
+      {value.text ? <RichStory value={value} style={editor.previewText} />
+        : <Text style={editor.empty}>Your story will appear here.</Text>}
+    </View>}
+  </View>;
+}
+
+function markNames(marks: Marks): string[] {
+  const names: string[] = [];
+  if (marks.bold) names.push('bold');
+  if (marks.italic) names.push('italic');
+  if (marks.underline) names.push('underline');
+  if (marks.font) names.push(marks.font === 'serif' ? 'editorial' : marks.font === 'mono' ? 'typewriter' : 'sans');
+  if (marks.size) names.push(`${marks.size}px`);
+  if (marks.color) names.push(`color ${marks.color}`);
+  if (marks.highlight) names.push(`highlight ${marks.highlight}`);
+  return names;
+}
+
+const editor = StyleSheet.create({
+  container: { borderWidth: 1, borderColor: '#d6e0e9', borderRadius: 20, backgroundColor: '#fff', padding: 14, gap: 7 },
+  tabs: { flexDirection: 'row', borderRadius: 14, backgroundColor: '#edf2f8', padding: 4, marginBottom: 4 },
+  tab: { flex: 1, minHeight: 42, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  activeTab: { backgroundColor: '#0065EB' }, tabText: { color: '#526276', fontWeight: '700' },
+  activeTabText: { color: '#fff' }, hint: { color: '#637084', fontSize: 13, lineHeight: 19 },
+  typingStyle: { color: '#0053c5', fontSize: 13, fontWeight: '700' },
+  tools: { gap: 7, paddingVertical: 3 }, toolLabel: { color: '#354257', fontWeight: '700', fontSize: 13, marginTop: 3 },
+  option: { minWidth: 42, minHeight: 42, borderRadius: 12, borderWidth: 1, borderColor: '#cbd7e3',
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, backgroundColor: '#f8fbff' },
+  optionText: { color: '#263447', fontWeight: '700' }, disabled: { opacity: 0.45 },
+  activeOption: { borderColor: '#0065EB', borderWidth: 2, backgroundColor: '#eaf2ff' },
+  swatch: { minWidth: 46, minHeight: 42, borderRadius: 12, borderWidth: 1, borderColor: '#cbd7e3',
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  input: { minHeight: 160, borderWidth: 1, borderColor: '#c5ccd6', borderRadius: 14, padding: 14,
+    fontSize: 16, color: '#202632', marginTop: 8 }, counter: { alignSelf: 'flex-end', color: '#637084', fontSize: 12 },
+  preview: { minHeight: 160, padding: 14, backgroundColor: '#f8fbff', borderRadius: 14 },
+  previewText: { color: '#354257', fontSize: 16, lineHeight: 27 }, empty: { color: '#69788b' },
+  markedStory: { marginTop: 8, padding: 12, borderRadius: 12, backgroundColor: '#f4f7fb', gap: 6 },
+  markedText: { color: '#354257', fontSize: 15, lineHeight: 25 },
+  marker: { color: '#0065EB', fontSize: 12, fontWeight: '700' },
+});

@@ -5,3 +5,7 @@
 The day update joins its parent trip in the `UPDATE` statement and checks `owner_id`; it changes only day text, local time, and place fields. Cover changes use the separate `updateCover` operation so a failed media request does not roll back text edits.
 
 The day delete also joins the parent trip and checks `owner_id` in its `DELETE` statement. The service reads the cover file ID before deleting so ImageKit cleanup can run after commit.
+
+## Daily journal descriptions
+
+`JournalDayRepository` stores each optional day description as a version 1 `jsonb` document in `journal_days.description`. Its create and update statements cast the validated JSON payload to `jsonb`. Plain descriptions from older API clients are wrapped into `{version:1,text,runs:[]}` before writing. Reads add the `WA_RICH_TEXT_V1:` prefix expected by the existing journal API response and frontend parser. Flyway V48 migrates stored legacy text and formatted descriptions into this representation; V47 is retained for databases that already applied it.

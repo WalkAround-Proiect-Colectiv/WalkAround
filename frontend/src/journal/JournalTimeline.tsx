@@ -3,6 +3,7 @@ import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 import { CalendarDays, Clock3, Image as ImageIcon, MapPin, Pencil, Plus, Trash2, X } from 'lucide-react-native';
 import { isSafeImageUrl, journalError, type JournalDay, type JournalTrip } from './api';
 import { dateLabel } from './dates';
+import RichStory from './RichStory';
 
 const INK = '#202632';
 const BLUE = '#0065EB';
@@ -97,7 +98,7 @@ export default function JournalTimeline({ trip, days, onAdd, onEdit, onDelete }:
                   <Text style={timeline.metaDot}>·</Text></>}
                 <Text style={timeline.metaText}>{day.occurredAt.slice(11, 16)}</Text>
               </View>
-              {!!day.description && <Text style={timeline.excerpt} numberOfLines={3}>{day.description}</Text>}
+              {!!day.description && <RichStory value={day.description} style={timeline.excerpt} numberOfLines={3} />}
             </View>
           </Pressable>
         </View>;
@@ -147,7 +148,7 @@ export default function JournalTimeline({ trip, days, onAdd, onEdit, onDelete }:
                 <Clock3 size={18} color={BLUE} /><Text style={timeline.metaText}>{selected.occurredAt.slice(11, 16)}</Text></View>
               {!!selected.locationName && <View style={timeline.modalMeta}><MapPin size={18} color={BLUE} />
                 <Text style={timeline.metaText}>{selected.locationName}{selected.locationDetail ? ` · ${selected.locationDetail}` : ''}</Text></View>}
-              {!!selected.description && <Text style={timeline.story}>{selected.description}</Text>}
+              {!!selected.description && <RichStory value={selected.description} style={timeline.story} />}
             </>}
           </ScrollView>
         </View>

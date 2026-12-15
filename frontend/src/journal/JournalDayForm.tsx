@@ -9,6 +9,8 @@ import { journalApi } from './client';
 import { isSafeImageUrl, journalError, MAX_COVER_IMAGE_BYTES, type JournalDay, type JournalDayInput, type JournalLocation, type JournalTrip } from './api';
 import { dateLabel } from './dates';
 import { Command, Field, styles as shared } from './ui';
+import RichStoryEditor from './RichStoryEditor';
+import { parseStory, serializeStory } from './richText';
 
 export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
   trip: JournalTrip;
@@ -17,7 +19,7 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
   onCancel(): void;
 }) {
   const [title, setTitle] = useState(day?.title ?? '');
-  const [description, setDescription] = useState(day?.description ?? '');
+  const [description, setDescription] = useState(() => parseStory(day?.description));
   const [date, setDate] = useState(day?.occurredAt.slice(0, 10) ?? trip.startDate);
   const [hour, setHour] = useState(day ? Number(day.occurredAt.slice(11, 13)) : 12);
   const [minute, setMinute] = useState(day ? Number(day.occurredAt.slice(14, 16)) : 0);
@@ -105,12 +107,12 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
       }
       return;
     }
-    if (!title.trim() || title.trim().length > 120 || description.length > 4000) {
+    if (!title.trim() || title.trim().length > 120 || description.text.length > 4000) {
       setError('Add a title of up to 120 characters.');
       return;
     }
     const inputWithoutId = {
-      title: title.trim(), description: description.trim(), occurredAt: `${date}T${time}:00`,
+      title: title.trim(), description: serializeStory(description), occurredAt: `${date}T${time}:00`,
       locationName: location?.name ?? null, locationDetail: location?.detail ?? null,
       latitude: location?.latitude ?? null, longitude: location?.longitude ?? null,
     };
@@ -165,9 +167,7 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
     </Field>
 
     <Field label="Your story">
-      <TextInput value={description} onChangeText={setDescription} editable={!savedDay} maxLength={4000} multiline
-        placeholder="What happened? What made it memorable?" placeholderTextColor="#69788b"
-        style={[sheet.input, sheet.story]} accessibilityLabel="Day description" />
+      <RichStoryEditor value={description} onChange={setDescription} disabled={!!savedDay} />
     </Field>
 
     <View style={sheet.dateRow}>

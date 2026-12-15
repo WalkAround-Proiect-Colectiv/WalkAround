@@ -5,22 +5,28 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import services.applicationapi.journal.dto.JournalDay;
 import services.applicationapi.journal.dto.JournalDayRequest;
+import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class JournalDayRepository {
 
+    private static final String RICH_PREFIX = "WA_RICH_TEXT_V1:";
+
     public record Stored(JournalDay day, String fingerprint, String coverFileId, String coverPath) {}
 
     private final JdbcTemplate jdbc;
+    private final ObjectMapper json;
 
-    public JournalDayRepository(JdbcTemplate jdbc) {
+    public JournalDayRepository(JdbcTemplate jdbc, ObjectMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
     }
 
     public List<Stored> list(UUID owner, UUID tripId) {
@@ -57,9 +63,9 @@ public class JournalDayRepository {
         jdbc.update("""
                 INSERT INTO journal_days(id, trip_id, title, description, occurred_at,
                     location_name, location_detail, latitude, longitude, request_fingerprint)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?)
                 """, request.requestId(), tripId, request.title().strip(),
-                request.description() == null ? null : request.description().strip(), request.occurredAt(),
+                databaseDescription(request.description()), request.occurredAt(),
                 request.locationName() == null ? null : request.locationName().strip(),
                 request.locationDetail() == null ? null : request.locationDetail().strip(),
                 request.latitude(), request.longitude(), fingerprint);
@@ -68,11 +74,11 @@ public class JournalDayRepository {
     public int update(UUID owner, UUID tripId, UUID dayId, JournalDayRequest request) {
         return jdbc.update("""
                 UPDATE journal_days d
-                SET title = ?, description = ?, occurred_at = ?, location_name = ?, location_detail = ?,
+                SET title = ?, description = ?::jsonb, occurred_at = ?, location_name = ?, location_detail = ?,
                     latitude = ?, longitude = ?
                 FROM journal_trips t
                 WHERE d.id = ? AND d.trip_id = ? AND t.id = d.trip_id AND t.owner_id = ?
-                """, request.title().strip(), optionalText(request.description()), request.occurredAt(),
+                """, request.title().strip(), databaseDescription(request.description()), request.occurredAt(),
                 optionalText(request.locationName()), optionalText(request.locationDetail()),
                 request.latitude(), request.longitude(), dayId, tripId, owner);
     }
@@ -95,7 +101,7 @@ public class JournalDayRepository {
     private Stored map(ResultSet result) throws SQLException {
         return new Stored(new JournalDay(
                 result.getObject("id", UUID.class), result.getObject("trip_id", UUID.class),
-                result.getString("title"), result.getString("description"),
+                result.getString("title"), responseDescription(result.getString("description")),
                 result.getObject("occurred_at", LocalDateTime.class), result.getString("location_name"),
                 result.getString("location_detail"), result.getObject("latitude", Double.class),
                 result.getObject("longitude", Double.class),
@@ -106,5 +112,15 @@ public class JournalDayRepository {
 
     private String optionalText(String value) {
         return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private String databaseDescription(String description) {
+        if (description == null || description.isBlank()) return null;
+        if (description.startsWith(RICH_PREFIX)) return description.substring(RICH_PREFIX.length());
+        return json.writeValueAsString(Map.of("version", 1, "text", description.strip(), "runs", List.of()));
+    }
+
+    private String responseDescription(String description) {
+        return description == null ? null : RICH_PREFIX + description;
     }
 }
