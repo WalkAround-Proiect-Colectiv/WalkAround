@@ -1,6 +1,9 @@
 import type { SavedTripPlan } from '../tripplan/api/tripPlanning';
 
 export const MAX_COVER_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_DAY_VIDEO_BYTES = 20 * 1024 * 1024;
+export const MAX_DAY_VOICE_BYTES = 2 * 1024 * 1024;
+export const MAX_DAY_VOICE_SECONDS = 60;
 
 export type JournalTrip = {
   id: string;
@@ -38,6 +41,23 @@ export type JournalDay = {
   createdAt: string;
   coverImageUrl: string | null;
   coverThumbnailUrl: string | null;
+  media: JournalDayMedia[];
+};
+
+export type JournalDayMedia = {
+  id: string;
+  kind: 'IMAGE' | 'VIDEO' | 'VOICE';
+  url: string;
+  thumbnailUrl: string | null;
+  durationSeconds: number | null;
+  contentType: string | null;
+  sizeBytes: number | null;
+};
+
+export type JournalVoiceClip = {
+  uri: string;
+  durationSeconds: number;
+  mimeType: 'audio/mp4' | 'audio/webm';
 };
 
 export type JournalDayInput = {
@@ -87,7 +107,8 @@ export type JournalNoteInput = {
 };
 
 export type Page<Item> = { items: Item[]; nextPage: number | null };
-type Sender = <Result>(path: string, options?: RequestInit) => Promise<Result>;
+type Sender = <Result>(path: string, options?: RequestInit,
+                        responseType?: 'json' | 'blob', timeoutMs?: number) => Promise<Result>;
 
 export function isSafeImageUrl(url: string | null | undefined): url is string {
   return typeof url === 'string' && /^https:\/\/[^\s]+$/.test(url);
@@ -114,6 +135,57 @@ export function buildCoverFormData(asset: CoverImageAsset): FormData {
   return body;
 }
 
+export function buildDayMediaFormData(asset: CoverImageAsset, mediaId: string,
+                                      kind: 'IMAGE' | 'VIDEO'): FormData {
+  const size = asset.file?.size ?? asset.fileSize;
+  const limit = kind === 'VIDEO' ? MAX_DAY_VIDEO_BYTES : MAX_COVER_IMAGE_BYTES;
+  if (typeof size === 'number' && size > limit) {
+    throw { status: 413, detail: kind === 'VIDEO' ? 'Choose a video under 20 MB.' : 'Choose an image under 5 MB.' };
+  }
+  const mimeType = asset.file?.type || asset.mimeType;
+  if (mimeType && (kind === 'VIDEO' ? mimeType !== 'video/mp4'
+    : mimeType !== 'image/jpeg' && mimeType !== 'image/png')) {
+    throw { status: 400, detail: kind === 'VIDEO' ? 'Choose an MP4 video.' : 'Choose a JPEG or PNG image.' };
+  }
+  const body = new FormData();
+  body.append('mediaId', mediaId);
+  body.append('kind', kind);
+  if (typeof document !== 'undefined') {
+    if (!asset.file) throw { status: 400, detail: 'Could not read the selected media. Choose it again.' };
+    body.append('file', asset.file, asset.fileName ?? (kind === 'VIDEO' ? 'story.mp4' : 'story.jpg'));
+  } else {
+    body.append('file', {
+      uri: asset.uri,
+      name: asset.fileName ?? (kind === 'VIDEO' ? 'story.mp4' : 'story.jpg'),
+      type: mimeType ?? (kind === 'VIDEO' ? 'video/mp4' : 'image/jpeg'),
+    } as unknown as Blob);
+  }
+  return body;
+}
+
+export async function buildDayVoiceFormData(clip: JournalVoiceClip, mediaId: string): Promise<FormData> {
+  if (!Number.isInteger(clip.durationSeconds) || clip.durationSeconds < 1
+    || clip.durationSeconds > MAX_DAY_VOICE_SECONDS) {
+    throw { status: 400, detail: 'Record a voice clip of up to 60 seconds.' };
+  }
+  const body = new FormData();
+  body.append('mediaId', mediaId);
+  body.append('kind', 'VOICE');
+  body.append('durationSeconds', String(clip.durationSeconds));
+  const name = clip.mimeType === 'audio/mp4' ? 'voice.m4a' : 'voice.webm';
+  if (typeof document !== 'undefined') {
+    const response = await fetch(clip.uri);
+    const file = await response.blob();
+    if (file.size > MAX_DAY_VOICE_BYTES) {
+      throw { status: 413, detail: 'Choose a voice clip under 2 MB.' };
+    }
+    body.append('file', file, name);
+  } else {
+    body.append('file', { uri: clip.uri, name, type: clip.mimeType } as unknown as Blob);
+  }
+  return body;
+}
+
 export function createJournalApi(send: Sender) {
   const json = (method: string, body: unknown): RequestInit => ({
     method,
@@ -132,10 +204,36 @@ export function createJournalApi(send: Sender) {
     days: (tripId: string) => send<JournalDay[]>(`/api/journal/trips/${encodeURIComponent(tripId)}/days`),
     createDay: (tripId: string, input: JournalDayInput) =>
       send<JournalDay>(`/api/journal/trips/${encodeURIComponent(tripId)}/days`, json('POST', input)),
+    updateDay: (tripId: string, dayId: string, input: JournalDayInput) =>
+      send<JournalDay>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}`,
+        json('PUT', { ...input, requestId: dayId })),
+    removeDay: (tripId: string, dayId: string) =>
+      send<void>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}`, {
+        method: 'DELETE',
+      }),
     uploadDayCover: (tripId: string, dayId: string, asset: CoverImageAsset) =>
       send<JournalDay>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/cover-image`, {
         method: 'POST',
         body: buildCoverFormData(asset),
+      }),
+    removeDayCover: (tripId: string, dayId: string) =>
+      send<JournalDay>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/cover-image`, {
+        method: 'DELETE',
+      }),
+    uploadDayMedia: (tripId: string, dayId: string, mediaId: string,
+                     kind: 'IMAGE' | 'VIDEO', asset: CoverImageAsset) =>
+      send<JournalDayMedia>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/media`, {
+        method: 'POST', body: buildDayMediaFormData(asset, mediaId, kind),
+      }, 'json', 90_000),
+    uploadDayVoice: async (tripId: string, dayId: string, mediaId: string, clip: JournalVoiceClip) =>
+      send<JournalDayMedia>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/media`, {
+        method: 'POST', body: await buildDayVoiceFormData(clip, mediaId),
+      }, 'json', 90_000),
+    getDayMedia: (tripId: string, dayId: string, mediaId: string) =>
+      send<JournalDayMedia>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/media/${encodeURIComponent(mediaId)}`),
+    removeDayMedia: (tripId: string, dayId: string, mediaId: string) =>
+      send<void>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/media/${encodeURIComponent(mediaId)}`, {
+        method: 'DELETE',
       }),
     locations: (tripId: string, query: string) =>
       send<JournalLocation[]>(`/api/journal/trips/${encodeURIComponent(tripId)}/locations?q=${encodeURIComponent(query)}`),

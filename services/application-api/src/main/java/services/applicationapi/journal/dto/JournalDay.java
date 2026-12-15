@@ -2,6 +2,7 @@ package services.applicationapi.journal.dto;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 public record JournalDay(
@@ -16,5 +17,6 @@ public record JournalDay(
         Double longitude,
         Instant createdAt,
         String coverImageUrl,
-        String coverThumbnailUrl
+        String coverThumbnailUrl,
+        List<JournalDayMedia> media
 ) {}

@@ -194,7 +194,7 @@ public class JournalTripService {
             required(owner, id);
             if (!trips.lockOwner(owner)) throw failure(HttpStatus.UNAUTHORIZED, "Please sign in again.");
             var current = required(owner, id);
-            var dayCovers = days == null ? List.<String>of() : days.coverFileIds(id);
+            var dayCovers = days == null ? List.<String>of() : days.fileIdsForTrip(id);
             if (trips.delete(owner, id) == 0) {
                 throw failure(HttpStatus.NOT_FOUND, "Journal trip not found.");
             }

@@ -5,22 +5,29 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import services.applicationapi.journal.dto.JournalDay;
 import services.applicationapi.journal.dto.JournalDayRequest;
+import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class JournalDayRepository {
 
+    private static final String RICH_PREFIX = "WA_RICH_TEXT_V2:";
+    private static final String LEGACY_PREFIX = "WA_RICH_TEXT_V1:";
+
     public record Stored(JournalDay day, String fingerprint, String coverFileId, String coverPath) {}
 
     private final JdbcTemplate jdbc;
+    private final ObjectMapper json;
 
-    public JournalDayRepository(JdbcTemplate jdbc) {
+    public JournalDayRepository(JdbcTemplate jdbc, ObjectMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
     }
 
     public List<Stored> list(UUID owner, UUID tripId) {
@@ -40,9 +47,33 @@ public class JournalDayRepository {
                 """, (result, row) -> map(result), owner, tripId, id).stream().findFirst();
     }
 
-    public List<String> coverFileIds(UUID tripId) {
-        return jdbc.query("SELECT cover_image_file_id FROM journal_days WHERE trip_id = ? AND cover_image_file_id IS NOT NULL",
-                (result, row) -> result.getString(1), tripId);
+    public List<String> fileIdsForTrip(UUID tripId) {
+        return jdbc.query("""
+                SELECT cover_image_file_id FROM journal_days
+                WHERE trip_id = ? AND cover_image_file_id IS NOT NULL
+                UNION ALL
+                SELECT m.file_id FROM journal_day_media m
+                JOIN journal_days d ON d.id = m.day_id
+                WHERE d.trip_id = ?
+                """, (result, row) -> result.getString(1), tripId, tripId);
+    }
+
+    public List<String> fileIdsForDay(UUID dayId) {
+        return jdbc.query("""
+                SELECT cover_image_file_id FROM journal_days
+                WHERE id = ? AND cover_image_file_id IS NOT NULL
+                UNION ALL
+                SELECT file_id FROM journal_day_media WHERE day_id = ?
+                """, (result, row) -> result.getString(1), dayId, dayId);
+    }
+
+    public boolean mediaBelongsToAnotherDay(UUID dayId, UUID mediaId) {
+        Boolean foreign = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM journal_day_media WHERE id = ? AND day_id <> ?
+                )
+                """, Boolean.class, mediaId, dayId);
+        return Boolean.TRUE.equals(foreign);
     }
 
     public boolean hasDayOutside(UUID tripId, LocalDate start, LocalDate end) {
@@ -57,12 +88,32 @@ public class JournalDayRepository {
         jdbc.update("""
                 INSERT INTO journal_days(id, trip_id, title, description, occurred_at,
                     location_name, location_detail, latitude, longitude, request_fingerprint)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?)
                 """, request.requestId(), tripId, request.title().strip(),
-                request.description() == null ? null : request.description().strip(), request.occurredAt(),
+                databaseDescription(request.description()), request.occurredAt(),
                 request.locationName() == null ? null : request.locationName().strip(),
                 request.locationDetail() == null ? null : request.locationDetail().strip(),
                 request.latitude(), request.longitude(), fingerprint);
+    }
+
+    public int update(UUID owner, UUID tripId, UUID dayId, JournalDayRequest request) {
+        return jdbc.update("""
+                UPDATE journal_days d
+                SET title = ?, description = ?::jsonb, occurred_at = ?, location_name = ?, location_detail = ?,
+                    latitude = ?, longitude = ?
+                FROM journal_trips t
+                WHERE d.id = ? AND d.trip_id = ? AND t.id = d.trip_id AND t.owner_id = ?
+                """, request.title().strip(), databaseDescription(request.description()), request.occurredAt(),
+                optionalText(request.locationName()), optionalText(request.locationDetail()),
+                request.latitude(), request.longitude(), dayId, tripId, owner);
+    }
+
+    public int delete(UUID owner, UUID tripId, UUID dayId) {
+        return jdbc.update("""
+                DELETE FROM journal_days d
+                USING journal_trips t
+                WHERE d.id = ? AND d.trip_id = ? AND t.id = d.trip_id AND t.owner_id = ?
+                """, dayId, tripId, owner);
     }
 
     public void updateCover(UUID tripId, UUID id, String fileId, String path) {
@@ -75,12 +126,32 @@ public class JournalDayRepository {
     private Stored map(ResultSet result) throws SQLException {
         return new Stored(new JournalDay(
                 result.getObject("id", UUID.class), result.getObject("trip_id", UUID.class),
-                result.getString("title"), result.getString("description"),
+                result.getString("title"), responseDescription(result.getString("description")),
                 result.getObject("occurred_at", LocalDateTime.class), result.getString("location_name"),
                 result.getString("location_detail"), result.getObject("latitude", Double.class),
                 result.getObject("longitude", Double.class),
-                result.getTimestamp("created_at").toInstant(), null, null),
+                result.getTimestamp("created_at").toInstant(), null, null, List.of()),
                 result.getString("request_fingerprint"), result.getString("cover_image_file_id"),
                 result.getString("cover_image_file_path"));
+    }
+
+    private String optionalText(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private String databaseDescription(String description) {
+        if (description == null || description.isBlank()) return null;
+        if (description.startsWith(RICH_PREFIX)) return description.substring(RICH_PREFIX.length());
+        if (description.startsWith(LEGACY_PREFIX)) {
+            var old = json.readTree(description.substring(LEGACY_PREFIX.length()));
+            return json.writeValueAsString(Map.of("version", 2, "blocks", List.of(Map.of(
+                    "type", "text", "text", old.path("text"), "runs", old.path("runs")))));
+        }
+        return json.writeValueAsString(Map.of("version", 2, "blocks", List.of(Map.of(
+                "type", "text", "text", description.strip(), "runs", List.of()))));
+    }
+
+    private String responseDescription(String description) {
+        return description == null ? null : RICH_PREFIX + description;
     }
 }
