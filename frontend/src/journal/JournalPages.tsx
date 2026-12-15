@@ -103,7 +103,10 @@ function TripList() {
   }
 
   return <ScrollView contentContainerStyle={styles.content}>
-    <View style={styles.between}><Text style={styles.heading}>Your trips</Text><Command label="Add trip" icon={Plus} primary onPress={() => router.push('/journal/new')} /></View>
+    <View style={styles.between}><Text style={styles.heading}>Your trips</Text><View style={styles.row}>
+      <Command label="Visited cities map" icon={MapPin} onPress={() => router.push('/journal/map')} />
+      <Command label="Add trip" icon={Plus} primary onPress={() => router.push('/journal/new')} />
+    </View></View>
     <View style={styles.searchRow}>
       <Search size={18} color="#637084" />
       <TextInput

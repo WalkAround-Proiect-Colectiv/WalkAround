@@ -115,3 +115,17 @@ The request uses the signed-in session, like the other place lookups in this scr
 ## POI photos
 
 For POIs from the self-hosted map, the POI details card includes a **Photos** section where signed-in users can view, add and delete photos. See [`src/poiimages`](../poiimages/README.md).
+# Journal visits on the main map
+
+When signed in, the main map loads visited cities from the private journal endpoint. Every journal trip contributes its destination city; selected journal day places contribute additional pins. Destination coordinates are resolved with the existing city search API. Pins use a journal cover thumbnail where available and open the related trip. At country zoom levels, bundled Natural Earth 1:50m outlines show country borders and translucent colors based on the number of distinct visited city names. The outlines fade out before street zoom so they do not obscure the detailed basemap. Signed-out browsing makes no journal request.
+
+Both the main map and the private journal atlas show reference city dots independent of the user's journal. Tapping a journal pin on either map shows the shared city card with an **Open journal trip** action and an X button to dismiss it. The reference dots provide geographic context; journal pins are the interactive trip links.
+
+Reference dots now cover major cities in other European countries, including several cities per country; Romania has no reference dots. Their names appear from zoom 5 on both maps. The main map also adds country names from the same OpenFreeMap place tiles used by the private journal atlas, so country labels remain available when panning outside the Romania map-data region.
+
+The main map and journal atlas share one nine-step visit-count palette: three greens for 1–3 cities, three blues for 4–6, and three purples for 7–9 or more. The main map applies those same colors at partial opacity over its basemap; unvisited countries receive no overlay.
+
+Romania is excluded from the main map's visit-color overlay, even when the journal has Romanian cities. Its journal pins still appear. The private journal atlas continues to color Romania according to its visited-city count.
+
+The journal city card sits above the main map's bottom controls. The private journal atlas keeps its lower card position.
+

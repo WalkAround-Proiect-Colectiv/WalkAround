@@ -1,5 +1,15 @@
 # Private Journal Trips
 
+## Visited cities map
+
+The journal list links to `/journal/map`, an interactive Europe atlas. It shows country boundaries, country and city names, and a distinct country color based on the number of unique visited city names recorded there. Every saved trip contributes its destination city, even before a journal day is added. Journal days with a selected place and coordinates also contribute pins. Pins use the related trip or day's cover thumbnail when available; selecting one opens its journal trip. The signed-in owner's records come from `GET /api/journal/trips/visited-cities`. The frontend resolves destination coordinates with the existing city search API, matching both city name and country code. The country outlines use bundled Natural Earth 1:50m data; city and country labels use OpenFreeMap vector tiles. The detailed main map also shows the visited pins and country shading at country zoom levels.
+
+Both maps include reference city dots. Selecting a journal pin opens the same small city card on the atlas and main map; the card links to the trip and has an X button to close it.
+
+The reference dots and zoom-dependent city labels cover major cities outside Romania, with multiple cities in many countries. Country names come from OpenFreeMap place tiles. Romania has no reference dots; a Romanian journal city can still have its own journal pin.
+
+Country colors use a shared nine-step scale on both maps: 1–3 distinct visited cities are three greens, 4–6 are three blues, and 7–9 or more are three purples. Countries with no visited cities keep the neutral atlas color and have no color overlay on the main map. The main map uses the same color expression with partial opacity so the basemap remains readable.
+
 ## Daily journal
 
 Story media is added from the shared rich-text editor's Write tab. Images (JPEG/PNG, up to 5 MB), MP4 videos (up to 20 MB), and voice recordings (M4A/WebM, up to 2 MB and 60 seconds) are staged locally during creation/editing. Insert uses the text cursor position; the Story layout and Preview render media between the surrounding text passages. Voice recordings start from **Record voice**, then **Use recording** inserts the clip at the cursor captured when recording started; **Discard** cancels it. A saved media card can be moved to the current cursor or removed. Text edits adjust media positions. Saving the day first gives media an owned day ID; each file then uploads with a stable client-generated UUID. A failed upload leaves the saved day intact, and Retry reuses the same UUID. Voice playback refreshes the private signed URL through the owner-scoped media endpoint. The media controls use the same editor in create and edit flows.

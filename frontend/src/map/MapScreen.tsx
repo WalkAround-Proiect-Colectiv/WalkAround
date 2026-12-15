@@ -42,6 +42,9 @@ import { policeDistance, policePins, policePoi, type PoliceSearchResult } from '
 import SearchHistoryPanel from './SearchHistoryPanel';
 import { parseCoordinateSearch, type RecentLocationSearch } from './searchHistory';
 import { useLocationSearchHistory } from '../hooks/useLocationSearchHistory';
+import { useVisitedCities } from '../journal/useVisitedCities';
+import JournalCityCard from '../journal/JournalCityCard';
+import type { VisitedCity } from '../journal/api';
 
 type LatLng = { lat: number; lng: number; name?: string };
 type RouteStop = { id: string; point: LatLng };
@@ -187,6 +190,8 @@ async function parseRouteError(res: Response): Promise<RouteError> {
 }
 
 export default function MapScreen() {
+  const { places: visitedCities } = useVisitedCities();
+  const [selectedJournalCity, setSelectedJournalCity] = useState<VisitedCity | null>(null);
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const compactSearchLayout = windowWidth < 600;
   const [mobileSearchExpanded, setMobileSearchExpanded] = useState(false);
@@ -1089,6 +1094,8 @@ export default function MapScreen() {
               routePointsData={routePointsData}
               eventPinsData={mapEvents.geoJSON}
               policePinsData={policePinsData}
+              visitedCities={visitedCities}
+              onVisitedCityPress={setSelectedJournalCity}
               selectedEventPinId={mapEvents.selectedPinId}
               selectedEventPinCoordinates={mapEvents.selectedPin?.coordinates ?? null}
               onEventPinPress={routeMode && activeRouteField ? undefined : handleEventPinPress}
@@ -1108,6 +1115,7 @@ export default function MapScreen() {
               onPress={handleMapClick}
           />
       )}
+      {selectedJournalCity && <JournalCityCard place={selectedJournalCity} bottomOffset={112} onClose={() => setSelectedJournalCity(null)} />}
       {mapEvents.selectedEvent && selectedPinScreenPoint && !routeMode && !isSelectingLocation && camera.zoom >= EVENT_PIN_MIN_ZOOM && (
           <EventMapPopup
               event={mapEvents.selectedEvent}

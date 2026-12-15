@@ -4,6 +4,7 @@ import type { Feature, FeatureCollection, Point } from 'geojson';
 import type { MapPoi, MapZone } from './poi';
 import type { EventPinsFeatureCollection } from '../events/mapPins';
 import type { PoiFilterSelection } from './filters';
+import type { VisitedCity } from '../journal/api';
 
 export type CameraPosition = { center: [number, number]; zoom: number };
 export type UserLocation = { coordinates: [longitude: number, latitude: number]; accuracy: number; heading?: number | null; } | null;
@@ -27,6 +28,8 @@ export type MapCanvasProps = {
   routePointsData?: FeatureCollection | null;
   eventPinsData?: EventPinsFeatureCollection | null;
   policePinsData?: FeatureCollection<Point> | null;
+  visitedCities?: VisitedCity[];
+  onVisitedCityPress?(place: VisitedCity): void;
   selectedEventPinId?: string | null;
   selectedEventPinCoordinates?: [longitude: number, latitude: number] | null;
   onEventPinPress?(pinId: string): void;

@@ -28,6 +28,9 @@ export type JournalLocation = {
   longitude: number;
 };
 
+export type VisitedCity = { tripId: string; dayId: string | null; city: string; countryCode: string;
+  latitude: number | null; longitude: number | null; thumbnailUrl: string | null };
+
 export type JournalDay = {
   id: string;
   tripId: string;
@@ -194,6 +197,7 @@ export function createJournalApi(send: Sender) {
   });
   return {
     settings: () => send<{ today: string; timeZone: string }>('/api/journal/trips/settings'),
+    visitedCities: () => send<VisitedCity[]>('/api/journal/trips/visited-cities'),
     list: (page = 0, query?: string) => {
       const trimmed = query?.trim();
       const params = new URLSearchParams({ page: String(page) });
