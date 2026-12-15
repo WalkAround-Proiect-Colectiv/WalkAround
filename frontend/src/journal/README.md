@@ -20,7 +20,7 @@ Tapping a timeline card opens its story; **Edit day** opens the same form prefil
 
 The layout uses rounded surface cards, a readable light palette, 48-pixel actions, and the shared modal date/time pickers in line with [Material Design 3 date](https://m3.material.io/components/date-pickers) and [time picker](https://m3.material.io/components/time-pickers/) guidance.
 
-Open **Private journal** from the map's features menu. `/journal` lists only the signed-in user's trips. `/journal/new` supports manual creation and importing a personal saved plan; `/journal/[id]` shows a trip with Edit and confirmed Delete actions. Signed-out users are redirected to login. Each trip supports an optional cover image shown on the trip list and detail screens. Expenses, bookings, multi-photo galleries, and attraction collections are not implemented by this feature.
+Open **Private journal** from the map's features menu. `/journal` lists only the signed-in user's trips and supports debounced search by trip title or destination city (backed by PostgreSQL `pg_trgm` similarity and substring matching); `/journal/new` supports manual creation and importing a personal saved plan; `/journal/[id]` shows a trip with Edit and confirmed Delete actions. Signed-out users are redirected to login. Each trip supports an optional cover image shown on the trip list and detail screens. Expenses, bookings, multi-photo galleries, and attraction collections are not implemented by this feature.
 
 ## Trip notes
 

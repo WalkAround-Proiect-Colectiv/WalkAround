@@ -194,7 +194,12 @@ export function createJournalApi(send: Sender) {
   });
   return {
     settings: () => send<{ today: string; timeZone: string }>('/api/journal/trips/settings'),
-    list: (page = 0) => send<Page<JournalTrip>>(`/api/journal/trips?page=${page}`),
+    list: (page = 0, query?: string) => {
+      const trimmed = query?.trim();
+      const params = new URLSearchParams({ page: String(page) });
+      if (trimmed) params.set('query', trimmed);
+      return send<Page<JournalTrip>>(`/api/journal/trips?${params.toString()}`);
+    },
     get: (id: string) => send<JournalTrip>(`/api/journal/trips/${encodeURIComponent(id)}`),
     days: (tripId: string) => send<JournalDay[]>(`/api/journal/trips/${encodeURIComponent(tripId)}/days`),
     createDay: (tripId: string, input: JournalDayInput) =>

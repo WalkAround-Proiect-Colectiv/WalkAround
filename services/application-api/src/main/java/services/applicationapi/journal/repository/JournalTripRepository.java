@@ -40,6 +40,54 @@ public class JournalTripRepository {
         return listStored(owner, page).stream().map(Stored::trip).toList();
     }
 
+    public List<Stored> searchStored(UUID owner, String query, int page) {
+        String pattern = "%" + escapeLike(query) + "%";
+        return jdbc.query("""
+                WITH search AS (
+                    SELECT ?::text AS term, ?::text AS pattern
+                )
+                SELECT jt.*
+                FROM journal_trips jt
+                CROSS JOIN search s
+                WHERE jt.owner_id = ?
+                  AND (
+                      jt.title ILIKE s.pattern ESCAPE '\\'
+                      OR jt.destination_city ILIKE s.pattern ESCAPE '\\'
+                      OR (jt.title || ' ' || jt.destination_city) ILIKE s.pattern ESCAPE '\\'
+                      OR (
+                          char_length(s.term) >= 3
+                          AND GREATEST(
+                              word_similarity(s.term, jt.title),
+                              word_similarity(s.term, jt.destination_city),
+                              word_similarity(s.term, jt.title || ' ' || jt.destination_city)
+                          ) >= 0.35
+                      )
+                  )
+                ORDER BY
+                    CASE
+                        WHEN jt.title ILIKE s.pattern ESCAPE '\\' OR jt.destination_city ILIKE s.pattern ESCAPE '\\' THEN 1
+                        ELSE 0
+                    END DESC,
+                    GREATEST(
+                        word_similarity(s.term, jt.title),
+                        word_similarity(s.term, jt.destination_city),
+                        word_similarity(s.term, jt.title || ' ' || jt.destination_city)
+                    ) DESC,
+                    jt.created_at DESC,
+                    jt.id DESC
+                LIMIT 21 OFFSET ?
+                """,
+                (result, row) -> stored(result),
+                query, pattern, owner, page * 20);
+    }
+
+    private static String escapeLike(String value) {
+        return value
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+    }
+
     public JournalTrip create(UUID owner, JournalTrip trip, String fingerprint) {
         jdbc.update("""
                 INSERT INTO journal_trips(id, owner_id, title, description, destination_city, country_code,
