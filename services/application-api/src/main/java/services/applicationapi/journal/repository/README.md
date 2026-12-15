@@ -13,3 +13,5 @@ The day delete also joins the parent trip and checks `owner_id` in its `DELETE` 
 ## Day media
 
 Flyway V49 creates `journal_day_media`; V51 adds `VOICE` and stores content type and byte count. Existing image/video rows remain valid with null metadata. `JournalDayMediaRepository` locks the owned day row for media insert/delete, enforcing the configured item cap under concurrent requests. `JournalDayRepository.fileIdsForDay` and `fileIdsForTrip` collect cover and story-media file IDs before cascading deletion so the service can clean ImageKit afterward. Reads of media always follow an owner-scoped day lookup.
+
+`JournalNoteRepository` stores free-form trip notes linked by `trip_id`. Reads, updates, and deletes join `journal_trips` on `owner_id` so notes are never accessed without verifying parent ownership. Rows are ordered by `updated_at DESC, id DESC`, and Flyway V47 creates `journal_notes` with `ON DELETE CASCADE` when a parent trip is removed.
