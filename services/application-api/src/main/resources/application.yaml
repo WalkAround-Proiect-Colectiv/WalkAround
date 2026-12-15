@@ -59,6 +59,11 @@ logging:
 
 app:
   journal:
+    day-media:
+      video-max-bytes: ${JOURNAL_DAY_VIDEO_MAX_BYTES:20971520}
+      video-max-duration-seconds: ${JOURNAL_DAY_VIDEO_MAX_DURATION:180}
+      max-items: ${JOURNAL_DAY_MEDIA_MAX_ITEMS:20}
+      upload-timeout: ${JOURNAL_DAY_MEDIA_UPLOAD_TIMEOUT:PT60S}
     cover-image:
       max-bytes: ${JOURNAL_COVER_IMAGE_MAX_BYTES:5242880}
       max-pixels: ${JOURNAL_COVER_IMAGE_MAX_PIXELS:25000000}

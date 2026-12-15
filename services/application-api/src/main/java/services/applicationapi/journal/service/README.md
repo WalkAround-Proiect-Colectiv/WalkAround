@@ -8,4 +8,8 @@ Trip edits and deletions resolve the owner-scoped trip before acquiring the owne
 
 Day edits verify the owner-scoped day, lock the owner, and re-read before updating to serialize them with trip date edits. The update validates the same title, date range, and optional place shape as creation. Cover deletion clears the database reference in a transaction, then removes the private ImageKit file. Cover replacement uses the existing upload path.
 
-Day deletion follows the same owner check and lock. It deletes the row inside a transaction, then removes its private cover after commit. A failed ImageKit cleanup is logged by the storage adapter and does not restore a deleted day.
+Day deletion follows the same owner check and lock. It deletes the row inside a transaction, then removes its private cover and story media after commit. A failed ImageKit cleanup is logged by the storage adapter and does not restore a deleted day.
+
+## Story media
+
+`JournalDayMediaService` uploads, lists, refreshes, and deletes media owned by a journal day. It uses `JournalDayMediaStorage` for private ImageKit files and `JournalDayVideoValidator` for MP4 inspection. JPEG/PNG images reuse the journal cover processor and its configured limits. Uploading happens after the day exists; retry IDs and SHA-256 digests prevent duplicate media rows for the same request. The service deletes an uploaded file if the database insert fails, and deletes removed files after the database transaction. Video limits, item count, and upload timeout are configured under `app.journal.day-media`. If the configured video size is raised, also raise the global Spring multipart file/request limits above it.

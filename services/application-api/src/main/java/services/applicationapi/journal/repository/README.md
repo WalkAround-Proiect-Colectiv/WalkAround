@@ -9,3 +9,7 @@ The day delete also joins the parent trip and checks `owner_id` in its `DELETE` 
 ## Daily journal descriptions
 
 `JournalDayRepository` stores each optional day description as a version 1 `jsonb` document in `journal_days.description`. Its create and update statements cast the validated JSON payload to `jsonb`. Plain descriptions from older API clients are wrapped into `{version:1,text,runs:[]}` before writing. Reads add the `WA_RICH_TEXT_V1:` prefix expected by the existing journal API response and frontend parser. Flyway V48 migrates stored legacy text and formatted descriptions into this representation; V47 is retained for databases that already applied it.
+
+## Day media
+
+Flyway V49 creates `journal_day_media`. `JournalDayMediaRepository` locks the owned day row for media insert/delete, enforcing the configured item cap under concurrent requests. `JournalDayRepository.fileIdsForDay` and `fileIdsForTrip` collect cover and story-media file IDs before cascading deletion so the service can clean ImageKit afterward. Reads of media always follow an owner-scoped day lookup.

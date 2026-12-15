@@ -1,16 +1,25 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import RichStory, { markStyle } from './RichStory';
+import JournalStoryMedia, { type StoryMediaItem } from './JournalStoryMedia';
 import { COLORS, editStory, FONTS, formatSelection, HIGHLIGHTS, marksAt, MAX_RICH_RUNS, MAX_STORY_LENGTH,
   segments, selectionHasMark, SIZES,
   type Marks, type RichDocument } from './richText';
 
 type StyleKey = keyof Marks;
 
-export default function RichStoryEditor({ value, onChange, disabled }: {
+export default function RichStoryEditor({ value, onChange, disabled, media, tripId, dayId,
+                                         mediaEditable, onAddImage, onAddVideo, onRemoveMedia }: {
   value: RichDocument;
   onChange(value: RichDocument): void;
   disabled?: boolean;
+  media: StoryMediaItem[];
+  tripId: string;
+  dayId?: string;
+  mediaEditable?: boolean;
+  onAddImage(): void;
+  onAddVideo(): void;
+  onRemoveMedia(id: string): void;
 }) {
   const [tab, setTab] = useState<'write' | 'preview'>('write');
   const [selection, setSelection] = useState({ start: 0, end: 0 });
@@ -103,6 +112,9 @@ export default function RichStoryEditor({ value, onChange, disabled }: {
       {value.text ? <RichStory value={value} style={editor.previewText} />
         : <Text style={editor.empty}>Your story will appear here.</Text>}
     </View>}
+    <JournalStoryMedia tripId={tripId} dayId={dayId} items={media}
+      editable={tab === 'write' && mediaEditable}
+      onAddImage={onAddImage} onAddVideo={onAddVideo} onRemove={onRemoveMedia} />
   </View>;
 }
 

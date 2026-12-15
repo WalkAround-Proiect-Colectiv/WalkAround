@@ -46,9 +46,24 @@ public class JournalDayRepository {
                 """, (result, row) -> map(result), owner, tripId, id).stream().findFirst();
     }
 
-    public List<String> coverFileIds(UUID tripId) {
-        return jdbc.query("SELECT cover_image_file_id FROM journal_days WHERE trip_id = ? AND cover_image_file_id IS NOT NULL",
-                (result, row) -> result.getString(1), tripId);
+    public List<String> fileIdsForTrip(UUID tripId) {
+        return jdbc.query("""
+                SELECT cover_image_file_id FROM journal_days
+                WHERE trip_id = ? AND cover_image_file_id IS NOT NULL
+                UNION ALL
+                SELECT m.file_id FROM journal_day_media m
+                JOIN journal_days d ON d.id = m.day_id
+                WHERE d.trip_id = ?
+                """, (result, row) -> result.getString(1), tripId, tripId);
+    }
+
+    public List<String> fileIdsForDay(UUID dayId) {
+        return jdbc.query("""
+                SELECT cover_image_file_id FROM journal_days
+                WHERE id = ? AND cover_image_file_id IS NOT NULL
+                UNION ALL
+                SELECT file_id FROM journal_day_media WHERE day_id = ?
+                """, (result, row) -> result.getString(1), dayId, dayId);
     }
 
     public boolean hasDayOutside(UUID tripId, LocalDate start, LocalDate end) {
@@ -105,7 +120,7 @@ public class JournalDayRepository {
                 result.getObject("occurred_at", LocalDateTime.class), result.getString("location_name"),
                 result.getString("location_detail"), result.getObject("latitude", Double.class),
                 result.getObject("longitude", Double.class),
-                result.getTimestamp("created_at").toInstant(), null, null),
+                result.getTimestamp("created_at").toInstant(), null, null, List.of()),
                 result.getString("request_fingerprint"), result.getString("cover_image_file_id"),
                 result.getString("cover_image_file_path"));
     }

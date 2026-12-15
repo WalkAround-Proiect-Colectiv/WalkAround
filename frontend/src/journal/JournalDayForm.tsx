@@ -6,10 +6,12 @@ import { CalendarDays, Check, Clock3, ImagePlus, MapPin, Search, X } from 'lucid
 import CalendarPicker from '../tripplan/components/CalendarPicker';
 import ClockPicker from '../calendar/components/ClockPicker';
 import { journalApi } from './client';
-import { isSafeImageUrl, journalError, MAX_COVER_IMAGE_BYTES, type JournalDay, type JournalDayInput, type JournalLocation, type JournalTrip } from './api';
+import { isSafeImageUrl, journalError, MAX_COVER_IMAGE_BYTES, MAX_DAY_VIDEO_BYTES,
+  type JournalDay, type JournalDayInput, type JournalDayMedia, type JournalLocation, type JournalTrip } from './api';
 import { dateLabel } from './dates';
 import { Command, Field, styles as shared } from './ui';
 import RichStoryEditor from './RichStoryEditor';
+import type { StoryMediaItem } from './JournalStoryMedia';
 import { parseStory, serializeStory } from './richText';
 
 export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
@@ -39,6 +41,9 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
   const [saving, setSaving] = useState(false);
   const [savedDay, setSavedDay] = useState<JournalDay | null>(null);
   const [coverUploadFailed, setCoverUploadFailed] = useState(false);
+  const [mediaUploadFailed, setMediaUploadFailed] = useState(false);
+  const [pendingMedia, setPendingMedia] = useState<{ id: string; kind: JournalDayMedia['kind']; asset: ImagePicker.ImagePickerAsset }[]>([]);
+  const [removedMediaIds, setRemovedMediaIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<{ key: string; id: string } | null>(null);
   const searchVersion = useRef(0);
@@ -48,6 +53,13 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
     : isSafeImageUrl(day?.coverThumbnailUrl) ? day.coverThumbnailUrl : null;
   const existingCover = removeExistingCover ? null : savedCover;
   const coverUri = cover?.uri ?? existingCover;
+  const storyMedia: StoryMediaItem[] = [
+    ...((savedDay?.media ?? day?.media ?? []).filter(item => !removedMediaIds.includes(item.id))),
+    ...pendingMedia.filter(item => !(savedDay?.media ?? []).some(saved => saved.id === item.id)).map(item => ({
+      id: item.id, kind: item.kind, url: item.asset.uri, thumbnailUrl: null,
+      durationSeconds: null, pending: true,
+    })),
+  ];
   const changeCover = async (persisted: JournalDay) => {
     if (cover) return journalApi.uploadDayCover(trip.id, persisted.id, cover);
     if (day && removeExistingCover) return journalApi.removeDayCover(trip.id, persisted.id);
@@ -91,16 +103,74 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
     setError(null);
   }
 
+  async function pickStoryMedia(kind: JournalDayMedia['kind']) {
+    if (saving || storyMedia.length >= 20) {
+      setError('A story can contain up to 20 photos and videos.');
+      return;
+    }
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: kind === 'IMAGE' ? ['images'] : ['videos'], quality: 0.85,
+      });
+      if (result.canceled || !result.assets[0]) return;
+      const asset = result.assets[0];
+      const mime = asset.file?.type || asset.mimeType;
+      const size = asset.file?.size ?? asset.fileSize;
+      if (mime && (kind === 'VIDEO' ? mime !== 'video/mp4' : mime !== 'image/jpeg' && mime !== 'image/png')) {
+        setError(kind === 'VIDEO' ? 'Choose an MP4 video.' : 'Choose a JPEG or PNG image.');
+        return;
+      }
+      if (size != null && size > (kind === 'VIDEO' ? MAX_DAY_VIDEO_BYTES : MAX_COVER_IMAGE_BYTES)) {
+        setError(kind === 'VIDEO' ? 'Choose a video under 20 MB.' : 'Choose an image under 5 MB.');
+        return;
+      }
+      setPendingMedia(current => [...current, { id: Crypto.randomUUID(), kind, asset }]);
+      setError(null);
+    } catch (failure) {
+      setError(journalError(failure));
+    }
+  }
+
+  function removeStoryMedia(id: string) {
+    if (pendingMedia.some(item => item.id === id)) {
+      setPendingMedia(current => current.filter(item => item.id !== id));
+    } else {
+      setRemovedMediaIds(current => [...current, id]);
+    }
+  }
+
+  async function syncStoryMedia(dayToSync: JournalDay): Promise<JournalDay> {
+    let updated = dayToSync;
+    for (const item of pendingMedia) {
+      const stored = await journalApi.uploadDayMedia(trip.id, updated.id, item.id, item.kind, item.asset);
+      updated = { ...updated, media: [...(updated.media ?? []).filter(media => media.id !== stored.id), stored] };
+      setSavedDay(updated);
+      setPendingMedia(current => current.filter(media => media.id !== item.id));
+    }
+    for (const id of removedMediaIds) {
+      await journalApi.removeDayMedia(trip.id, updated.id, id);
+      updated = { ...updated, media: (updated.media ?? []).filter(media => media.id !== id) };
+      setSavedDay(updated);
+      setRemovedMediaIds(current => current.filter(mediaId => mediaId !== id));
+    }
+    return updated;
+  }
+
   async function save() {
     if (saving) return;
     if (savedDay) {
       setSaving(true);
       setError(null);
       setCoverUploadFailed(false);
+      setMediaUploadFailed(false);
+      let stage: 'media' | 'cover' = 'media';
       try {
-        onSaved(await changeCover(savedDay));
+        const withMedia = await syncStoryMedia(savedDay);
+        stage = 'cover';
+        onSaved(await changeCover(withMedia));
       } catch (failure) {
-        setCoverUploadFailed(true);
+        if (stage === 'media') setMediaUploadFailed(true);
+        else setCoverUploadFailed(true);
         setError(journalError(failure));
       } finally {
         setSaving(false);
@@ -124,17 +194,23 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
     setSaving(true);
     setError(null);
     setCoverUploadFailed(false);
+    setMediaUploadFailed(false);
     let persisted: JournalDay | null = null;
+    let stage: 'day' | 'media' | 'cover' = 'day';
     try {
       const updated = day
         ? await journalApi.updateDay(trip.id, day.id, input)
         : await journalApi.createDay(trip.id, input);
       persisted = updated;
       setSavedDay(updated);
-      onSaved(await changeCover(updated));
+      stage = 'media';
+      const withMedia = await syncStoryMedia(updated);
+      stage = 'cover';
+      onSaved(await changeCover(withMedia));
     } catch (failure) {
-      if (persisted) setCoverUploadFailed(true);
-      setError(persisted ? 'The day was saved, but its cover could not be changed. Retry or continue with the current cover.' : journalError(failure));
+      if (stage === 'media') setMediaUploadFailed(true);
+      if (stage === 'cover') setCoverUploadFailed(true);
+      setError(persisted ? 'The day was saved, but a media upload or cover change failed. Retry or continue with the saved story.' : journalError(failure));
     } finally {
       setSaving(false);
     }
@@ -167,7 +243,10 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
     </Field>
 
     <Field label="Your story">
-      <RichStoryEditor value={description} onChange={setDescription} disabled={!!savedDay} />
+      <RichStoryEditor value={description} onChange={setDescription} disabled={!!savedDay}
+        tripId={trip.id} dayId={savedDay?.id ?? day?.id} media={storyMedia} mediaEditable={!saving}
+        onAddImage={() => { void pickStoryMedia('IMAGE'); }}
+        onAddVideo={() => { void pickStoryMedia('VIDEO'); }} onRemoveMedia={removeStoryMedia} />
     </Field>
 
     <View style={sheet.dateRow}>
@@ -226,12 +305,13 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
     </Field>
 
     {!!error && <Text accessibilityRole="alert" style={shared.error}>{error}</Text>}
-    {savedDay && !saving && (!cover || coverUploadFailed) &&
-      <Command label={isSafeImageUrl(savedDay.coverImageUrl) ? 'Continue with current cover' : 'Continue without cover'}
+    {savedDay && !saving && (!cover || coverUploadFailed || mediaUploadFailed) &&
+      <Command label={mediaUploadFailed ? 'Continue with saved story' : isSafeImageUrl(savedDay.coverImageUrl) ? 'Continue with current cover' : 'Continue without cover'}
         icon={Check} onPress={() => onSaved(savedDay)} />}
     <View style={sheet.actions}>
       {!savedDay && <Command label="Cancel" icon={X} onPress={onCancel} disabled={saving} />}
-      {(!savedDay || cover || removeExistingCover) && <Command label={saving ? 'Saving day' : savedDay ? 'Retry cover change' : day ? 'Save changes' : 'Save day'}
+      {(!savedDay || cover || removeExistingCover || pendingMedia.length > 0 || removedMediaIds.length > 0) &&
+        <Command label={saving ? 'Saving day' : savedDay ? 'Retry media changes' : day ? 'Save changes' : 'Save day'}
         icon={Check} primary onPress={() => { void save(); }} disabled={saving} />}
     </View>
 

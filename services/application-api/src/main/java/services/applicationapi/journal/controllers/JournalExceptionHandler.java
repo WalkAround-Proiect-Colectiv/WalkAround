@@ -41,11 +41,11 @@ public class JournalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ProblemDetail> handleTooLarge(MaxUploadSizeExceededException exception) {
-        log.warn("Journal cover image upload exceeded size limit: {}", exception.getMessage());
+        log.warn("Journal media upload exceeded size limit: {}", exception.getMessage());
         return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
                 .body(ProblemDetail.forStatusAndDetail(
                         HttpStatus.CONTENT_TOO_LARGE,
-                        "The selected cover image is too large."
+                        "The selected file is too large."
                 ));
     }
 
@@ -53,7 +53,7 @@ public class JournalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleMultipart(Exception exception) {
         log.warn("Journal multipart request error: {}", exception.getMessage());
         return ResponseEntity.badRequest()
-                .body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Choose a JPEG or PNG cover image."));
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Choose a valid journal image or video."));
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,

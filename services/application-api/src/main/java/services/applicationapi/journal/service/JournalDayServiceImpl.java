@@ -33,16 +33,18 @@ public class JournalDayServiceImpl implements JournalDayService {
     private final JournalTripRepository trips;
     private final JournalCoverImageProcessor images;
     private final JournalCoverImageStorage storage;
+    private final JournalDayMediaService media;
     private final TransactionTemplate transactions;
     private final ObjectMapper json;
 
     public JournalDayServiceImpl(JournalDayRepository days, JournalTripRepository trips,
                                  JournalCoverImageProcessor images, JournalCoverImageStorage storage,
-                                 TransactionTemplate transactions, ObjectMapper json) {
+                                 JournalDayMediaService media, TransactionTemplate transactions, ObjectMapper json) {
         this.days = days;
         this.trips = trips;
         this.images = images;
         this.storage = storage;
+        this.media = media;
         this.transactions = transactions;
         this.json = json;
     }
@@ -51,7 +53,7 @@ public class JournalDayServiceImpl implements JournalDayService {
     @Transactional(readOnly = true)
     public List<JournalDay> list(UUID owner, UUID tripId) {
         requireTrip(owner, tripId);
-        return days.list(owner, tripId).stream().map(this::withCover).toList();
+        return days.list(owner, tripId).stream().map(day -> withCover(owner, day)).toList();
     }
 
     @Override
@@ -75,7 +77,7 @@ public class JournalDayServiceImpl implements JournalDayService {
             if (!existing.get().fingerprint().equals(fingerprint)) {
                 throw new JournalDayException(HttpStatus.CONFLICT, "This save request was already used.");
             }
-            return withCover(existing.get());
+            return withCover(owner, existing.get());
         }
         try {
             days.create(tripId, prepared, fingerprint);
@@ -84,7 +86,7 @@ public class JournalDayServiceImpl implements JournalDayService {
             throw new JournalDayException(HttpStatus.CONFLICT, "This day could not be saved. Refresh and try again.");
         }
         log.info("Journal day {} created for trip {}", requestId, tripId);
-        return withCover(days.find(owner, tripId, requestId).orElseThrow());
+        return withCover(owner, days.find(owner, tripId, requestId).orElseThrow());
     }
 
     @Override
@@ -113,7 +115,7 @@ public class JournalDayServiceImpl implements JournalDayService {
             throw new JournalDayException(HttpStatus.CONFLICT, "This day could not be updated. Refresh and try again.");
         }
         log.info("Journal day {} updated for trip {}", dayId, tripId);
-        return withCover(requireDay(owner, tripId, dayId));
+        return withCover(owner, requireDay(owner, tripId, dayId));
     }
 
     @Override
@@ -142,7 +144,7 @@ public class JournalDayServiceImpl implements JournalDayService {
             storage.delete(previous.coverFileId());
         }
         log.info("Cover image uploaded for journal day {}", dayId);
-        return withCover(requireDay(owner, tripId, dayId));
+        return withCover(owner, requireDay(owner, tripId, dayId));
     }
 
     @Override
@@ -154,23 +156,23 @@ public class JournalDayServiceImpl implements JournalDayService {
         });
         if (previous != null) storage.delete(previous);
         log.info("Cover image removed from journal day {}", dayId);
-        return withCover(requireDay(owner, tripId, dayId));
+        return withCover(owner, requireDay(owner, tripId, dayId));
     }
 
     @Override
     public void delete(UUID owner, UUID tripId, UUID dayId) {
-        String coverFileId = transactions.execute(status -> {
-            requireDay(owner, tripId, dayId);
+        List<String> fileIds = transactions.execute(status -> {
             if (!trips.lockOwner(owner)) {
                 throw new JournalDayException(HttpStatus.UNAUTHORIZED, "Please sign in again.");
             }
-            var current = requireDay(owner, tripId, dayId);
+            requireDay(owner, tripId, dayId);
+            var dayFileIds = days.fileIdsForDay(dayId);
             if (days.delete(owner, tripId, dayId) != 1) {
                 throw new JournalDayException(HttpStatus.NOT_FOUND, "Journal day not found.");
             }
-            return current.coverFileId();
+            return dayFileIds;
         });
-        if (coverFileId != null) storage.delete(coverFileId);
+        if (fileIds != null) fileIds.forEach(storage::delete);
         log.info("Journal day {} deleted from trip {}", dayId, tripId);
     }
 
@@ -260,11 +262,12 @@ public class JournalDayServiceImpl implements JournalDayService {
                 .orElseThrow(() -> new JournalDayException(HttpStatus.NOT_FOUND, "Journal day not found."));
     }
 
-    private JournalDay withCover(JournalDayRepository.Stored stored) {
+    private JournalDay withCover(UUID owner, JournalDayRepository.Stored stored) {
         JournalDay day = stored.day();
         return new JournalDay(day.id(), day.tripId(), day.title(), day.description(), day.occurredAt(),
                 day.locationName(), day.locationDetail(), day.latitude(), day.longitude(), day.createdAt(),
-                storage.imageUrl(stored.coverPath()), storage.thumbnailUrl(stored.coverPath()));
+                storage.imageUrl(stored.coverPath()), storage.thumbnailUrl(stored.coverPath()),
+                media.list(owner, day.tripId(), day.id()));
     }
 
     private String fingerprint(JournalDayRequest request) {

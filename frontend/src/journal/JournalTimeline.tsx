@@ -4,6 +4,7 @@ import { CalendarDays, Clock3, Image as ImageIcon, MapPin, Pencil, Plus, Trash2,
 import { isSafeImageUrl, journalError, type JournalDay, type JournalTrip } from './api';
 import { dateLabel } from './dates';
 import RichStory from './RichStory';
+import JournalStoryMedia from './JournalStoryMedia';
 
 const INK = '#202632';
 const BLUE = '#0065EB';
@@ -149,6 +150,8 @@ export default function JournalTimeline({ trip, days, onAdd, onEdit, onDelete }:
               {!!selected.locationName && <View style={timeline.modalMeta}><MapPin size={18} color={BLUE} />
                 <Text style={timeline.metaText}>{selected.locationName}{selected.locationDetail ? ` · ${selected.locationDetail}` : ''}</Text></View>}
               {!!selected.description && <RichStory value={selected.description} style={timeline.story} />}
+              {(selected.media?.length ?? 0) > 0 && <JournalStoryMedia tripId={trip.id} dayId={selected.id}
+                items={selected.media} />}
             </>}
           </ScrollView>
         </View>
