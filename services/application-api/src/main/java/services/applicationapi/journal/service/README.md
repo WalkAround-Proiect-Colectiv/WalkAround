@@ -16,4 +16,6 @@ Day deletion follows the same owner check and lock. It deletes the row inside a 
 
 `JournalDayServiceImpl` validates version 2 story blocks before create/update: text is limited across blocks, each text block has valid formatting ranges, media IDs are unique UUIDs, and an existing media ID must belong to that same day. New media IDs may appear before the separate upload completes; only owned media rows are returned with signed URLs. Older plain and version 1 requests are converted into version 2 storage by the repository.
 
+Text-run marks may include `block` with `h1`, `h2`, `h3`, `bullet`, or `number`. `JournalDayServiceImpl` validates those values before storage. The frontend applies block marks to whole lines and renders headings and list markers; the persisted V2 document and database schema are unchanged.
+
 `JournalNoteService` manages free-form notes attached to a trip. It verifies trip ownership through `JournalTripRepository`, validates text lengths and control characters while requiring at least a non-blank title or body, locks the owner row for serialized writes, and makes create retries idempotent through the request UUID and SHA-256 fingerprint.

@@ -4,9 +4,9 @@ import { markStyle } from './RichStory';
 import { JournalStoryLayout, JournalStoryMediaActions, type StoryMediaItem } from './JournalStoryMedia';
 import { useJournalVoiceRecorder } from './useJournalVoiceRecorder';
 import type { JournalVoiceClip } from './api';
-import { COLORS, editStory, FONTS, formatSelection, HIGHLIGHTS, marksAt, MAX_RICH_RUNS, MAX_STORY_LENGTH,
-  segments, selectionHasMark, SIZES,
-  type Marks, type RichDocument } from './richText';
+import { blockAt, COLORS, editStory, FONTS, formatBlocks, formatSelection, HIGHLIGHTS, marksAt,
+  MAX_RICH_RUNS, MAX_STORY_LENGTH, segments, selectionHasBlock, selectionHasMark, SIZES,
+  type BlockStyle, type Marks, type RichDocument } from './richText';
 
 type StyleKey = keyof Marks;
 
@@ -33,7 +33,14 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
   const recorder = useJournalVoiceRecorder(clip => onAddVoice(clip, recordingPosition.current));
   const [typingMarks, setTypingMarks] = useState<Marks | null>(null);
   const selected = selection.end > selection.start;
-  const currentMarks = typingMarks ?? marksAt(value, selection.start);
+  const currentMarks: Marks = { ...(typingMarks ?? marksAt(value, selection.start)) };
+  const lineStart = value.text.lastIndexOf('\n', selection.start - 1) + 1;
+  const lineHasText = lineStart < value.text.length && value.text[lineStart] !== '\n';
+  if (lineHasText || !typingMarks) {
+    const block = blockAt(value, selection.start);
+    if (block) currentMarks.block = block;
+    else delete currentMarks.block;
+  }
 
   function isActive(key: StyleKey, next: Marks[StyleKey]) {
     return selected
@@ -63,6 +70,29 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
     </Pressable>;
   }
 
+  function applyBlock(block: BlockStyle | undefined) {
+    if (disabled) return;
+    const updated = formatBlocks(value, selection.start, selection.end, block);
+    if (updated.runs.length > MAX_RICH_RUNS) return;
+    onChange(updated);
+    const marks: Marks = { ...currentMarks };
+    if (block) marks.block = block;
+    else delete marks.block;
+    setTypingMarks(marks);
+  }
+
+  function blockOption(label: string, block: BlockStyle | undefined) {
+    const active = selected
+      ? selectionHasBlock(value, selection.start, selection.end, block)
+      : currentMarks.block === block;
+    return <Pressable key={label} accessibilityRole="button" accessibilityLabel={`Set paragraph to ${label}`}
+      accessibilityState={{ selected: active }} disabled={disabled}
+      onPress={() => applyBlock(active ? undefined : block)}
+      style={[editor.option, active && editor.activeOption, disabled && editor.disabled]}>
+      <Text style={editor.optionText}>{label}</Text>
+    </Pressable>;
+  }
+
   return <View style={editor.container}>
     <View style={editor.tabs}>
       {(['write', 'preview'] as const).map(item => <Pressable key={item} accessibilityRole="tab"
@@ -74,6 +104,12 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
     {tab === 'write' ? <>
       <Text style={editor.hint}>Choose a style before typing, or select words to format them. Tap an active style again to turn it off.</Text>
       <Text style={editor.typingStyle}>Typing style: {markNames(currentMarks).join(' · ') || 'Plain text'}</Text>
+      <Text style={editor.toolLabel}>Paragraph</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={editor.tools}>
+        {blockOption('Plain', undefined)}{blockOption('Heading 1', 'h1')}
+        {blockOption('Heading 2', 'h2')}{blockOption('Heading 3', 'h3')}
+        {blockOption('Bullets', 'bullet')}{blockOption('Numbers', 'number')}
+      </ScrollView>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={editor.tools}>
         {option('B', 'bold', true)}{option('I', 'italic', true)}{option('U', 'underline', true)}
       </ScrollView>
@@ -99,7 +135,15 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
         </Pressable>)}
       </ScrollView>
       <TextInput value={value.text} onChangeText={text => {
-        if (text.length <= MAX_STORY_LENGTH) onChange(editStory(value, text, typingMarks, selection));
+        if (text.length <= MAX_STORY_LENGTH) {
+          onChange(editStory(value, text, typingMarks ? currentMarks : null, selection));
+          if (typingMarks?.block?.startsWith('h')
+            && text.split('\n').length > value.text.split('\n').length) {
+            const next: Marks = { ...typingMarks };
+            delete next.block;
+            setTypingMarks(next);
+          }
+        }
       }} onFocus={() => { focused.current = true; }} onBlur={() => { focused.current = false; }}
         onSelectionChange={event => {
           if (!focused.current) return;
@@ -160,6 +204,8 @@ function markNames(marks: Marks): string[] {
   if (marks.size) names.push(`${marks.size}px`);
   if (marks.color) names.push(`color ${marks.color}`);
   if (marks.highlight) names.push(`highlight ${marks.highlight}`);
+  if (marks.block) names.push(marks.block === 'bullet' ? 'bulleted list'
+    : marks.block === 'number' ? 'numbered list' : `heading ${marks.block.slice(1)}`);
   return names;
 }
 

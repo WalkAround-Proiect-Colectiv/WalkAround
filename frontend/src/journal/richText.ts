@@ -7,6 +7,8 @@ export const FONTS = ['sans', 'serif', 'mono'] as const;
 export const SIZES = [14, 16, 18, 22, 26] as const;
 export const COLORS = ['#202632', '#0065EB', '#A52236', '#16856A', '#7651A8'] as const;
 export const HIGHLIGHTS = ['transparent', '#FFF1A8', '#DDEBFF', '#DDF3E9', '#F3DFF7'] as const;
+export const BLOCK_STYLES = ['h1', 'h2', 'h3', 'bullet', 'number'] as const;
+export type BlockStyle = typeof BLOCK_STYLES[number];
 
 export type Marks = {
   bold?: boolean;
@@ -16,18 +18,20 @@ export type Marks = {
   size?: typeof SIZES[number];
   color?: typeof COLORS[number];
   highlight?: typeof HIGHLIGHTS[number];
+  block?: BlockStyle;
 };
 export type Run = { start: number; end: number; marks: Marks };
 export type MediaPlacement = { id: string; position: number };
 export type RichDocument = { text: string; runs: Run[]; media: MediaPlacement[] };
 
 function validMarks(marks: Marks): boolean {
-  return Object.keys(marks).every(key => ['bold', 'italic', 'underline', 'font', 'size', 'color', 'highlight'].includes(key))
+  return Object.keys(marks).every(key => ['bold', 'italic', 'underline', 'font', 'size', 'color', 'highlight', 'block'].includes(key))
     && ['bold', 'italic', 'underline'].every(key => marks[key as keyof Marks] === undefined || typeof marks[key as keyof Marks] === 'boolean')
     && (marks.font === undefined || FONTS.includes(marks.font))
     && (marks.size === undefined || SIZES.includes(marks.size))
     && (marks.color === undefined || COLORS.includes(marks.color))
-    && (marks.highlight === undefined || HIGHLIGHTS.includes(marks.highlight));
+    && (marks.highlight === undefined || HIGHLIGHTS.includes(marks.highlight))
+    && (marks.block === undefined || BLOCK_STYLES.includes(marks.block));
 }
 
 export function parseStory(value?: string | null): RichDocument {
@@ -145,6 +149,58 @@ export function marksAt(doc: RichDocument, position: number): Marks {
   return run ? { ...run.marks } : {};
 }
 
+export function blockAt(doc: RichDocument, position: number): BlockStyle | undefined {
+  const lineStart = doc.text.lastIndexOf('\n', position - 1) + 1;
+  if (lineStart >= doc.text.length || doc.text[lineStart] === '\n') return undefined;
+  const run = doc.runs.find(item => item.start <= lineStart && lineStart < item.end);
+  return run?.marks.block;
+}
+
+export function selectionHasBlock(doc: RichDocument, start: number, end: number,
+                                  block: BlockStyle | undefined): boolean {
+  if (start >= end) return false;
+  const firstLine = doc.text.lastIndexOf('\n', start - 1) + 1;
+  let lastSelected = end - 1;
+  if (lastSelected > start && doc.text[lastSelected] === '\n') lastSelected -= 1;
+  const lastLine = doc.text.lastIndexOf('\n', lastSelected - 1) + 1;
+  let lineStart = firstLine;
+  let found = false;
+  while (lineStart <= lastLine && lineStart < doc.text.length) {
+    if (doc.text[lineStart] !== '\n') {
+      found = true;
+      if (blockAt(doc, lineStart) !== block) return false;
+    }
+    const newline = doc.text.indexOf('\n', lineStart);
+    if (newline < 0) break;
+    lineStart = newline + 1;
+  }
+  return found;
+}
+
+export function formatBlocks(doc: RichDocument, start: number, end: number,
+                             block: BlockStyle | undefined): RichDocument {
+  if (start < 0 || end > doc.text.length || start > end) return doc;
+  const firstLine = doc.text.lastIndexOf('\n', start - 1) + 1;
+  let lastSelected = Math.max(start, end - 1);
+  if (lastSelected > start && doc.text[lastSelected] === '\n') lastSelected -= 1;
+  const lastLine = doc.text.lastIndexOf('\n', lastSelected - 1) + 1;
+  const styles = expand(doc);
+  let lineStart = firstLine;
+  while (lineStart <= lastLine && lineStart < doc.text.length) {
+    const newline = doc.text.indexOf('\n', lineStart);
+    const lineEnd = newline < 0 ? doc.text.length : newline;
+    for (let index = lineStart; index < lineEnd; index += 1) {
+      const marks: Marks = { ...styles[index] };
+      if (block) marks.block = block;
+      else delete marks.block;
+      styles[index] = marks;
+    }
+    if (newline < 0) break;
+    lineStart = newline + 1;
+  }
+  return compress(doc.text, styles, doc.media);
+}
+
 export function selectionHasMark(doc: RichDocument, start: number, end: number, key: keyof Marks, value: Marks[keyof Marks]): boolean {
   if (start >= end) return false;
   const styles = expand(doc);
@@ -199,7 +255,17 @@ export function editStory(
     }
   }
   const styles = expand(doc);
-  const inserted = Array.from({ length: newEnd - start }, () => ({ ...(typingMarks ?? styles[start - 1] ?? {}) }));
+  const inherited = typingMarks ?? styles[start - 1] ?? {};
+  const lineBlock = blockAt(doc, start);
+  const inserted = Array.from({ length: newEnd - start }, () => {
+    const marks: Marks = { ...inherited };
+    const continuedList = doc.text[start - 1] === '\n'
+      && (inherited.block === 'bullet' || inherited.block === 'number') ? inherited.block : undefined;
+    const block = typingMarks ? typingMarks.block : lineBlock ?? continuedList;
+    if (block) marks.block = block;
+    else delete marks.block;
+    return marks;
+  });
   styles.splice(start, oldEnd - start, ...inserted);
   const shift = newEnd - oldEnd;
   const media = doc.media.map(item => ({

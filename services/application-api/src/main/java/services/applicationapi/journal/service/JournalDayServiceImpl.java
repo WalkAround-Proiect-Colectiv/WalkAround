@@ -278,6 +278,8 @@ public class JournalDayServiceImpl implements JournalDayService {
                     .contains(marks.path("color").asText())) invalidDescription();
             if (marks.has("highlight") && !List.of("transparent", "#FFF1A8", "#DDEBFF", "#DDF3E9", "#F3DFF7")
                     .contains(marks.path("highlight").asText())) invalidDescription();
+            if (marks.has("block") && !List.of("h1", "h2", "h3", "bullet", "number")
+                    .contains(marks.path("block").asText())) invalidDescription();
         }
     }
 
