@@ -306,7 +306,6 @@ function TripDetail({ id }: { id: string }) {
           await journalApi.removeDay(id, day.id);
           setDays(current => current.filter(item => item.id !== day.id));
         }} />
-      <JournalTimeline trip={trip} days={days} onAdd={() => setCreatingDay(true)} />
       <JournalNotesSection tripId={trip.id} notes={notes} onNotesChange={setNotes} />
       <View style={detail.management}>
         <Text style={styles.label}>Trip settings</Text>
