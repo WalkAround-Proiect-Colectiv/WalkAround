@@ -8,7 +8,7 @@ import java.util.UUID;
 public record JournalDayRequest(
         UUID requestId,
         @NotBlank @Size(max = 120) String title,
-        @Size(max = 4000) String description,
+        @Size(max = 65536) String description,
         LocalDateTime occurredAt,
         @Size(max = 200) String locationName,
         @Size(max = 500) String locationDetail,
