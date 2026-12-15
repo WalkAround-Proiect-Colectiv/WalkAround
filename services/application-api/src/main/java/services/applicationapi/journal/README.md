@@ -12,6 +12,12 @@ The API response uses local date/time without UTC conversion so the date selecte
 
 Journal trips belong to one user and are stored independently from saved planning presets. Flyway V33 adds journal_trips with an owner foreign key, required title/description/location, date-only duration, an optional personal source-plan reference, timestamps, and a creation-request fingerprint, and V43 adds optional cover_image_file_id and cover_image_file_path columns for private cover images. V32 is reserved for the group-chat location migration already on main. Deleting a source plan clears only the reference; deleting a journal trip does not delete or change its source.
 
+## Trip notes
+
+Flyway V47 (`V47__create_journal_notes.sql`) creates `journal_notes` beneath `journal_trips` with a cascading trip foreign key, optional `title` (up to 120 characters) and `content` (up to 10,000 characters) requiring at least one non-blank field, `created_at` and `updated_at` timestamps, and a request fingerprint. The `(trip_id, updated_at DESC, id DESC)` index supports most-recently-updated reads.
+
+`JournalNoteController` exposes owner-scoped `GET` and `POST /api/journal/trips/{tripId}/notes`, plus `GET`, `PUT`, and `DELETE /api/journal/trips/{tripId}/notes/{noteId}` with `Cache-Control: no-store`. `JournalNoteService` is the service boundary and `JournalNoteRepository` handles persistence. The owner comes only from the JWT, and queries join `journal_trips` on `owner_id` before reading, updating, or deleting a note. At least a title or note body must be non-blank, and control characters outside tabs and line breaks are rejected. Creation locks the owner row and compares a SHA-256 request fingerprint when a `requestId` UUID is supplied, returning the existing note on an identical retry or `409 Conflict` if the UUID was already used with different content. Deleting a trip cascades to its notes automatically.
+
 ## Rules And Reuse
 
 - Name and description are required; limits are 120 and 2000 characters, with the planner's text/control-character policy.
