@@ -1,0 +1,143 @@
+import { useState } from 'react';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CalendarDays, Clock3, Image as ImageIcon, MapPin, Plus, X } from 'lucide-react-native';
+import { isSafeImageUrl, type JournalDay, type JournalTrip } from './api';
+import { dateLabel } from './dates';
+
+const INK = '#202632';
+const BLUE = '#0065EB';
+
+function dayNumber(start: string, date: string) {
+  const first = Date.parse(`${start}T00:00:00Z`);
+  const current = Date.parse(`${date}T00:00:00Z`);
+  return Math.round((current - first) / 86_400_000) + 1;
+}
+
+function photo(day: JournalDay, full = false) {
+  if (full && isSafeImageUrl(day.coverImageUrl)) return day.coverImageUrl;
+  if (isSafeImageUrl(day.coverThumbnailUrl)) return day.coverThumbnailUrl;
+  if (isSafeImageUrl(day.coverImageUrl)) return day.coverImageUrl;
+  return null;
+}
+
+export default function JournalTimeline({ trip, days, onAdd }: {
+  trip: JournalTrip;
+  days: JournalDay[];
+  onAdd(): void;
+}) {
+  const [selected, setSelected] = useState<JournalDay | null>(null);
+  const ordered = [...days].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id));
+
+  return <View style={timeline.section}>
+    <View style={timeline.header}>
+      <View style={timeline.headerText}>
+        <Text style={timeline.eyebrow}>THE JOURNEY</Text>
+        <Text accessibilityRole="header" style={timeline.heading}>Days to remember</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Add a journal day" onPress={onAdd} style={timeline.addButton}>
+        <Plus size={19} color="#fff" /><Text style={timeline.addText}>Add day</Text>
+      </Pressable>
+    </View>
+
+    {ordered.length === 0 && <View style={timeline.empty}>
+      <View style={timeline.emptyIcon}><ImageIcon size={28} color={BLUE} /></View>
+      <Text style={timeline.emptyTitle}>Your story begins here</Text>
+      <Text style={timeline.emptyBody}>Add the first day of your story. A title is all you need to begin.</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Create the first journal day" onPress={onAdd} style={timeline.emptyAction}>
+        <Plus size={18} color={BLUE} /><Text style={timeline.emptyActionText}>Create first day</Text>
+      </Pressable>
+    </View>}
+
+    {ordered.length > 0 && <View style={timeline.stream}>
+      {ordered.map((day, index) => {
+        const date = day.occurredAt.slice(0, 10);
+        const image = photo(day);
+        return <View key={day.id} style={timeline.moment}>
+          <View style={timeline.rail}>
+            <View style={timeline.node}><Text style={timeline.nodeText}>{dayNumber(trip.startDate, date)}</Text></View>
+            {index < ordered.length - 1 && <View style={timeline.line} />}
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Read day ${dayNumber(trip.startDate, date)}: ${day.title}`}
+            onPress={() => setSelected(day)} style={timeline.card}>
+            {image ? <Image source={{ uri: image }} style={timeline.cardImage} resizeMode="cover" />
+              : <View style={timeline.imageFallback}><ImageIcon size={34} color="#92add4" /></View>}
+            <View style={timeline.cardBody}>
+              <Text style={timeline.dateTag}>DAY {dayNumber(trip.startDate, date)} · {dateLabel(date)}</Text>
+              <Text style={timeline.cardTitle}>{day.title}</Text>
+              <View style={timeline.meta}>
+                {!!day.locationName && <><MapPin size={16} color={BLUE} />
+                  <Text style={timeline.metaText} numberOfLines={1}>{day.locationName}</Text>
+                  <Text style={timeline.metaDot}>·</Text></>}
+                <Text style={timeline.metaText}>{day.occurredAt.slice(11, 16)}</Text>
+              </View>
+              {!!day.description && <Text style={timeline.excerpt} numberOfLines={3}>{day.description}</Text>}
+            </View>
+          </Pressable>
+        </View>;
+      })}
+    </View>}
+
+    <Modal visible={selected !== null} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
+      <View style={timeline.modalBackdrop}>
+        <View style={timeline.modalSurface}>
+          <ScrollView contentContainerStyle={timeline.modalContent}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close day story" onPress={() => setSelected(null)} style={timeline.close}>
+              <X size={21} color={INK} />
+            </Pressable>
+            {selected && <>
+              {photo(selected, true) && <Image source={{ uri: photo(selected, true)! }} style={timeline.modalImage} resizeMode="cover" />}
+              <Text style={timeline.dateTag}>DAY {dayNumber(trip.startDate, selected.occurredAt.slice(0, 10))}</Text>
+              <Text accessibilityRole="header" style={timeline.modalTitle}>{selected.title}</Text>
+              <View style={timeline.modalMeta}><CalendarDays size={18} color={BLUE} />
+                <Text style={timeline.metaText}>{dateLabel(selected.occurredAt.slice(0, 10))}</Text>
+                <Clock3 size={18} color={BLUE} /><Text style={timeline.metaText}>{selected.occurredAt.slice(11, 16)}</Text></View>
+              {!!selected.locationName && <View style={timeline.modalMeta}><MapPin size={18} color={BLUE} />
+                <Text style={timeline.metaText}>{selected.locationName}{selected.locationDetail ? ` · ${selected.locationDetail}` : ''}</Text></View>}
+              {!!selected.description && <Text style={timeline.story}>{selected.description}</Text>}
+            </>}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  </View>;
+}
+
+const timeline = StyleSheet.create({
+  section: { gap: 20, paddingTop: 16 },
+  header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  headerText: { gap: 4, flex: 1 }, eyebrow: { color: '#16856a', fontSize: 12, fontWeight: '800', letterSpacing: 2 },
+  heading: { color: INK, fontSize: 27, lineHeight: 34, fontWeight: '800' },
+  addButton: { backgroundColor: BLUE, minHeight: 48, borderRadius: 24, paddingHorizontal: 18,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  addText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  empty: { borderRadius: 26, backgroundColor: '#fff', padding: 28, gap: 10, alignItems: 'center' },
+  emptyIcon: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#eaf2ff', alignItems: 'center', justifyContent: 'center' },
+  emptyTitle: { color: INK, fontSize: 21, fontWeight: '800', textAlign: 'center' },
+  emptyBody: { color: '#637084', fontSize: 15, lineHeight: 22, textAlign: 'center' },
+  emptyAction: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  emptyActionText: { color: BLUE, fontWeight: '700', fontSize: 15 },
+  stream: { gap: 0 }, moment: { flexDirection: 'row', gap: 12 },
+  rail: { width: 38, alignItems: 'center' },
+  node: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#dcefe9', borderWidth: 3,
+    borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  nodeText: { color: '#146a56', fontSize: 12, fontWeight: '800' },
+  line: { flex: 1, minHeight: 26, width: 3, backgroundColor: '#c4e3d8' },
+  card: { flex: 1, marginBottom: 22, borderRadius: 24, backgroundColor: '#fff', overflow: 'hidden',
+    borderWidth: 1, borderColor: '#e1e7eb' },
+  cardImage: { width: '100%', height: 185, backgroundColor: '#eaf2ff' },
+  imageFallback: { width: '100%', height: 100, backgroundColor: '#eaf2ff', alignItems: 'center', justifyContent: 'center' },
+  cardBody: { padding: 18, gap: 9 }, dateTag: { color: '#16856a', fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
+  cardTitle: { color: INK, fontSize: 23, lineHeight: 29, fontWeight: '800' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  metaText: { color: '#526276', fontSize: 13, flexShrink: 1 }, metaDot: { color: '#8b98a8' },
+  excerpt: { color: '#354257', fontSize: 15, lineHeight: 22, marginTop: 3 },
+  modalBackdrop: { flex: 1, backgroundColor: '#17283f99', padding: 16, alignItems: 'center', justifyContent: 'center' },
+  modalSurface: { width: '100%', maxWidth: 650, maxHeight: '90%', borderRadius: 28, backgroundColor: '#fff', overflow: 'hidden' },
+  modalContent: { padding: 20, gap: 14 },
+  close: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#eef2f6', alignSelf: 'flex-end',
+    alignItems: 'center', justifyContent: 'center' },
+  modalImage: { width: '100%', height: 230, borderRadius: 20 },
+  modalTitle: { color: INK, fontSize: 30, lineHeight: 36, fontWeight: '800' },
+  modalMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  story: { color: '#354257', fontSize: 16, lineHeight: 26, paddingTop: 10 },
+});

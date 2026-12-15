@@ -19,10 +19,19 @@ export async function deleteItemAsync(key) {
 
 const secureStoreUrl = 'data:text/javascript,' + encodeURIComponent(secureStoreStub);
 
+const reactNativeStub = `
+export const Platform = { OS: 'web' };
+`;
+
+const reactNativeUrl = 'data:text/javascript,' + encodeURIComponent(reactNativeStub);
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === 'expo-secure-store') {
       return { shortCircuit: true, url: secureStoreUrl };
+    }
+    if (specifier === 'react-native') {
+      return { shortCircuit: true, url: reactNativeUrl };
     }
     if (
       (specifier.startsWith('./') || specifier.startsWith('../')) &&

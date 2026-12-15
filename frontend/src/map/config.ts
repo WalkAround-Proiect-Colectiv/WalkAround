@@ -1,6 +1,8 @@
 export const MAP_STYLE_URL = process.env.EXPO_PUBLIC_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/liberty';
 export const MIN_ZOOM = 4;
 export const MAX_ZOOM = 18;
+/** Event pins appear from this zoom, matching the zoom at which individual POIs are drawn. */
+export const EVENT_PIN_MIN_ZOOM = 15;
 export const ROMANIA_BOUNDS: [[number, number], [number, number]] = [[19.5, 43.4], [30, 48.5]];
 export const POI_HIT_RADIUS_METERS = 15;
 export const MIN_POI_HIT_RADIUS_PIXELS = 8;

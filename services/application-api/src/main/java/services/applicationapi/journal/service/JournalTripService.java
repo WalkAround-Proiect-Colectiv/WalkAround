@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import services.applicationapi.country.repository.CountryRepository;
 import services.applicationapi.journal.dto.*;
 import services.applicationapi.journal.repository.JournalTripRepository;
+import services.applicationapi.journal.repository.JournalDayRepository;
 import services.applicationapi.tripplan.dto.TripPlanResponse;
 import services.applicationapi.tripplan.service.exceptions.InvalidFlightSearchException;
 import services.applicationapi.tripplan.service.exceptions.TripPlanNotFoundException;
@@ -37,6 +38,7 @@ public class JournalTripService {
 
     public record Page(List<JournalTrip> items, Integer nextPage) {}
     private final JournalTripRepository trips;
+    private final JournalDayRepository days;
     private final SavedTripPlanService plans;
     private final CountryRepository countries;
     private final DestinationCityValidator cities;
@@ -48,7 +50,7 @@ public class JournalTripService {
 
     public JournalTripService(JournalTripRepository trips, SavedTripPlanService plans, CountryRepository countries,
                               DestinationCityValidator cities, @Qualifier("journalClock") Clock clock, ObjectMapper json) {
-        this(trips, plans, countries, cities, clock, json, null, null, null);
+        this(trips, plans, countries, cities, clock, json, null, null, null, null);
     }
 
     @Autowired
@@ -61,9 +63,11 @@ public class JournalTripService {
             ObjectMapper json,
             JournalCoverImageProcessor coverProcessor,
             JournalCoverImageStorage coverStorage,
-            TransactionTemplate transactions
+            TransactionTemplate transactions,
+            JournalDayRepository days
     ) {
         this.trips = trips;
+        this.days = days;
         this.plans = plans;
         this.countries = countries;
         this.cities = cities;
@@ -125,11 +129,16 @@ public class JournalTripService {
 
     @Transactional
     public JournalTrip update(UUID owner, UUID id, JournalTripRequest request) {
+        required(owner, id);
+        if (!trips.lockOwner(owner)) throw failure(HttpStatus.UNAUTHORIZED, "Please sign in again.");
         var current = required(owner, id);
         if (!id.equals(request.requestId()) || request.sourcePlanId() != null || request.startMode() != null || request.keepNights() != null) {
             throw failure(HttpStatus.BAD_REQUEST, "Edit this journal trip independently of its source plan.");
         }
         var prepared = prepare(request, null, current.trip());
+        if (days != null && days.hasDayOutside(id, prepared.startDate(), prepared.endDate())) {
+            throw failure(HttpStatus.CONFLICT, "The new trip dates would leave a journal day outside the trip.");
+        }
         return attachCoverUrls(trips.update(owner, prepared), current.coverImageFilePath());
     }
 
@@ -180,15 +189,20 @@ public class JournalTripService {
     }
 
     public void delete(UUID owner, UUID id) {
-        String previousFileId = executeInTransaction(() -> {
+        record Covers(String tripCover, List<String> dayCovers) {}
+        Covers covers = executeInTransaction(() -> {
+            required(owner, id);
+            if (!trips.lockOwner(owner)) throw failure(HttpStatus.UNAUTHORIZED, "Please sign in again.");
             var current = required(owner, id);
+            var dayCovers = days == null ? List.<String>of() : days.coverFileIds(id);
             if (trips.delete(owner, id) == 0) {
                 throw failure(HttpStatus.NOT_FOUND, "Journal trip not found.");
             }
-            return current.coverImageFileId();
+            return new Covers(current.coverImageFileId(), dayCovers);
         });
-        if (previousFileId != null && coverStorage != null) {
-            coverStorage.delete(previousFileId);
+        if (coverStorage != null) {
+            if (covers.tripCover() != null) coverStorage.delete(covers.tripCover());
+            covers.dayCovers().forEach(coverStorage::delete);
         }
     }
 

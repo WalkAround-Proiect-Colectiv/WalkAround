@@ -18,6 +18,39 @@ export type JournalTrip = {
   coverThumbnailUrl?: string | null;
 };
 
+export type JournalLocation = {
+  name: string;
+  detail: string;
+  latitude: number;
+  longitude: number;
+};
+
+export type JournalDay = {
+  id: string;
+  tripId: string;
+  title: string;
+  description: string | null;
+  occurredAt: string;
+  locationName: string | null;
+  locationDetail: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  createdAt: string;
+  coverImageUrl: string | null;
+  coverThumbnailUrl: string | null;
+};
+
+export type JournalDayInput = {
+  requestId: string;
+  title: string;
+  description: string;
+  occurredAt?: string | null;
+  locationName?: string | null;
+  locationDetail?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+};
+
 export type CoverImageAsset = {
   uri: string;
   fileName?: string | null;
@@ -36,6 +69,21 @@ export type TripInput = {
   sourcePlanId: string | null;
   startMode: 'PLANNED' | 'CUSTOM' | null;
   keepNights: boolean | null;
+};
+
+export type JournalNote = {
+  id: string;
+  tripId: string;
+  title: string | null;
+  content: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type JournalNoteInput = {
+  requestId?: string | null;
+  title: string | null;
+  content: string | null;
 };
 
 export type Page<Item> = { items: Item[]; nextPage: number | null };
@@ -81,6 +129,16 @@ export function createJournalApi(send: Sender) {
       return send<Page<JournalTrip>>(`/api/journal/trips?${params.toString()}`);
     },
     get: (id: string) => send<JournalTrip>(`/api/journal/trips/${encodeURIComponent(id)}`),
+    days: (tripId: string) => send<JournalDay[]>(`/api/journal/trips/${encodeURIComponent(tripId)}/days`),
+    createDay: (tripId: string, input: JournalDayInput) =>
+      send<JournalDay>(`/api/journal/trips/${encodeURIComponent(tripId)}/days`, json('POST', input)),
+    uploadDayCover: (tripId: string, dayId: string, asset: CoverImageAsset) =>
+      send<JournalDay>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/cover-image`, {
+        method: 'POST',
+        body: buildCoverFormData(asset),
+      }),
+    locations: (tripId: string, query: string) =>
+      send<JournalLocation[]>(`/api/journal/trips/${encodeURIComponent(tripId)}/locations?q=${encodeURIComponent(query)}`),
     plans: (page = 0) => send<Page<SavedTripPlan>>(`/api/trip-plans?page=${page}`),
     create: (input: TripInput, requestId: string) =>
       send<JournalTrip>('/api/journal/trips', json('POST', { ...input, requestId })),
@@ -96,13 +154,26 @@ export function createJournalApi(send: Sender) {
         method: 'DELETE',
       }),
     remove: (id: string) => send<void>(`/api/journal/trips/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    notes: (tripId: string) =>
+      send<JournalNote[]>(`/api/journal/trips/${encodeURIComponent(tripId)}/notes`),
+    createNote: (tripId: string, input: JournalNoteInput) =>
+      send<JournalNote>(`/api/journal/trips/${encodeURIComponent(tripId)}/notes`, json('POST', input)),
+    updateNote: (tripId: string, noteId: string, input: JournalNoteInput) =>
+      send<JournalNote>(
+        `/api/journal/trips/${encodeURIComponent(tripId)}/notes/${encodeURIComponent(noteId)}`,
+        json('PUT', { ...input, requestId: noteId }),
+      ),
+    deleteNote: (tripId: string, noteId: string) =>
+      send<void>(`/api/journal/trips/${encodeURIComponent(tripId)}/notes/${encodeURIComponent(noteId)}`, {
+        method: 'DELETE',
+      }),
   };
 }
 
 export function journalError(error: unknown): string {
   const problem = error as { status?: number; detail?: string } | null;
   if (problem?.status === 401) return 'Please sign in again to open your private journal.';
-  if (problem?.status === 404) return 'This trip or personal saved plan is no longer available.';
+  if (problem?.status === 404) return 'This journal trip, day, or note is no longer available.';
   if (problem?.status === 413) return problem.detail || 'The selected cover image is too large. Choose one under 5 MB.';
   if (problem?.status === 400 || problem?.status === 409) return problem.detail || 'Check the trip fields and dates, then try again.';
   if (problem?.status === 503 && problem.detail) return problem.detail;

@@ -1,6 +1,22 @@
 # Private Journal Trips
 
-Open **Private journal** from the map's features menu. `/journal` lists only the signed-in user's trips and supports debounced search by trip title or destination city (backed by PostgreSQL `pg_trgm` similarity and substring matching); `/journal/new` supports manual creation and importing a personal saved plan; `/journal/[id]` shows a trip with Edit and confirmed Delete actions.  Signed-out users are redirected to login. Each trip supports an optional cover image shown on the trip list and detail screens. Expenses, bookings, multi-photo galleries, and attraction collections are not implemented by this feature.
+## Daily journal
+
+The trip detail screen now leads with a light, photo-led chronological timeline inspired by `frontend/design-ides/daily_trip_journal.jpeg`. A vertical rail marks the day number from the trip start; each day card shows its cover, date, place, time, title and story preview. Selecting a card opens the full story in a modal. The empty state offers the first-day action. The trip cover and edit/delete controls remain available.
+
+`JournalDayForm` creates one day at a time. Only the title must be entered; description, location, and cover photo are optional. Date and time are prefilled, and the backend defaults them to noon on the trip's first day if omitted by an API caller. The date picker is limited to the trip dates and the shared clock picker selects time without keyboard entry. Place search calls the journal's country-scoped location endpoint; the backend uses Photon and falls back to Nominatim when Photon fails. A user must choose a suggestion before a place is attached. Nominatim may return no match for a partial name, so the form asks for a full place name. The map's Romania-only search remains unchanged.
+
+Creation uses a stable request UUID for retries. Photo upload is a second step after the day is saved. The form shows “Continue without cover” only after an upload failure or when a saved day has no cover; it stays hidden during a normal upload. Retrying the upload never creates another day. The day and cover are owner-only. No activity, gallery, or video editing is included yet; the timeline displays only saved days.
+
+The layout uses rounded surface cards, a readable light palette, 48-pixel actions, and the shared modal date/time pickers in line with [Material Design 3 date](https://m3.material.io/components/date-pickers) and [time picker](https://m3.material.io/components/time-pickers/) guidance.
+
+Open **Private journal** from the map's features menu. `/journal` lists only the signed-in user's trips and supports debounced search by trip title or destination city (backed by PostgreSQL `pg_trgm` similarity and substring matching); `/journal/new` supports manual creation and importing a personal saved plan; `/journal/[id]` shows a trip with Edit and confirmed Delete actions. Signed-out users are redirected to login. Each trip supports an optional cover image shown on the trip list and detail screens. Expenses, bookings, multi-photo galleries, and attraction collections are not implemented by this feature.
+
+## Trip notes
+
+`JournalNotesSection` adds a phone-style notes section on `/journal/[id]` below the daily timeline, backed by `GET`, `POST`, `PUT`, and `DELETE /api/journal/trips/{tripId}/notes`. Users can create notes, filter them by title or content once two or more notes exist, edit them in a modal sheet, and delete them with explicit confirmation.
+
+Either a title (up to 120 characters) or note body (up to 10,000 characters) is required; untitled notes derive their list heading from the first non-empty line. Creation sends a stable client UUID (`Crypto.randomUUID()`) for idempotent retries, while updates send the note ID as `requestId`.
 
 ## Creation And Import
 

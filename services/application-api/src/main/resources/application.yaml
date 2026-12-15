@@ -105,6 +105,11 @@ app:
     base-url: ${PLACE_SEARCH_BASE_URL:https://photon.komoot.io}
     timeout: ${PLACE_SEARCH_TIMEOUT:PT10S}
     max-results: ${PLACE_SEARCH_MAX_RESULTS:5}
+  place-search-fallback:
+    provider: ${PLACE_SEARCH_FALLBACK_PROVIDER:nominatim}
+    base-url: ${PLACE_SEARCH_FALLBACK_BASE_URL:https://nominatim.openstreetmap.org}
+    timeout: ${PLACE_SEARCH_FALLBACK_TIMEOUT:PT5S}
+    user-agent: ${PLACE_SEARCH_FALLBACK_USER_AGENT:WalkAround/1.0 (place search fallback)}
   profile:
     picture-max-bytes: ${PROFILE_PICTURE_MAX_BYTES:5242880}
     picture-max-pixels: ${PROFILE_PICTURE_MAX_PIXELS:16000000}
@@ -155,6 +160,10 @@ app:
     documents:
       max-bytes: ${GROUP_CHAT_DOCUMENT_MAX_BYTES:5242880}
       signed-url-ttl: ${GROUP_CHAT_DOCUMENT_URL_TTL:PT5M}
+    voice:
+      max-bytes: ${GROUP_CHAT_VOICE_MAX_BYTES:2097152}
+      max-duration-seconds: ${GROUP_CHAT_VOICE_MAX_DURATION:60}
+      signed-url-ttl: ${GROUP_CHAT_VOICE_URL_TTL:PT5M}
     socket-token-ttl: ${GROUP_CHAT_SOCKET_TOKEN_TTL:PT5M}
     outbox-poll-ms: ${GROUP_CHAT_OUTBOX_POLL_MS:1000}
     outbox-batch-size: ${GROUP_CHAT_OUTBOX_BATCH_SIZE:50}

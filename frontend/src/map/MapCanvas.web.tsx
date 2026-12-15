@@ -3,7 +3,7 @@ import { Map, Marker, ScaleControl, setWorkerUrl } from 'maplibre-gl';
 import type { GeoJSONSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './mapCanvas.web.css';
-import { getPoiHitRadiusPixels, MAX_ZOOM, MIN_ZOOM, PLACES, ROMANIA_BOUNDS } from './config';
+import { EVENT_PIN_MIN_ZOOM, getPoiHitRadiusPixels, MAX_ZOOM, MIN_ZOOM, PLACES, ROMANIA_BOUNDS } from './config';
 import type { MapCanvasProps, ScreenPoint } from './MapCanvas.types';
 import { selectMapHit, selectMapPois } from './poi';
 import { filterPoiStyle, isPoiLayer } from './filters';
@@ -301,6 +301,7 @@ export default function MapCanvas({
           id: 'event-pins-layer',
           type: 'symbol',
           source: 'event-pins-source',
+          minzoom: EVENT_PIN_MIN_ZOOM,
           layout: {
             'icon-image': 'event-pin',
             'icon-anchor': 'bottom',

@@ -15,7 +15,7 @@ import { canHavePhotos } from '../poiimages/limits';
 import type { PoiFilter, EventTypeFilter } from './filters';
 import { BookOpen, MessageSquare, SlidersHorizontal } from 'lucide-react-native';
 import type { MapHandle, ScreenPoint } from './MapCanvas.types';
-import { isInCoverage, MAP_STYLE_URL, PLACES } from './config';
+import { EVENT_PIN_MIN_ZOOM, isInCoverage, MAP_STYLE_URL, PLACES } from './config';
 import { resolveStyleResources, styleMap } from './style';
 import { commentablePoiId, type MapPoi } from './poi';
 import PoiCommentsSheet from '../poi-comments/PoiCommentsSheet';
@@ -1108,7 +1108,7 @@ export default function MapScreen() {
               onPress={handleMapClick}
           />
       )}
-      {mapEvents.selectedEvent && selectedPinScreenPoint && !routeMode && !isSelectingLocation && (
+      {mapEvents.selectedEvent && selectedPinScreenPoint && !routeMode && !isSelectingLocation && camera.zoom >= EVENT_PIN_MIN_ZOOM && (
           <EventMapPopup
               event={mapEvents.selectedEvent}
               currentIndex={mapEvents.selectedEventIndex}

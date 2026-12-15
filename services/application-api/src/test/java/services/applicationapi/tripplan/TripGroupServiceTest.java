@@ -11,6 +11,7 @@ import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import javax.imageio.ImageIO;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import services.applicationapi.tripplan.configurations.TripGroupProperties;
+import services.applicationapi.tripplan.dto.TripGroupMemberResponse;
 import services.applicationapi.tripplan.dto.TripGroupResponse;
 import services.applicationapi.tripplan.model.GroupRole;
 import services.applicationapi.tripplan.model.TripPlanGroup;
@@ -27,6 +29,7 @@ import services.applicationapi.tripplan.repository.TripPlanGroupPictureRepositor
 import services.applicationapi.tripplan.repository.TripPlanGroupRepository;
 import services.applicationapi.tripplan.service.exceptions.InvalidTripGroupException;
 import services.applicationapi.tripplan.service.exceptions.TripGroupForbiddenException;
+import services.applicationapi.tripplan.service.exceptions.TripGroupMemberNotFoundException;
 import services.applicationapi.tripplan.service.exceptions.TripGroupNotFoundException;
 import services.applicationapi.tripplan.service.exceptions.TripPlanAuthenticationException;
 import services.applicationapi.tripplan.service.tripgroup.TripGroupServiceImpl;
@@ -110,6 +113,74 @@ class TripGroupServiceTest {
         UUID missingGroup = UUID.randomUUID();
         when(groups.findByIdForUpdate(missingGroup)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.update(missingGroup, admin.getId(), "New", null, null, false))
+                .isInstanceOf(TripGroupNotFoundException.class);
+    }
+
+    @Test
+    void listMembersFormatsDisplayNamesAndRequiresMembership() {
+        User withUsername = new User("Alex", "Pop", null);
+        withUsername.updateProfile("  alex_p  ", "Alex", "Pop", null);
+        User fullName = new User("Dana", "Ionescu", null);
+        User blank = new User(" ", null, null);
+        TripPlanGroup group = new TripPlanGroup(withUsername, "Trip", null);
+
+        when(members.existsByGroup_IdAndUser_Id(group.getId(), withUsername.getId())).thenReturn(true);
+        when(members.existsByGroup_IdAndUser_Id(group.getId(), blank.getId())).thenReturn(false);
+        when(members.findAllByGroupIdWithUser(group.getId())).thenReturn(List.of(
+                new TripPlanGroupMember(group, withUsername, GroupRole.ADMIN),
+                new TripPlanGroupMember(group, fullName, GroupRole.MEMBER),
+                new TripPlanGroupMember(group, blank, GroupRole.MEMBER)
+        ));
+
+        List<TripGroupMemberResponse> listed = service.listMembers(group.getId(), withUsername.getId());
+        assertThat(listed).extracting(TripGroupMemberResponse::displayName)
+                .containsExactly("alex_p", "Dana Ionescu", "Member");
+        assertThat(listed).extracting(TripGroupMemberResponse::role)
+                .containsExactly(GroupRole.ADMIN, GroupRole.MEMBER, GroupRole.MEMBER);
+
+        assertThatThrownBy(() -> service.listMembers(group.getId(), blank.getId()))
+                .isInstanceOf(TripGroupNotFoundException.class);
+    }
+
+    @Test
+    void assignRolePromotesMemberAndEnforcesAdminAndValidation() {
+        User admin = new User("Alex", "Pop", null);
+        User memberUser = new User("Dana", "Ionescu", null);
+        UUID outsiderId = UUID.randomUUID();
+        TripPlanGroup group = new TripPlanGroup(admin, "Trip", null);
+        TripPlanGroupMember adminMember = new TripPlanGroupMember(group, admin, GroupRole.ADMIN);
+        TripPlanGroupMember targetMember = new TripPlanGroupMember(group, memberUser, GroupRole.MEMBER);
+
+        when(groups.findByIdForUpdate(group.getId())).thenReturn(Optional.of(group));
+        when(members.findByGroup_IdAndUser_Id(group.getId(), admin.getId())).thenReturn(Optional.of(adminMember));
+        when(members.findByGroup_IdAndUser_Id(group.getId(), memberUser.getId())).thenReturn(Optional.of(targetMember));
+        when(members.findByGroup_IdAndUser_Id(group.getId(), outsiderId)).thenReturn(Optional.empty());
+
+        service.assignRole(group.getId(), admin.getId(), memberUser.getId(), GroupRole.ADMIN);
+        assertThat(targetMember.getRole()).isEqualTo(GroupRole.ADMIN);
+
+        // Idempotent when already ADMIN
+        service.assignRole(group.getId(), admin.getId(), memberUser.getId(), GroupRole.ADMIN);
+        assertThat(targetMember.getRole()).isEqualTo(GroupRole.ADMIN);
+
+        // Non-admin caller
+        TripPlanGroupMember demotedCaller = new TripPlanGroupMember(group, memberUser, GroupRole.MEMBER);
+        when(members.findByGroup_IdAndUser_Id(group.getId(), memberUser.getId())).thenReturn(Optional.of(demotedCaller));
+        assertThatThrownBy(() -> service.assignRole(group.getId(), memberUser.getId(), admin.getId(), GroupRole.ADMIN))
+                .isInstanceOf(TripGroupForbiddenException.class);
+
+        // Invalid target role (MEMBER)
+        assertThatThrownBy(() -> service.assignRole(group.getId(), admin.getId(), memberUser.getId(), GroupRole.MEMBER))
+                .isInstanceOf(InvalidTripGroupException.class);
+
+        // Missing target member
+        assertThatThrownBy(() -> service.assignRole(group.getId(), admin.getId(), outsiderId, GroupRole.ADMIN))
+                .isInstanceOf(TripGroupMemberNotFoundException.class);
+
+        // Missing group
+        UUID missingGroup = UUID.randomUUID();
+        when(groups.findByIdForUpdate(missingGroup)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.assignRole(missingGroup, admin.getId(), memberUser.getId(), GroupRole.ADMIN))
                 .isInstanceOf(TripGroupNotFoundException.class);
     }
 }

@@ -11,7 +11,7 @@ import {
   type CameraRef,
   type MapRef,
 } from '@maplibre/maplibre-react-native';
-import { getPoiHitRadiusPixels, MAX_ZOOM, MIN_ZOOM, PLACES, ROMANIA_BOUNDS } from './config';
+import { EVENT_PIN_MIN_ZOOM, getPoiHitRadiusPixels, MAX_ZOOM, MIN_ZOOM, PLACES, ROMANIA_BOUNDS } from './config';
 import type { MapCanvasProps } from './MapCanvas.types';
 import { selectMapHit, selectMapPois } from './poi';
 
@@ -347,6 +347,7 @@ export default function MapCanvas({
           <Layer
             id="event-pins-layer"
             type="symbol"
+            minzoom={EVENT_PIN_MIN_ZOOM}
             style={{
               iconImage: 'event-pin',
               iconAnchor: 'bottom',
