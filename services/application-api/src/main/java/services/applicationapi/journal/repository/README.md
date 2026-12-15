@@ -8,7 +8,7 @@ The day delete also joins the parent trip and checks `owner_id` in its `DELETE` 
 
 ## Daily journal descriptions
 
-`JournalDayRepository` stores each optional day description as a version 1 `jsonb` document in `journal_days.description`. Its create and update statements cast the validated JSON payload to `jsonb`. Plain descriptions from older API clients are wrapped into `{version:1,text,runs:[]}` before writing. Reads add the `WA_RICH_TEXT_V1:` prefix expected by the existing journal API response and frontend parser. Flyway V48 migrates stored legacy text and formatted descriptions into this representation; V47 is retained for databases that already applied it.
+`JournalDayRepository` stores each optional day description as a version 2 `jsonb` document in `journal_days.description`. Its create and update statements cast validated JSON to `jsonb`. Plain and version 1 requests are converted into one version 2 text block. Reads add the `WA_RICH_TEXT_V2:` prefix expected by the frontend parser. Flyway V50 converts stored version 1 documents and appends already attached media as blocks; V47 and V48 are retained for databases that already applied them. A media block contains only a media UUID; the service uses a repository lookup to reject IDs belonging to another day. Responses supply signed URLs only from the owner's actual day media rows.
 
 ## Day media
 

@@ -6,6 +6,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import services.applicationapi.journal.dto.JournalDay;
 import services.applicationapi.journal.dto.JournalDayRequest;
+import services.applicationapi.journal.configuration.JournalDayMediaProperties;
 import services.applicationapi.journal.repository.JournalDayRepository;
 import services.applicationapi.journal.repository.JournalTripRepository;
 import tools.jackson.databind.ObjectMapper;
@@ -27,24 +29,28 @@ import tools.jackson.databind.JsonNode;
 @Service
 public class JournalDayServiceImpl implements JournalDayService {
     private static final Logger log = LoggerFactory.getLogger(JournalDayServiceImpl.class);
-    private static final String RICH_PREFIX = "WA_RICH_TEXT_V1:";
+    private static final String RICH_PREFIX = "WA_RICH_TEXT_V2:";
+    private static final String LEGACY_PREFIX = "WA_RICH_TEXT_V1:";
 
     private final JournalDayRepository days;
     private final JournalTripRepository trips;
     private final JournalCoverImageProcessor images;
     private final JournalCoverImageStorage storage;
     private final JournalDayMediaService media;
+    private final JournalDayMediaProperties mediaProperties;
     private final TransactionTemplate transactions;
     private final ObjectMapper json;
 
     public JournalDayServiceImpl(JournalDayRepository days, JournalTripRepository trips,
                                  JournalCoverImageProcessor images, JournalCoverImageStorage storage,
-                                 JournalDayMediaService media, TransactionTemplate transactions, ObjectMapper json) {
+                                 JournalDayMediaService media, JournalDayMediaProperties mediaProperties,
+                                 TransactionTemplate transactions, ObjectMapper json) {
         this.days = days;
         this.trips = trips;
         this.images = images;
         this.storage = storage;
         this.media = media;
+        this.mediaProperties = mediaProperties;
         this.transactions = transactions;
         this.json = json;
     }
@@ -177,7 +183,7 @@ public class JournalDayServiceImpl implements JournalDayService {
     }
 
     private void validate(JournalDayRequest request, LocalDate start, LocalDate end) {
-        validateDescription(request.description());
+        validateDescription(request.description(), request.requestId());
         if (request.occurredAt() == null || request.occurredAt().toLocalDate().isBefore(start)
                 || request.occurredAt().toLocalDate().isAfter(end)) {
             throw new JournalDayException(HttpStatus.BAD_REQUEST, "Choose a date within this trip.");
@@ -197,45 +203,81 @@ public class JournalDayServiceImpl implements JournalDayService {
         }
     }
 
-    private void validateDescription(String description) {
+    private void validateDescription(String description, UUID dayId) {
         if (description == null) return;
-        if (!description.startsWith(RICH_PREFIX)) {
+        boolean current = description.startsWith(RICH_PREFIX);
+        boolean legacy = description.startsWith(LEGACY_PREFIX);
+        if (!current && !legacy) {
             if (description.length() > 4000) invalidDescription();
             return;
         }
         if (description.length() > 65536) invalidDescription();
         try {
-            JsonNode document = json.readTree(description.substring(RICH_PREFIX.length()));
-            JsonNode text = document.path("text");
-            JsonNode runs = document.path("runs");
-            if (!document.path("version").isIntegralNumber() || document.path("version").asInt() != 1 || !text.isTextual()
-                    || text.asText().length() > 4000 || hasControl(text.asText(), true)
-                    || !runs.isArray() || runs.size() > 200) invalidDescription();
-            int previousEnd = 0;
-            for (JsonNode run : runs) {
-                JsonNode start = run.path("start");
-                JsonNode end = run.path("end");
-                JsonNode marks = run.path("marks");
-                if (!start.isIntegralNumber() || !end.isIntegralNumber() || start.asInt() < previousEnd
-                        || start.asInt() >= end.asInt() || end.asInt() > text.asText().length()
-                        || !marks.isObject()) invalidDescription();
-                previousEnd = end.asInt();
-                for (String key : List.of("bold", "italic", "underline")) {
-                    if (marks.has(key) && !marks.path(key).isBoolean()) invalidDescription();
+            JsonNode document = json.readTree(description.substring(current ? RICH_PREFIX.length() : LEGACY_PREFIX.length()));
+            if (!document.path("version").isIntegralNumber()
+                    || document.path("version").asInt() != (current ? 2 : 1)) invalidDescription();
+            if (legacy) {
+                validateTextBlock(document);
+                return;
+            }
+            JsonNode blocks = document.path("blocks");
+            if (!blocks.isArray() || blocks.size() > 220) invalidDescription();
+            int totalText = 0;
+            int totalRuns = 0;
+            int mediaCount = 0;
+            var mediaIds = new HashSet<UUID>();
+            for (JsonNode block : blocks) {
+                String type = block.path("type").asText();
+                if ("text".equals(type)) {
+                    validateTextBlock(block);
+                    totalText += block.path("text").asText().length();
+                    totalRuns += block.path("runs").size();
+                } else if ("media".equals(type) && block.path("mediaId").isTextual()) {
+                    UUID mediaId = UUID.fromString(block.path("mediaId").asText());
+                    if (!mediaIds.add(mediaId) || days.mediaBelongsToAnotherDay(dayId, mediaId)) {
+                        invalidDescription();
+                    }
+                    mediaCount += 1;
+                } else {
+                    invalidDescription();
                 }
-                if (marks.has("font") && !List.of("sans", "serif", "mono").contains(marks.path("font").asText())) invalidDescription();
-                if (marks.has("size") && (!marks.path("size").isIntegralNumber()
-                        || !List.of(14, 16, 18, 22, 26).contains(marks.path("size").asInt()))) invalidDescription();
-                if (marks.has("color") && !List.of("#202632", "#0065EB", "#A52236", "#16856A", "#7651A8")
-                        .contains(marks.path("color").asText())) invalidDescription();
-                if (marks.has("highlight") && !List.of("transparent", "#FFF1A8", "#DDEBFF", "#DDF3E9", "#F3DFF7")
-                        .contains(marks.path("highlight").asText())) invalidDescription();
+            }
+            if (totalText > 4000 || totalRuns > 200 + mediaCount
+                    || mediaCount > mediaProperties.maxItems()) {
+                invalidDescription();
             }
         } catch (JournalDayException exception) {
             throw exception;
         } catch (RuntimeException exception) {
             log.debug("Invalid formatted journal description", exception);
             invalidDescription();
+        }
+    }
+
+    private void validateTextBlock(JsonNode block) {
+        JsonNode text = block.path("text");
+        JsonNode runs = block.path("runs");
+        if (!text.isTextual() || text.asText().length() > 4000 || hasControl(text.asText(), true)
+                || !runs.isArray() || runs.size() > 200) invalidDescription();
+        int previousEnd = 0;
+        for (JsonNode run : runs) {
+            JsonNode start = run.path("start");
+            JsonNode end = run.path("end");
+            JsonNode marks = run.path("marks");
+            if (!start.isIntegralNumber() || !end.isIntegralNumber() || start.asInt() < previousEnd
+                    || start.asInt() >= end.asInt() || end.asInt() > text.asText().length()
+                    || !marks.isObject()) invalidDescription();
+            previousEnd = end.asInt();
+            for (String key : List.of("bold", "italic", "underline")) {
+                if (marks.has(key) && !marks.path(key).isBoolean()) invalidDescription();
+            }
+            if (marks.has("font") && !List.of("sans", "serif", "mono").contains(marks.path("font").asText())) invalidDescription();
+            if (marks.has("size") && (!marks.path("size").isIntegralNumber()
+                    || !List.of(14, 16, 18, 22, 26).contains(marks.path("size").asInt()))) invalidDescription();
+            if (marks.has("color") && !List.of("#202632", "#0065EB", "#A52236", "#16856A", "#7651A8")
+                    .contains(marks.path("color").asText())) invalidDescription();
+            if (marks.has("highlight") && !List.of("transparent", "#FFF1A8", "#DDEBFF", "#DDF3E9", "#F3DFF7")
+                    .contains(marks.path("highlight").asText())) invalidDescription();
         }
     }
 

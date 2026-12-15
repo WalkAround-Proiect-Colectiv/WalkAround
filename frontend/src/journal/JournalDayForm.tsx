@@ -12,7 +12,7 @@ import { dateLabel } from './dates';
 import { Command, Field, styles as shared } from './ui';
 import RichStoryEditor from './RichStoryEditor';
 import type { StoryMediaItem } from './JournalStoryMedia';
-import { parseStory, serializeStory } from './richText';
+import { parseStory, placeMedia, removeMedia, serializeStory } from './richText';
 
 export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
   trip: JournalTrip;
@@ -21,7 +21,15 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
   onCancel(): void;
 }) {
   const [title, setTitle] = useState(day?.title ?? '');
-  const [description, setDescription] = useState(() => parseStory(day?.description));
+  const [description, setDescription] = useState(() => {
+    let story = parseStory(day?.description);
+    for (const item of day?.media ?? []) {
+      if (!story.media.some(placement => placement.id === item.id)) {
+        story = placeMedia(story, item.id, story.text.length);
+      }
+    }
+    return story;
+  });
   const [date, setDate] = useState(day?.occurredAt.slice(0, 10) ?? trip.startDate);
   const [hour, setHour] = useState(day ? Number(day.occurredAt.slice(11, 13)) : 12);
   const [minute, setMinute] = useState(day ? Number(day.occurredAt.slice(14, 16)) : 0);
@@ -103,7 +111,7 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
     setError(null);
   }
 
-  async function pickStoryMedia(kind: JournalDayMedia['kind']) {
+  async function pickStoryMedia(kind: JournalDayMedia['kind'], position: number) {
     if (saving || storyMedia.length >= 20) {
       setError('A story can contain up to 20 photos and videos.');
       return;
@@ -124,7 +132,9 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
         setError(kind === 'VIDEO' ? 'Choose a video under 20 MB.' : 'Choose an image under 5 MB.');
         return;
       }
-      setPendingMedia(current => [...current, { id: Crypto.randomUUID(), kind, asset }]);
+      const id = Crypto.randomUUID();
+      setPendingMedia(current => [...current, { id, kind, asset }]);
+      setDescription(current => placeMedia(current, id, position));
       setError(null);
     } catch (failure) {
       setError(journalError(failure));
@@ -132,6 +142,7 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
   }
 
   function removeStoryMedia(id: string) {
+    setDescription(current => removeMedia(current, id));
     if (pendingMedia.some(item => item.id === id)) {
       setPendingMedia(current => current.filter(item => item.id !== id));
     } else {
@@ -139,21 +150,56 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
     }
   }
 
+  function moveStoryMedia(id: string, position: number) {
+    setDescription(current => placeMedia(current, id, position));
+  }
+
   async function syncStoryMedia(dayToSync: JournalDay): Promise<JournalDay> {
     let updated = dayToSync;
+    for (const id of removedMediaIds) {
+      await journalApi.removeDayMedia(trip.id, updated.id, id);
+      updated = { ...updated, media: (updated.media ?? []).filter(media => media.id !== id),
+        description: serializeStory(description) };
+      setSavedDay(updated);
+      setRemovedMediaIds(current => current.filter(mediaId => mediaId !== id));
+    }
     for (const item of pendingMedia) {
       const stored = await journalApi.uploadDayMedia(trip.id, updated.id, item.id, item.kind, item.asset);
       updated = { ...updated, media: [...(updated.media ?? []).filter(media => media.id !== stored.id), stored] };
       setSavedDay(updated);
       setPendingMedia(current => current.filter(media => media.id !== item.id));
     }
-    for (const id of removedMediaIds) {
-      await journalApi.removeDayMedia(trip.id, updated.id, id);
-      updated = { ...updated, media: (updated.media ?? []).filter(media => media.id !== id) };
-      setSavedDay(updated);
-      setRemovedMediaIds(current => current.filter(mediaId => mediaId !== id));
+    return { ...updated, description: serializeStory(description) };
+  }
+
+  async function continueSavedDay() {
+    if (!savedDay || saving) return;
+    if (pendingMedia.length === 0) {
+      onSaved(savedDay);
+      return;
     }
-    return updated;
+    setSaving(true);
+    setError(null);
+    try {
+      const kept = pendingMedia.reduce((story, item) => removeMedia(story, item.id), description);
+      const updated = await journalApi.updateDay(trip.id, savedDay.id, {
+        requestId: savedDay.id,
+        title: savedDay.title,
+        description: serializeStory(kept),
+        occurredAt: savedDay.occurredAt,
+        locationName: savedDay.locationName,
+        locationDetail: savedDay.locationDetail,
+        latitude: savedDay.latitude,
+        longitude: savedDay.longitude,
+      });
+      setDescription(kept);
+      setPendingMedia([]);
+      onSaved(updated);
+    } catch (failure) {
+      setError(journalError(failure));
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function save() {
@@ -244,9 +290,10 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
 
     <Field label="Your story">
       <RichStoryEditor value={description} onChange={setDescription} disabled={!!savedDay}
-        tripId={trip.id} dayId={savedDay?.id ?? day?.id} media={storyMedia} mediaEditable={!saving}
-        onAddImage={() => { void pickStoryMedia('IMAGE'); }}
-        onAddVideo={() => { void pickStoryMedia('VIDEO'); }} onRemoveMedia={removeStoryMedia} />
+        tripId={trip.id} dayId={savedDay?.id ?? day?.id} media={storyMedia} mediaEditable={!saving && !savedDay}
+        onAddImage={position => { void pickStoryMedia('IMAGE', position); }}
+        onAddVideo={position => { void pickStoryMedia('VIDEO', position); }}
+        onRemoveMedia={removeStoryMedia} onMoveMedia={moveStoryMedia} />
     </Field>
 
     <View style={sheet.dateRow}>
@@ -307,7 +354,7 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
     {!!error && <Text accessibilityRole="alert" style={shared.error}>{error}</Text>}
     {savedDay && !saving && (!cover || coverUploadFailed || mediaUploadFailed) &&
       <Command label={mediaUploadFailed ? 'Continue with saved story' : isSafeImageUrl(savedDay.coverImageUrl) ? 'Continue with current cover' : 'Continue without cover'}
-        icon={Check} onPress={() => onSaved(savedDay)} />}
+        icon={Check} onPress={() => { void continueSavedDay(); }} />}
     <View style={sheet.actions}>
       {!savedDay && <Command label="Cancel" icon={X} onPress={onCancel} disabled={saving} />}
       {(!savedDay || cover || removeExistingCover || pendingMedia.length > 0 || removedMediaIds.length > 0) &&

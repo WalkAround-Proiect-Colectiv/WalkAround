@@ -17,7 +17,8 @@ import tools.jackson.databind.ObjectMapper;
 @Repository
 public class JournalDayRepository {
 
-    private static final String RICH_PREFIX = "WA_RICH_TEXT_V1:";
+    private static final String RICH_PREFIX = "WA_RICH_TEXT_V2:";
+    private static final String LEGACY_PREFIX = "WA_RICH_TEXT_V1:";
 
     public record Stored(JournalDay day, String fingerprint, String coverFileId, String coverPath) {}
 
@@ -64,6 +65,15 @@ public class JournalDayRepository {
                 UNION ALL
                 SELECT file_id FROM journal_day_media WHERE day_id = ?
                 """, (result, row) -> result.getString(1), dayId, dayId);
+    }
+
+    public boolean mediaBelongsToAnotherDay(UUID dayId, UUID mediaId) {
+        Boolean foreign = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM journal_day_media WHERE id = ? AND day_id <> ?
+                )
+                """, Boolean.class, mediaId, dayId);
+        return Boolean.TRUE.equals(foreign);
     }
 
     public boolean hasDayOutside(UUID tripId, LocalDate start, LocalDate end) {
@@ -132,7 +142,13 @@ public class JournalDayRepository {
     private String databaseDescription(String description) {
         if (description == null || description.isBlank()) return null;
         if (description.startsWith(RICH_PREFIX)) return description.substring(RICH_PREFIX.length());
-        return json.writeValueAsString(Map.of("version", 1, "text", description.strip(), "runs", List.of()));
+        if (description.startsWith(LEGACY_PREFIX)) {
+            var old = json.readTree(description.substring(LEGACY_PREFIX.length()));
+            return json.writeValueAsString(Map.of("version", 2, "blocks", List.of(Map.of(
+                    "type", "text", "text", old.path("text"), "runs", old.path("runs")))));
+        }
+        return json.writeValueAsString(Map.of("version", 2, "blocks", List.of(Map.of(
+                "type", "text", "text", description.strip(), "runs", List.of()))));
     }
 
     private String responseDescription(String description) {

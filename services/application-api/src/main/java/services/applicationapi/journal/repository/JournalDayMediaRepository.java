@@ -55,7 +55,20 @@ public class JournalDayMediaRepository {
     }
 
     public int delete(UUID dayId, UUID mediaId) {
-        return jdbc.update("DELETE FROM journal_day_media WHERE day_id = ? AND id = ?", dayId, mediaId);
+        int deleted = jdbc.update("DELETE FROM journal_day_media WHERE day_id = ? AND id = ?", dayId, mediaId);
+        if (deleted == 1) {
+            jdbc.update("""
+                    UPDATE journal_days d
+                    SET description = jsonb_set(d.description, '{blocks}', (
+                        SELECT COALESCE(jsonb_agg(item.block ORDER BY item.ordinal), '[]'::jsonb)
+                        FROM jsonb_array_elements(d.description->'blocks')
+                            WITH ORDINALITY AS item(block, ordinal)
+                        WHERE item.block->>'mediaId' IS DISTINCT FROM ?
+                    ))
+                    WHERE d.id = ? AND d.description IS NOT NULL
+                    """, mediaId.toString(), dayId);
+        }
+        return deleted;
     }
 
     private Stored map(ResultSet result) throws SQLException {

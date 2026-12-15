@@ -1,40 +1,70 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Image, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ImagePlus, Play, Trash2, Video as VideoIcon, X } from 'lucide-react-native';
 import { ResizeMode, Video } from 'expo-av';
 import { isSafeImageUrl, type JournalDayMedia } from './api';
 import { journalApi } from './client';
+import RichStory from './RichStory';
+import { sliceStory, type RichDocument } from './richText';
 
 export type StoryMediaItem = JournalDayMedia & { pending?: boolean };
 
-export default function JournalStoryMedia({ tripId, dayId, items, editable, onAddImage, onAddVideo, onRemove }: {
-  tripId: string;
-  dayId?: string;
-  items: StoryMediaItem[];
-  editable?: boolean;
-  onAddImage?(): void;
-  onAddVideo?(): void;
-  onRemove?(id: string): void;
+export function JournalStoryMediaActions({ onAddImage, onAddVideo }: {
+  onAddImage(): void;
+  onAddVideo(): void;
 }) {
-  return <View style={styles.section}>
-    {editable && <View style={styles.actions}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Add story image" onPress={onAddImage} style={styles.action}>
-        <ImagePlus size={18} color="#0065EB" /><Text style={styles.actionText}>Add image</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Add story video" onPress={onAddVideo} style={styles.action}>
-        <VideoIcon size={18} color="#0065EB" /><Text style={styles.actionText}>Add video</Text>
-      </Pressable>
-    </View>}
-    {items.map(item => <MediaCard key={item.id} tripId={tripId} dayId={dayId} item={item}
-      onRemove={editable ? onRemove : undefined} />)}
+  return <View style={styles.actions}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Insert image at cursor" onPress={onAddImage} style={styles.action}>
+      <ImagePlus size={18} color="#0065EB" /><Text style={styles.actionText}>Image at cursor</Text>
+    </Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel="Insert video at cursor" onPress={onAddVideo} style={styles.action}>
+      <VideoIcon size={18} color="#0065EB" /><Text style={styles.actionText}>Video at cursor</Text>
+    </Pressable>
   </View>;
 }
 
-function MediaCard({ tripId, dayId, item, onRemove }: {
+export function JournalStoryLayout({ document, tripId, dayId, items, onRemove, onMove }: {
+  document: RichDocument;
+  tripId: string;
+  dayId?: string;
+  items: StoryMediaItem[];
+  onRemove?(id: string): void;
+  onMove?(id: string): void;
+}) {
+  const placed = new Set(document.media.map(item => item.id));
+  const placements = [...document.media].sort((a, b) => a.position - b.position);
+  const parts: ReactNode[] = [];
+  let at = 0;
+  for (const placement of placements) {
+    if (placement.position > at) {
+      parts.push(<RichStory key={`text-${at}-${placement.position}`} value={sliceStory(document, at, placement.position)}
+        style={styles.storyText} />);
+    }
+    const item = items.find(media => media.id === placement.id);
+    parts.push(item ? <MediaCard key={`media-${placement.id}`} tripId={tripId} dayId={dayId} item={item}
+      onRemove={onRemove} onMove={onMove} />
+      : <Text key={`missing-${placement.id}`} style={styles.muted}>This story media is unavailable.</Text>);
+    at = placement.position;
+  }
+  if (at < document.text.length) {
+    parts.push(<RichStory key={`text-${at}-end`} value={sliceStory(document, at, document.text.length)}
+      style={styles.storyText} />);
+  }
+  for (const item of items) {
+    if (!placed.has(item.id)) {
+      parts.push(<MediaCard key={`unplaced-${item.id}`} tripId={tripId} dayId={dayId} item={item}
+        onRemove={onRemove} onMove={onMove} />);
+    }
+  }
+  return <View style={styles.section}>{parts}</View>;
+}
+
+function MediaCard({ tripId, dayId, item, onRemove, onMove }: {
   tripId: string;
   dayId?: string;
   item: StoryMediaItem;
   onRemove?(id: string): void;
+  onMove?(id: string): void;
 }) {
   const [url, setUrl] = useState(item.url);
   const [thumbnailUrl, setThumbnailUrl] = useState(item.thumbnailUrl);
@@ -87,6 +117,10 @@ function MediaCard({ tripId, dayId, item, onRemove }: {
         onPress={() => onRemove(item.id)} style={styles.remove}>
         <Trash2 size={17} color="#a52236" /><Text style={styles.removeText}>Remove</Text>
       </Pressable>}
+      {onMove && <Pressable accessibilityRole="button" accessibilityLabel="Move media to cursor"
+        onPress={() => onMove(item.id)} style={styles.remove}>
+        <Text style={styles.actionText}>Move to cursor</Text>
+      </Pressable>}
     </View>
     {item.kind === 'IMAGE' && <Modal visible={zoomed} transparent animationType="fade" onRequestClose={() => setZoomed(false)}>
       <View style={styles.overlay}>
@@ -108,7 +142,7 @@ const styles = StyleSheet.create({
   video: { width: '100%', height: '100%' },
   unavailable: { minHeight: 130, alignItems: 'center', justifyContent: 'center', gap: 8 },
   muted: { color: '#637084' }, caption: { minHeight: 48, paddingHorizontal: 14, flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+    alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 },
   captionText: { color: '#354257', fontWeight: '700' },
   remove: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 5 },
   removeText: { color: '#a52236', fontWeight: '700' },
@@ -116,4 +150,5 @@ const styles = StyleSheet.create({
   close: { position: 'absolute', top: 28, right: 20, zIndex: 2, width: 44, height: 44,
     borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   zoomImage: { width: '100%', height: '85%' },
+  storyText: { color: '#354257', fontSize: 16, lineHeight: 27 },
 });

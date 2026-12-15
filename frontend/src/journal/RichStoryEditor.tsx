@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import RichStory, { markStyle } from './RichStory';
-import JournalStoryMedia, { type StoryMediaItem } from './JournalStoryMedia';
+import { markStyle } from './RichStory';
+import { JournalStoryLayout, JournalStoryMediaActions, type StoryMediaItem } from './JournalStoryMedia';
 import { COLORS, editStory, FONTS, formatSelection, HIGHLIGHTS, marksAt, MAX_RICH_RUNS, MAX_STORY_LENGTH,
   segments, selectionHasMark, SIZES,
   type Marks, type RichDocument } from './richText';
@@ -9,7 +9,7 @@ import { COLORS, editStory, FONTS, formatSelection, HIGHLIGHTS, marksAt, MAX_RIC
 type StyleKey = keyof Marks;
 
 export default function RichStoryEditor({ value, onChange, disabled, media, tripId, dayId,
-                                         mediaEditable, onAddImage, onAddVideo, onRemoveMedia }: {
+                                         mediaEditable, onAddImage, onAddVideo, onRemoveMedia, onMoveMedia }: {
   value: RichDocument;
   onChange(value: RichDocument): void;
   disabled?: boolean;
@@ -17,12 +17,15 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
   tripId: string;
   dayId?: string;
   mediaEditable?: boolean;
-  onAddImage(): void;
-  onAddVideo(): void;
+  onAddImage(position: number): void;
+  onAddVideo(position: number): void;
   onRemoveMedia(id: string): void;
+  onMoveMedia(id: string, position: number): void;
 }) {
   const [tab, setTab] = useState<'write' | 'preview'>('write');
   const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const cursor = useRef(0);
+  const focused = useRef(false);
   const [typingMarks, setTypingMarks] = useState<Marks | null>(null);
   const selected = selection.end > selection.start;
   const currentMarks = typingMarks ?? marksAt(value, selection.start);
@@ -92,10 +95,17 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
       </ScrollView>
       <TextInput value={value.text} onChangeText={text => {
         if (text.length <= MAX_STORY_LENGTH) onChange(editStory(value, text, typingMarks, selection));
-      }} onSelectionChange={event => setSelection(event.nativeEvent.selection)}
+      }} onFocus={() => { focused.current = true; }} onBlur={() => { focused.current = false; }}
+        onSelectionChange={event => {
+          if (!focused.current) return;
+          setSelection(event.nativeEvent.selection);
+          cursor.current = event.nativeEvent.selection.start;
+        }}
         editable={!disabled} maxLength={MAX_STORY_LENGTH} multiline textAlignVertical="top"
         placeholder="What happened? What made it memorable?" placeholderTextColor="#69788b"
         accessibilityLabel="Day description" style={editor.input} />
+      {mediaEditable && <JournalStoryMediaActions onAddImage={() => onAddImage(cursor.current)}
+        onAddVideo={() => onAddVideo(cursor.current)} />}
       <Text style={editor.counter}>{value.text.length}/{MAX_STORY_LENGTH}</Text>
       {!!value.text && <View style={editor.markedStory}>
         <Text style={editor.toolLabel}>Formatting marks</Text>
@@ -108,13 +118,16 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
           </Text>;
         })}</Text>
       </View>}
+      {(value.text.length > 0 || media.length > 0) && <View style={editor.markedStory}>
+        <Text style={editor.toolLabel}>Story layout</Text>
+        <JournalStoryLayout document={value} tripId={tripId} dayId={dayId} items={media}
+          onRemove={mediaEditable ? onRemoveMedia : undefined}
+          onMove={mediaEditable ? id => onMoveMedia(id, cursor.current) : undefined} />
+      </View>}
     </> : <View style={editor.preview}>
-      {value.text ? <RichStory value={value} style={editor.previewText} />
+      {value.text || media.length ? <JournalStoryLayout document={value} tripId={tripId} dayId={dayId} items={media} />
         : <Text style={editor.empty}>Your story will appear here.</Text>}
     </View>}
-    <JournalStoryMedia tripId={tripId} dayId={dayId} items={media}
-      editable={tab === 'write' && mediaEditable}
-      onAddImage={onAddImage} onAddVideo={onAddVideo} onRemove={onRemoveMedia} />
   </View>;
 }
 
@@ -147,7 +160,7 @@ const editor = StyleSheet.create({
   input: { minHeight: 160, borderWidth: 1, borderColor: '#c5ccd6', borderRadius: 14, padding: 14,
     fontSize: 16, color: '#202632', marginTop: 8 }, counter: { alignSelf: 'flex-end', color: '#637084', fontSize: 12 },
   preview: { minHeight: 160, padding: 14, backgroundColor: '#f8fbff', borderRadius: 14 },
-  previewText: { color: '#354257', fontSize: 16, lineHeight: 27 }, empty: { color: '#69788b' },
+  empty: { color: '#69788b' },
   markedStory: { marginTop: 8, padding: 12, borderRadius: 12, backgroundColor: '#f4f7fb', gap: 6 },
   markedText: { color: '#354257', fontSize: 15, lineHeight: 25 },
   marker: { color: '#0065EB', fontSize: 12, fontWeight: '700' },

@@ -4,7 +4,8 @@ import { CalendarDays, Clock3, Image as ImageIcon, MapPin, Pencil, Plus, Trash2,
 import { isSafeImageUrl, journalError, type JournalDay, type JournalTrip } from './api';
 import { dateLabel } from './dates';
 import RichStory from './RichStory';
-import JournalStoryMedia from './JournalStoryMedia';
+import { JournalStoryLayout } from './JournalStoryMedia';
+import { parseStory } from './richText';
 
 const INK = '#202632';
 const BLUE = '#0065EB';
@@ -149,9 +150,9 @@ export default function JournalTimeline({ trip, days, onAdd, onEdit, onDelete }:
                 <Clock3 size={18} color={BLUE} /><Text style={timeline.metaText}>{selected.occurredAt.slice(11, 16)}</Text></View>
               {!!selected.locationName && <View style={timeline.modalMeta}><MapPin size={18} color={BLUE} />
                 <Text style={timeline.metaText}>{selected.locationName}{selected.locationDetail ? ` · ${selected.locationDetail}` : ''}</Text></View>}
-              {!!selected.description && <RichStory value={selected.description} style={timeline.story} />}
-              {(selected.media?.length ?? 0) > 0 && <JournalStoryMedia tripId={trip.id} dayId={selected.id}
-                items={selected.media} />}
+              {(!!selected.description || (selected.media?.length ?? 0) > 0) &&
+                <JournalStoryLayout document={parseStory(selected.description)} tripId={trip.id}
+                  dayId={selected.id} items={selected.media ?? []} />}
             </>}
           </ScrollView>
         </View>
@@ -215,5 +216,4 @@ const timeline = StyleSheet.create({
   modalImage: { width: '100%', height: 230, borderRadius: 20 },
   modalTitle: { color: INK, fontSize: 30, lineHeight: 36, fontWeight: '800' },
   modalMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  story: { color: '#354257', fontSize: 16, lineHeight: 26, paddingTop: 10 },
 });
