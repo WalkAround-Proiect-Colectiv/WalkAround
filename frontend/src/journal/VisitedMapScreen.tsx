@@ -9,7 +9,7 @@ import JournalCityCard from './JournalCityCard';
 export default function VisitedMapScreen() {
   const { places, loading, error, retry } = useVisitedCities();
   const [selected, setSelected] = useState<VisitedCity | null>(null);
-  return <JournalPage title="Your visited cities" root>
+  return <JournalPage title="Your visited cities">
     <View style={styles.fill}>
       <AtlasCanvas places={places} onSelect={setSelected} />
       {loading && <View style={styles.notice}><ActivityIndicator /><Text>Loading visited cities…</Text></View>}

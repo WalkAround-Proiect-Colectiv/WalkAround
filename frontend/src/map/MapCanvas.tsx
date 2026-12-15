@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { filterPoiStyle } from './filters';
 import {
   Camera,
@@ -8,16 +8,12 @@ import {
   Layer,
   Map,
   Marker,
-  VectorSource,
   type CameraRef,
   type MapRef,
 } from '@maplibre/maplibre-react-native';
 import { EVENT_PIN_MIN_ZOOM, getPoiHitRadiusPixels, MAX_ZOOM, MIN_ZOOM, PLACES, ROMANIA_BOUNDS } from './config';
 import type { MapCanvasProps } from './MapCanvas.types';
 import { selectMapHit, selectMapPois } from './poi';
-import { mainMapCountryData, MAIN_VISIT_OPACITY_EXPRESSION, VISIT_COLOR_EXPRESSION } from '../journal/visitedMap';
-import { isSafeImageUrl } from '../journal/api';
-import { cityPoints } from './cityPoints';
 
 const EVENT_PIN_IMAGE = require('../../assets/map/event-pin.png');
 
@@ -37,8 +33,6 @@ export default function MapCanvas({
   routePointsData,
   eventPinsData = null,
   policePinsData = null,
-  visitedCities = [],
-  onVisitedCityPress,
   selectedEventPinId = null,
   selectedEventPinCoordinates = null,
   onEventPinPress,
@@ -51,7 +45,6 @@ export default function MapCanvas({
   onCoordinateSelect,
 }: MapCanvasProps) {
   const filteredStyle = useMemo(() => filterPoiStyle(style, poiFilter), [style, poiFilter]);
-  const visitedCountries = useMemo(() => mainMapCountryData(visitedCities), [visitedCities]);
   const camera = useRef<CameraRef>(null);
   const nativeMap = useRef<MapRef>(null);
   const currentZoom = useRef(PLACES[0].zoom);
@@ -268,31 +261,6 @@ export default function MapCanvas({
       />
 
       <Images images={MAP_IMAGES} />
-      <GeoJSONSource id="journal-countries" data={visitedCountries as any}>
-        <Layer id="journal-country-colors" type="fill" maxzoom={7} style={{ fillColor: VISIT_COLOR_EXPRESSION as any, fillOpacity: MAIN_VISIT_OPACITY_EXPRESSION as any }} />
-        <Layer id="journal-country-borders" type="line" maxzoom={8} style={{ lineColor: '#3b6575', lineWidth: 1.8, lineOpacity: 0.9 }} />
-      </GeoJSONSource>
-      <GeoJSONSource id="reference-cities" data={cityPoints as any}>
-        <Layer id="reference-city-points" type="circle" minzoom={4} style={{ circleRadius: 4, circleColor: '#365f77', circleStrokeColor: '#fff', circleStrokeWidth: 1.5 }} />
-        <Layer id="reference-city-names" type="symbol" minzoom={5}
-          layout={{ 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 12,
-            'text-offset': [0, 1.1], 'text-anchor': 'top' }}
-          paint={{ 'text-color': '#486273', 'text-halo-color': '#fff', 'text-halo-width': 1 }} />
-      </GeoJSONSource>
-      <VectorSource id="reference-country-labels" url="https://tiles.openfreemap.org/planet">
-        <Layer id="reference-country-names" type="symbol" source-layer="place" maxzoom={7}
-          filter={['==', ['get', 'class'], 'country']}
-          layout={{ 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
-            'text-font': ['Noto Sans Regular'], 'text-size': 14 }}
-          paint={{ 'text-color': '#244457', 'text-halo-color': '#fff', 'text-halo-width': 1 }} />
-      </VectorSource>
-      {visitedCities.filter(place => Number.isFinite(place.latitude) && Number.isFinite(place.longitude)).map(place =>
-        <Marker key={`${place.tripId}:${place.dayId ?? 'trip'}`} id={`${place.tripId}:${place.dayId ?? 'trip'}`} lngLat={[place.longitude!, place.latitude!]} anchor="bottom">
-          <Pressable accessibilityRole="button" accessibilityLabel={`Open ${place.city} journal trip`} onPress={() => onVisitedCityPress?.(place)}
-            style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 3, borderColor: '#fff', backgroundColor: '#167b68', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-            {isSafeImageUrl(place.thumbnailUrl) ? <Image source={{ uri: place.thumbnailUrl }} style={{ width: 38, height: 38 }} /> : <Text style={{ color: '#fff', fontSize: 24 }}>✦</Text>}
-          </Pressable>
-        </Marker>)}
 
       {/* Dangerous zones */}
       {dangerousZonesData && (

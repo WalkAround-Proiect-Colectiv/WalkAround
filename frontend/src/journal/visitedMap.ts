@@ -1,18 +1,16 @@
 import countries from '../../assets/europe-countries-50m.json';
 import type { VisitedCity } from './api';
-import { cityPoints } from '../map/cityPoints';
+import { cityPoints } from './cityPoints';
 
 export const EUROPE_CENTER: [number, number] = [14, 53];
 
-/** Shared visit-count palette: three greens, three blues, then three purples. */
+/** Visit-count palette: three greens, three blues, then three purples. */
 export const VISIT_COLOR_EXPRESSION = ['step', ['get', 'visits'],
   '#E7EDF0',
   1, '#B5E5AD', 2, '#69C985', 3, '#24875A',
   4, '#B3DAFF', 5, '#5AA7EA', 6, '#216DB5',
   7, '#D2BAF5', 8, '#9870DD', 9, '#653B9B',
 ];
-
-export const MAIN_VISIT_OPACITY_EXPRESSION = ['case', ['>', ['get', 'visits'], 0], 0.78, 0];
 
 export function countryData(places: VisitedCity[]) {
   const counts = new Map<string, Set<string>>();
@@ -27,14 +25,6 @@ export function countryData(places: VisitedCity[]) {
       ...country.properties, visits: counts.get(country.properties.code)?.size ?? 0,
     } })),
   };
-}
-
-/** The detailed main map keeps Romania's basemap visible even when it has visits. */
-export function mainMapCountryData(places: VisitedCity[]) {
-  const data = countryData(places);
-  return { ...data, features: data.features.map(country => country.properties.code === 'RO'
-    ? { ...country, properties: { ...country.properties, visits: 0 } }
-    : country) };
 }
 
 export function atlasStyle(places: VisitedCity[]) {

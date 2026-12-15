@@ -7,9 +7,6 @@ import { EVENT_PIN_MIN_ZOOM, getPoiHitRadiusPixels, MAX_ZOOM, MIN_ZOOM, PLACES, 
 import type { MapCanvasProps, ScreenPoint } from './MapCanvas.types';
 import { selectMapHit, selectMapPois } from './poi';
 import { filterPoiStyle, isPoiLayer } from './filters';
-import { mainMapCountryData, MAIN_VISIT_OPACITY_EXPRESSION, VISIT_COLOR_EXPRESSION } from '../journal/visitedMap';
-import { isSafeImageUrl } from '../journal/api';
-import { cityPoints } from './cityPoints';
 
 const EMPTY_FEATURE_COLLECTION = {
   type: 'FeatureCollection' as const,
@@ -69,8 +66,6 @@ export default function MapCanvas({
   routePointsData,
   eventPinsData = null,
   policePinsData = null,
-  visitedCities = [],
-  onVisitedCityPress,
   selectedEventPinId = null,
   selectedEventPinCoordinates = null,
   onEventPinPress,
@@ -85,8 +80,6 @@ export default function MapCanvas({
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<Map | null>(null);
   const locationMarker = useRef<Marker | null>(null);
-  const visitedMarkers = useRef<Marker[]>([]);
-  const visitedPressed = useEffectEvent((place: typeof visitedCities[number]) => onVisitedCityPress?.(place));
   const locationElement = useRef<HTMLDivElement | null>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
 
@@ -206,26 +199,6 @@ export default function MapCanvas({
     map.current = instance;
     instance.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
     instance.on('load', () => {
-      instance.addSource('journal-countries', { type: 'geojson', data: mainMapCountryData([]) as any });
-      instance.addLayer({ id: 'journal-country-colors', type: 'fill', source: 'journal-countries', maxzoom: 7,
-        paint: { 'fill-color': VISIT_COLOR_EXPRESSION as any,
-          'fill-opacity': MAIN_VISIT_OPACITY_EXPRESSION as any } });
-      instance.addLayer({ id: 'journal-country-borders', type: 'line', source: 'journal-countries', maxzoom: 8,
-        paint: { 'line-color': '#3b6575', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.8, 6, 1.8, 8, 2.4],
-          'line-opacity': 0.9 } });
-      instance.addSource('reference-cities', { type: 'geojson', data: cityPoints as any });
-      instance.addLayer({ id: 'reference-city-points', type: 'circle', source: 'reference-cities', minzoom: 4,
-        paint: { 'circle-radius': 4, 'circle-color': '#365f77', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
-      instance.addLayer({ id: 'reference-city-names', type: 'symbol', source: 'reference-cities', minzoom: 5,
-        layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 12,
-          'text-offset': [0, 1.1], 'text-anchor': 'top' },
-        paint: { 'text-color': '#486273', 'text-halo-color': '#fff', 'text-halo-width': 1 } });
-      instance.addSource('reference-country-labels', { type: 'vector', url: 'https://tiles.openfreemap.org/planet' });
-      instance.addLayer({ id: 'reference-country-names', type: 'symbol', source: 'reference-country-labels',
-        'source-layer': 'place', maxzoom: 7, filter: ['==', ['get', 'class'], 'country'],
-        layout: { 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
-          'text-font': ['Noto Sans Regular'], 'text-size': 14 },
-        paint: { 'text-color': '#244457', 'text-halo-color': '#fff', 'text-halo-width': 1 } });
       if (!instance.hasImage('event-pin')) {
         instance.addImage('event-pin', createEventPinImageData(), { pixelRatio: 2 });
       }
@@ -614,26 +587,6 @@ export default function MapCanvas({
       marker.remove();
     };
   }, [searchedLocation]);
-
-  useEffect(() => {
-    const instance = map.current;
-    if (!instance || !mapLoaded) return;
-    (instance.getSource('journal-countries') as GeoJSONSource | undefined)?.setData(mainMapCountryData(visitedCities) as any);
-    visitedMarkers.current.forEach(marker => marker.remove());
-    visitedMarkers.current = visitedCities.filter(place => Number.isFinite(place.latitude) && Number.isFinite(place.longitude)).map(place => {
-      const button = document.createElement('button');
-      button.type = 'button'; button.title = `Open ${place.city} journal trip`;
-      button.setAttribute('aria-label', button.title);
-      button.style.cssText = 'width:42px;height:42px;border-radius:50%;border:3px solid white;background:#167b68;box-shadow:0 2px 9px #2348;cursor:pointer;overflow:hidden;padding:0';
-      if (isSafeImageUrl(place.thumbnailUrl)) {
-        const photo = document.createElement('img'); photo.src = place.thumbnailUrl; photo.alt = '';
-        photo.style.cssText = 'width:100%;height:100%;object-fit:cover'; button.append(photo);
-      } else button.textContent = '✦';
-      button.onclick = event => { event.stopPropagation(); visitedPressed(place); };
-      return new Marker({ element: button, anchor: 'bottom' }).setLngLat([place.longitude!, place.latitude!]).addTo(instance);
-    });
-    return () => { visitedMarkers.current.forEach(marker => marker.remove()); visitedMarkers.current = []; };
-  }, [visitedCities, mapLoaded]);
 
   return (
     <div
