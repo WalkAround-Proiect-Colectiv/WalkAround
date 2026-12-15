@@ -16,7 +16,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-@RestControllerAdvice(assignableTypes = {JournalTripController.class, JournalDayController.class})
+@RestControllerAdvice(assignableTypes = {JournalTripController.class, JournalDayController.class, JournalNoteController.class})
 public class JournalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(JournalExceptionHandler.class);

@@ -12,6 +12,12 @@ The layout uses rounded surface cards, a readable light palette, 48-pixel action
 
 Open **Private journal** from the map's features menu. `/journal` lists only the signed-in user's trips. `/journal/new` supports manual creation and importing a personal saved plan; `/journal/[id]` shows a trip with Edit and confirmed Delete actions. Signed-out users are redirected to login. Each trip supports an optional cover image shown on the trip list and detail screens. Expenses, bookings, multi-photo galleries, and attraction collections are not implemented by this feature.
 
+## Trip notes
+
+`JournalNotesSection` adds a phone-style notes section on `/journal/[id]` below the daily timeline, backed by `GET`, `POST`, `PUT`, and `DELETE /api/journal/trips/{tripId}/notes`. Users can create notes, filter them by title or content once two or more notes exist, edit them in a modal sheet, and delete them with explicit confirmation.
+
+Either a title (up to 120 characters) or note body (up to 10,000 characters) is required; untitled notes derive their list heading from the first non-empty line. Creation sends a stable client UUID (`Crypto.randomUUID()`) for idempotent retries, while updates send the note ID as `requestId`.
+
 ## Creation And Import
 
 Name, description, a selected destination, and start/end dates are mandatory. Names allow 120 characters and descriptions 2000, matching the planner's field sizes. Destination search uses the planner's `searchCities` client and its existing GeoNames/country-catalog validation. There is no separate geographic provider or additional API key. The allowed countries are the planner's currently imported EU-only catalog, not all geographic Europe.
