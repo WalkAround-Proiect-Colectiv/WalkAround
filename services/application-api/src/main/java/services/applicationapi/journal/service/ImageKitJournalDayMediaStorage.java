@@ -42,20 +42,31 @@ public class ImageKitJournalDayMediaStorage implements JournalDayMediaStorage {
 
     @Override
     public StoredFile uploadVideo(UUID owner, UUID tripId, UUID mediaId, byte[] mp4) {
+        return uploadBinary(owner, tripId, mediaId, mp4, "mp4", "video/mp4");
+    }
+
+    @Override
+    public StoredFile uploadVoice(UUID owner, UUID tripId, UUID mediaId, byte[] audio,
+                                  String extension, String contentType) {
+        return uploadBinary(owner, tripId, mediaId, audio, extension, contentType);
+    }
+
+    private StoredFile uploadBinary(UUID owner, UUID tripId, UUID mediaId, byte[] data,
+                                    String extension, String contentType) {
         if (!covers.isConfigured()) {
             throw new JournalDayException(HttpStatus.SERVICE_UNAVAILABLE, "Journal media storage is not configured.");
         }
         String folder = JournalCoverImageStorage.ROOT_FOLDER + owner + "/" + tripId;
-        String fileName = mediaId + "-" + UUID.randomUUID() + ".mp4";
+        String fileName = mediaId + "-" + UUID.randomUUID() + "." + extension;
         String expectedPath = folder + "/" + fileName;
-        var bytes = new ByteArrayResource(mp4) {
+        var bytes = new ByteArrayResource(data) {
             @Override
             public String getFilename() {
                 return fileName;
             }
         };
         var fileHeaders = new HttpHeaders();
-        fileHeaders.setContentType(MediaType.valueOf("video/mp4"));
+        fileHeaders.setContentType(MediaType.valueOf(contentType));
         var parts = new LinkedMultiValueMap<String, Object>();
         parts.add("file", new HttpEntity<>(bytes, fileHeaders));
         parts.add("fileName", fileName);
@@ -63,6 +74,7 @@ public class ImageKitJournalDayMediaStorage implements JournalDayMediaStorage {
         parts.add("useUniqueFileName", "false");
         parts.add("overwriteFile", "false");
         parts.add("isPrivateFile", "true");
+        parts.add("responseFields", "isPrivateFile");
 
         try {
             JsonNode response = client.post()
@@ -76,18 +88,18 @@ public class ImageKitJournalDayMediaStorage implements JournalDayMediaStorage {
             String filePath = response == null ? "" : response.path("filePath").asString("");
             String fileType = response == null ? "" : response.path("fileType").asString("");
             if (!fileId.matches("[A-Za-z0-9_-]{1,200}") || !expectedPath.equals(filePath)
-                    || "image".equals(fileType)) {
+                    || "image".equals(fileType) || !response.path("isPrivateFile").asBoolean()) {
                 if (fileId.matches("[A-Za-z0-9_-]{1,200}")) covers.delete(fileId);
-                log.warn("ImageKit returned invalid journal video metadata for media {}", mediaId);
-                throw new JournalDayException(HttpStatus.SERVICE_UNAVAILABLE, "Video upload is temporarily unavailable.");
+                log.warn("ImageKit returned invalid journal media metadata for media {}", mediaId);
+                throw new JournalDayException(HttpStatus.SERVICE_UNAVAILABLE, "Media upload is temporarily unavailable.");
             }
             return new StoredFile(fileId, filePath);
         } catch (RestClientResponseException exception) {
-            log.warn("ImageKit video upload returned HTTP {} for media {}", exception.getStatusCode().value(), mediaId);
-            throw new JournalDayException(HttpStatus.SERVICE_UNAVAILABLE, "Video upload is temporarily unavailable.");
+            log.warn("ImageKit media upload returned HTTP {} for media {}", exception.getStatusCode().value(), mediaId);
+            throw new JournalDayException(HttpStatus.SERVICE_UNAVAILABLE, "Media upload is temporarily unavailable.");
         } catch (RestClientException exception) {
-            log.warn("ImageKit video upload failed for media {}: {}", mediaId, exception.getClass().getSimpleName());
-            throw new JournalDayException(HttpStatus.SERVICE_UNAVAILABLE, "Video upload is temporarily unavailable.");
+            log.warn("ImageKit media upload failed for media {}: {}", mediaId, exception.getClass().getSimpleName());
+            throw new JournalDayException(HttpStatus.SERVICE_UNAVAILABLE, "Media upload is temporarily unavailable.");
         }
     }
 

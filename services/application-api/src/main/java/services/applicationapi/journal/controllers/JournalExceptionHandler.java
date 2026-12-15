@@ -53,7 +53,7 @@ public class JournalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleMultipart(Exception exception) {
         log.warn("Journal multipart request error: {}", exception.getMessage());
         return ResponseEntity.badRequest()
-                .body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Choose a valid journal image or video."));
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Choose a valid journal image, video, or voice clip."));
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,

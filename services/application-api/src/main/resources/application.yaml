@@ -62,6 +62,8 @@ app:
     day-media:
       video-max-bytes: ${JOURNAL_DAY_VIDEO_MAX_BYTES:20971520}
       video-max-duration-seconds: ${JOURNAL_DAY_VIDEO_MAX_DURATION:180}
+      voice-max-bytes: ${JOURNAL_DAY_VOICE_MAX_BYTES:2097152}
+      voice-max-duration-seconds: ${JOURNAL_DAY_VOICE_MAX_DURATION:60}
       max-items: ${JOURNAL_DAY_MEDIA_MAX_ITEMS:20}
       upload-timeout: ${JOURNAL_DAY_MEDIA_UPLOAD_TIMEOUT:PT60S}
     cover-image:

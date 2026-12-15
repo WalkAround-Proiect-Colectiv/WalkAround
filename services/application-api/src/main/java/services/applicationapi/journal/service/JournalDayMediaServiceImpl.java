@@ -26,18 +26,21 @@ public class JournalDayMediaServiceImpl implements JournalDayMediaService {
     private final JournalDayMediaStorage storage;
     private final JournalCoverImageProcessor images;
     private final JournalDayVideoValidator videos;
+    private final JournalDayVoiceValidator voices;
     private final JournalDayMediaProperties properties;
     private final TransactionTemplate transactions;
 
     public JournalDayMediaServiceImpl(JournalDayRepository days, JournalDayMediaRepository media,
                                       JournalDayMediaStorage storage, JournalCoverImageProcessor images,
-                                      JournalDayVideoValidator videos, JournalDayMediaProperties properties,
+                                      JournalDayVideoValidator videos, JournalDayVoiceValidator voices,
+                                      JournalDayMediaProperties properties,
                                       TransactionTemplate transactions) {
         this.days = days;
         this.media = media;
         this.storage = storage;
         this.images = images;
         this.videos = videos;
+        this.voices = voices;
         this.properties = properties;
         this.transactions = transactions;
     }
@@ -56,13 +59,16 @@ public class JournalDayMediaServiceImpl implements JournalDayMediaService {
 
     @Override
     public JournalDayMedia upload(UUID owner, UUID tripId, UUID dayId, UUID mediaId,
-                                  String kind, MultipartFile file) {
+                                  String kind, MultipartFile file, Integer durationSeconds) {
         requireDay(owner, tripId, dayId);
-        if (mediaId == null || (!"IMAGE".equals(kind) && !"VIDEO".equals(kind))) {
-            throw new JournalDayException(HttpStatus.BAD_REQUEST, "Choose an image or MP4 video.");
+        if (mediaId == null || (!"IMAGE".equals(kind) && !"VIDEO".equals(kind)
+                && !"VOICE".equals(kind))) {
+            throw new JournalDayException(HttpStatus.BAD_REQUEST, "Choose an image, MP4 video, or voice clip.");
         }
         byte[] bytes;
         String sha256;
+        String contentType;
+        String extension = null;
         Integer duration = null;
         if ("IMAGE".equals(kind)) {
             if (file == null || file.getContentType() == null
@@ -75,21 +81,31 @@ public class JournalDayMediaServiceImpl implements JournalDayMediaService {
                 throw new JournalDayException(HttpStatus.BAD_REQUEST, "Could not read the selected image.");
             }
             sha256 = digest(bytes);
-        } else {
+            contentType = "image/jpeg";
+        } else if ("VIDEO".equals(kind)) {
             var video = videos.validate(file);
             bytes = video.bytes();
             sha256 = video.sha256();
             duration = video.durationSeconds();
+            contentType = "video/mp4";
+        } else {
+            var voice = voices.validate(file, durationSeconds);
+            bytes = voice.bytes();
+            sha256 = voice.sha256();
+            duration = voice.durationSeconds();
+            contentType = voice.contentType();
+            extension = voice.extension();
         }
-        Integer videoDuration = duration;
+        Integer mediaDuration = duration;
+        String storedContentType = contentType;
         var existing = media.find(dayId, mediaId);
         if (existing.isPresent()) return sameUpload(existing.get(), kind, sha256);
         if (media.count(dayId) >= properties.maxItems()) {
             throw new JournalDayException(HttpStatus.BAD_REQUEST, "This day has reached its media limit.");
         }
-        var uploaded = "IMAGE".equals(kind)
-                ? storage.uploadImage(owner, tripId, bytes)
-                : storage.uploadVideo(owner, tripId, mediaId, bytes);
+        var uploaded = "IMAGE".equals(kind) ? storage.uploadImage(owner, tripId, bytes)
+                : "VIDEO".equals(kind) ? storage.uploadVideo(owner, tripId, mediaId, bytes)
+                : storage.uploadVoice(owner, tripId, mediaId, bytes, extension, contentType);
         JournalDayMediaRepository.Stored saved;
         try {
             saved = transactions.execute(status -> {
@@ -101,7 +117,8 @@ public class JournalDayMediaServiceImpl implements JournalDayMediaService {
                 if (media.count(dayId) >= properties.maxItems()) {
                     throw new JournalDayException(HttpStatus.BAD_REQUEST, "This day has reached its media limit.");
                 }
-                media.create(mediaId, dayId, kind, uploaded.fileId(), uploaded.filePath(), sha256, videoDuration);
+                media.create(mediaId, dayId, kind, uploaded.fileId(), uploaded.filePath(), sha256,
+                        mediaDuration, storedContentType, bytes.length);
                 return requireMedia(dayId, mediaId);
             });
         } catch (RuntimeException exception) {
@@ -141,7 +158,7 @@ public class JournalDayMediaServiceImpl implements JournalDayMediaService {
     private JournalDayMedia response(JournalDayMediaRepository.Stored stored) {
         return new JournalDayMedia(stored.id(), stored.kind(), storage.url(stored.filePath()),
                 "IMAGE".equals(stored.kind()) ? storage.thumbnailUrl(stored.filePath()) : null,
-                stored.durationSeconds());
+                stored.durationSeconds(), stored.contentType(), stored.sizeBytes());
     }
 
     private void requireDay(UUID owner, UUID tripId, UUID dayId) {

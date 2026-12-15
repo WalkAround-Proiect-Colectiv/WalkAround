@@ -2,6 +2,8 @@ import type { SavedTripPlan } from '../tripplan/api/tripPlanning';
 
 export const MAX_COVER_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_DAY_VIDEO_BYTES = 20 * 1024 * 1024;
+export const MAX_DAY_VOICE_BYTES = 2 * 1024 * 1024;
+export const MAX_DAY_VOICE_SECONDS = 60;
 
 export type JournalTrip = {
   id: string;
@@ -44,10 +46,18 @@ export type JournalDay = {
 
 export type JournalDayMedia = {
   id: string;
-  kind: 'IMAGE' | 'VIDEO';
+  kind: 'IMAGE' | 'VIDEO' | 'VOICE';
   url: string;
   thumbnailUrl: string | null;
   durationSeconds: number | null;
+  contentType: string | null;
+  sizeBytes: number | null;
+};
+
+export type JournalVoiceClip = {
+  uri: string;
+  durationSeconds: number;
+  mimeType: 'audio/mp4' | 'audio/webm';
 };
 
 export type JournalDayInput = {
@@ -111,7 +121,7 @@ export function buildCoverFormData(asset: CoverImageAsset): FormData {
 }
 
 export function buildDayMediaFormData(asset: CoverImageAsset, mediaId: string,
-                                      kind: JournalDayMedia['kind']): FormData {
+                                      kind: 'IMAGE' | 'VIDEO'): FormData {
   const size = asset.file?.size ?? asset.fileSize;
   const limit = kind === 'VIDEO' ? MAX_DAY_VIDEO_BYTES : MAX_COVER_IMAGE_BYTES;
   if (typeof size === 'number' && size > limit) {
@@ -134,6 +144,29 @@ export function buildDayMediaFormData(asset: CoverImageAsset, mediaId: string,
       name: asset.fileName ?? (kind === 'VIDEO' ? 'story.mp4' : 'story.jpg'),
       type: mimeType ?? (kind === 'VIDEO' ? 'video/mp4' : 'image/jpeg'),
     } as unknown as Blob);
+  }
+  return body;
+}
+
+export async function buildDayVoiceFormData(clip: JournalVoiceClip, mediaId: string): Promise<FormData> {
+  if (!Number.isInteger(clip.durationSeconds) || clip.durationSeconds < 1
+    || clip.durationSeconds > MAX_DAY_VOICE_SECONDS) {
+    throw { status: 400, detail: 'Record a voice clip of up to 60 seconds.' };
+  }
+  const body = new FormData();
+  body.append('mediaId', mediaId);
+  body.append('kind', 'VOICE');
+  body.append('durationSeconds', String(clip.durationSeconds));
+  const name = clip.mimeType === 'audio/mp4' ? 'voice.m4a' : 'voice.webm';
+  if (typeof document !== 'undefined') {
+    const response = await fetch(clip.uri);
+    const file = await response.blob();
+    if (file.size > MAX_DAY_VOICE_BYTES) {
+      throw { status: 413, detail: 'Choose a voice clip under 2 MB.' };
+    }
+    body.append('file', file, name);
+  } else {
+    body.append('file', { uri: clip.uri, name, type: clip.mimeType } as unknown as Blob);
   }
   return body;
 }
@@ -168,9 +201,13 @@ export function createJournalApi(send: Sender) {
         method: 'DELETE',
       }),
     uploadDayMedia: (tripId: string, dayId: string, mediaId: string,
-                     kind: JournalDayMedia['kind'], asset: CoverImageAsset) =>
+                     kind: 'IMAGE' | 'VIDEO', asset: CoverImageAsset) =>
       send<JournalDayMedia>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/media`, {
         method: 'POST', body: buildDayMediaFormData(asset, mediaId, kind),
+      }, 'json', 90_000),
+    uploadDayVoice: async (tripId: string, dayId: string, mediaId: string, clip: JournalVoiceClip) =>
+      send<JournalDayMedia>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/media`, {
+        method: 'POST', body: await buildDayVoiceFormData(clip, mediaId),
       }, 'json', 90_000),
     getDayMedia: (tripId: string, dayId: string, mediaId: string) =>
       send<JournalDayMedia>(`/api/journal/trips/${encodeURIComponent(tripId)}/days/${encodeURIComponent(dayId)}/media/${encodeURIComponent(mediaId)}`),

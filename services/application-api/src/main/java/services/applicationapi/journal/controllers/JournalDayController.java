@@ -86,9 +86,10 @@ public class JournalDayController {
     public ResponseEntity<JournalDayMedia> uploadMedia(@AuthenticationPrincipal Jwt jwt,
                                                        @PathVariable UUID tripId, @PathVariable UUID dayId,
                                                        @RequestParam UUID mediaId, @RequestParam String kind,
-                                                       @RequestParam("file") MultipartFile file) {
+                                                       @RequestParam("file") MultipartFile file,
+                                                       @RequestParam(required = false) Integer durationSeconds) {
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
-                .body(media.upload(owner(jwt), tripId, dayId, mediaId, kind, file));
+                .body(media.upload(owner(jwt), tripId, dayId, mediaId, kind, file, durationSeconds));
     }
 
     @GetMapping("/days/{dayId}/media/{mediaId}")

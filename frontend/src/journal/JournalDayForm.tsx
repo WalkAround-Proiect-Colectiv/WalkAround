@@ -7,7 +7,8 @@ import CalendarPicker from '../tripplan/components/CalendarPicker';
 import ClockPicker from '../calendar/components/ClockPicker';
 import { journalApi } from './client';
 import { isSafeImageUrl, journalError, MAX_COVER_IMAGE_BYTES, MAX_DAY_VIDEO_BYTES,
-  type JournalDay, type JournalDayInput, type JournalDayMedia, type JournalLocation, type JournalTrip } from './api';
+  type JournalDay, type JournalDayInput, type JournalLocation, type JournalTrip } from './api';
+import type { JournalVoiceClip } from './api';
 import { dateLabel } from './dates';
 import { Command, Field, styles as shared } from './ui';
 import RichStoryEditor from './RichStoryEditor';
@@ -50,7 +51,10 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
   const [savedDay, setSavedDay] = useState<JournalDay | null>(null);
   const [coverUploadFailed, setCoverUploadFailed] = useState(false);
   const [mediaUploadFailed, setMediaUploadFailed] = useState(false);
-  const [pendingMedia, setPendingMedia] = useState<{ id: string; kind: JournalDayMedia['kind']; asset: ImagePicker.ImagePickerAsset }[]>([]);
+  const [pendingMedia, setPendingMedia] = useState<(
+    { id: string; kind: 'IMAGE' | 'VIDEO'; asset: ImagePicker.ImagePickerAsset }
+    | { id: string; kind: 'VOICE'; clip: JournalVoiceClip }
+  )[]>([]);
   const [removedMediaIds, setRemovedMediaIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<{ key: string; id: string } | null>(null);
@@ -64,8 +68,9 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
   const storyMedia: StoryMediaItem[] = [
     ...((savedDay?.media ?? day?.media ?? []).filter(item => !removedMediaIds.includes(item.id))),
     ...pendingMedia.filter(item => !(savedDay?.media ?? []).some(saved => saved.id === item.id)).map(item => ({
-      id: item.id, kind: item.kind, url: item.asset.uri, thumbnailUrl: null,
-      durationSeconds: null, pending: true,
+      id: item.id, kind: item.kind, url: item.kind === 'VOICE' ? item.clip.uri : item.asset.uri,
+      thumbnailUrl: null, durationSeconds: item.kind === 'VOICE' ? item.clip.durationSeconds : null,
+      contentType: item.kind === 'VOICE' ? item.clip.mimeType : null, sizeBytes: null, pending: true,
     })),
   ];
   const changeCover = async (persisted: JournalDay) => {
@@ -111,9 +116,9 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
     setError(null);
   }
 
-  async function pickStoryMedia(kind: JournalDayMedia['kind'], position: number) {
+  async function pickStoryMedia(kind: 'IMAGE' | 'VIDEO', position: number) {
     if (saving || storyMedia.length >= 20) {
-      setError('A story can contain up to 20 photos and videos.');
+      setError('A story can contain up to 20 media items.');
       return;
     }
     try {
@@ -141,6 +146,17 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
     }
   }
 
+  function addVoice(clip: JournalVoiceClip, position: number) {
+    if (saving || savedDay || storyMedia.length >= 20) {
+      setError('A story can contain up to 20 media items.');
+      return;
+    }
+    const id = Crypto.randomUUID();
+    setPendingMedia(current => [...current, { id, kind: 'VOICE', clip }]);
+    setDescription(current => placeMedia(current, id, position));
+    setError(null);
+  }
+
   function removeStoryMedia(id: string) {
     setDescription(current => removeMedia(current, id));
     if (pendingMedia.some(item => item.id === id)) {
@@ -164,7 +180,9 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
       setRemovedMediaIds(current => current.filter(mediaId => mediaId !== id));
     }
     for (const item of pendingMedia) {
-      const stored = await journalApi.uploadDayMedia(trip.id, updated.id, item.id, item.kind, item.asset);
+      const stored = item.kind === 'VOICE'
+        ? await journalApi.uploadDayVoice(trip.id, updated.id, item.id, item.clip)
+        : await journalApi.uploadDayMedia(trip.id, updated.id, item.id, item.kind, item.asset);
       updated = { ...updated, media: [...(updated.media ?? []).filter(media => media.id !== stored.id), stored] };
       setSavedDay(updated);
       setPendingMedia(current => current.filter(media => media.id !== item.id));
@@ -293,6 +311,7 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
         tripId={trip.id} dayId={savedDay?.id ?? day?.id} media={storyMedia} mediaEditable={!saving && !savedDay}
         onAddImage={position => { void pickStoryMedia('IMAGE', position); }}
         onAddVideo={position => { void pickStoryMedia('VIDEO', position); }}
+        onAddVoice={addVoice}
         onRemoveMedia={removeStoryMedia} onMoveMedia={moveStoryMedia} />
     </Field>
 

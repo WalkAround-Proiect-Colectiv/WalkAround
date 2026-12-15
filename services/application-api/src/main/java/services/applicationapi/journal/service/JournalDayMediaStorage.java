@@ -7,6 +7,8 @@ public interface JournalDayMediaStorage {
 
     StoredFile uploadImage(UUID owner, UUID tripId, byte[] jpeg);
     StoredFile uploadVideo(UUID owner, UUID tripId, UUID mediaId, byte[] mp4);
+    StoredFile uploadVoice(UUID owner, UUID tripId, UUID mediaId, byte[] audio,
+                           String extension, String contentType);
     String url(String filePath);
     String thumbnailUrl(String filePath);
     void delete(String fileId);

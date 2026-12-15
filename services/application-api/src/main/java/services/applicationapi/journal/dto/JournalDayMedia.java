@@ -7,5 +7,7 @@ public record JournalDayMedia(
         String kind,
         String url,
         String thumbnailUrl,
-        Integer durationSeconds
+        Integer durationSeconds,
+        String contentType,
+        Long sizeBytes
 ) {}

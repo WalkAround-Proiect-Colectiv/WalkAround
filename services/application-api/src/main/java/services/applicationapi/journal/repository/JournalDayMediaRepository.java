@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 public class JournalDayMediaRepository {
 
     public record Stored(UUID id, UUID dayId, String kind, String fileId, String filePath,
-                         String sha256, Integer durationSeconds) {}
+                         String sha256, Integer durationSeconds, String contentType, Long sizeBytes) {}
 
     private final JdbcTemplate jdbc;
 
@@ -47,11 +47,12 @@ public class JournalDayMediaRepository {
     }
 
     public void create(UUID mediaId, UUID dayId, String kind, String fileId, String filePath,
-                       String sha256, Integer durationSeconds) {
+                       String sha256, Integer durationSeconds, String contentType, long sizeBytes) {
         jdbc.update("""
-                INSERT INTO journal_day_media(id, day_id, kind, file_id, file_path, sha256, duration_seconds)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, mediaId, dayId, kind, fileId, filePath, sha256, durationSeconds);
+                INSERT INTO journal_day_media(id, day_id, kind, file_id, file_path, sha256,
+                    duration_seconds, content_type, size_bytes)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, mediaId, dayId, kind, fileId, filePath, sha256, durationSeconds, contentType, sizeBytes);
     }
 
     public int delete(UUID dayId, UUID mediaId) {
@@ -74,6 +75,7 @@ public class JournalDayMediaRepository {
     private Stored map(ResultSet result) throws SQLException {
         return new Stored(result.getObject("id", UUID.class), result.getObject("day_id", UUID.class),
                 result.getString("kind"), result.getString("file_id"), result.getString("file_path"),
-                result.getString("sha256"), result.getObject("duration_seconds", Integer.class));
+                result.getString("sha256"), result.getObject("duration_seconds", Integer.class),
+                result.getString("content_type"), result.getObject("size_bytes", Long.class));
     }
 }

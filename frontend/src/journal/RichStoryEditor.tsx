@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { markStyle } from './RichStory';
 import { JournalStoryLayout, JournalStoryMediaActions, type StoryMediaItem } from './JournalStoryMedia';
+import { useJournalVoiceRecorder } from './useJournalVoiceRecorder';
+import type { JournalVoiceClip } from './api';
 import { COLORS, editStory, FONTS, formatSelection, HIGHLIGHTS, marksAt, MAX_RICH_RUNS, MAX_STORY_LENGTH,
   segments, selectionHasMark, SIZES,
   type Marks, type RichDocument } from './richText';
@@ -9,7 +11,7 @@ import { COLORS, editStory, FONTS, formatSelection, HIGHLIGHTS, marksAt, MAX_RIC
 type StyleKey = keyof Marks;
 
 export default function RichStoryEditor({ value, onChange, disabled, media, tripId, dayId,
-                                         mediaEditable, onAddImage, onAddVideo, onRemoveMedia, onMoveMedia }: {
+                                         mediaEditable, onAddImage, onAddVideo, onAddVoice, onRemoveMedia, onMoveMedia }: {
   value: RichDocument;
   onChange(value: RichDocument): void;
   disabled?: boolean;
@@ -19,6 +21,7 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
   mediaEditable?: boolean;
   onAddImage(position: number): void;
   onAddVideo(position: number): void;
+  onAddVoice(clip: JournalVoiceClip, position: number): void;
   onRemoveMedia(id: string): void;
   onMoveMedia(id: string, position: number): void;
 }) {
@@ -26,6 +29,8 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
   const [selection, setSelection] = useState({ start: 0, end: 0 });
   const cursor = useRef(0);
   const focused = useRef(false);
+  const recordingPosition = useRef(0);
+  const recorder = useJournalVoiceRecorder(clip => onAddVoice(clip, recordingPosition.current));
   const [typingMarks, setTypingMarks] = useState<Marks | null>(null);
   const selected = selection.end > selection.start;
   const currentMarks = typingMarks ?? marksAt(value, selection.start);
@@ -104,8 +109,23 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
         editable={!disabled} maxLength={MAX_STORY_LENGTH} multiline textAlignVertical="top"
         placeholder="What happened? What made it memorable?" placeholderTextColor="#69788b"
         accessibilityLabel="Day description" style={editor.input} />
-      {mediaEditable && <JournalStoryMediaActions onAddImage={() => onAddImage(cursor.current)}
-        onAddVideo={() => onAddVideo(cursor.current)} />}
+      {mediaEditable && <>
+        <JournalStoryMediaActions onAddImage={() => onAddImage(cursor.current)}
+          onAddVideo={() => onAddVideo(cursor.current)} onRecordVoice={() => {
+            recordingPosition.current = cursor.current;
+            void recorder.start();
+          }} recording={recorder.recording} />
+        {recorder.recording && <View style={editor.recordingRow}>
+          <Text style={editor.recordingText}>Recording {Math.ceil(recorder.elapsedMs / 1000)} / 60 seconds</Text>
+          <Pressable accessibilityRole="button" onPress={() => { void recorder.finish(); }} style={editor.recordAction}>
+            <Text style={editor.recordActionText}>Use recording</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => { void recorder.cancel(); }} style={editor.recordAction}>
+            <Text style={editor.recordActionText}>Discard</Text>
+          </Pressable>
+        </View>}
+        {!!recorder.error && <Text accessibilityRole="alert" style={editor.recordError}>{recorder.error}</Text>}
+      </>}
       <Text style={editor.counter}>{value.text.length}/{MAX_STORY_LENGTH}</Text>
       {!!value.text && <View style={editor.markedStory}>
         <Text style={editor.toolLabel}>Formatting marks</Text>
@@ -164,4 +184,9 @@ const editor = StyleSheet.create({
   markedStory: { marginTop: 8, padding: 12, borderRadius: 12, backgroundColor: '#f4f7fb', gap: 6 },
   markedText: { color: '#354257', fontSize: 15, lineHeight: 25 },
   marker: { color: '#0065EB', fontSize: 12, fontWeight: '700' },
+  recordingRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  recordingText: { color: '#354257', fontWeight: '700' },
+  recordAction: { padding: 10, borderRadius: 10, backgroundColor: '#eaf2ff' },
+  recordActionText: { color: '#0053c5', fontWeight: '700' },
+  recordError: { color: '#a52236' },
 });
