@@ -71,6 +71,21 @@ export type TripInput = {
   keepNights: boolean | null;
 };
 
+export type JournalNote = {
+  id: string;
+  tripId: string;
+  title: string | null;
+  content: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type JournalNoteInput = {
+  requestId?: string | null;
+  title: string | null;
+  content: string | null;
+};
+
 export type Page<Item> = { items: Item[]; nextPage: number | null };
 type Sender = <Result>(path: string, options?: RequestInit) => Promise<Result>;
 
@@ -134,13 +149,26 @@ export function createJournalApi(send: Sender) {
         method: 'DELETE',
       }),
     remove: (id: string) => send<void>(`/api/journal/trips/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    notes: (tripId: string) =>
+      send<JournalNote[]>(`/api/journal/trips/${encodeURIComponent(tripId)}/notes`),
+    createNote: (tripId: string, input: JournalNoteInput) =>
+      send<JournalNote>(`/api/journal/trips/${encodeURIComponent(tripId)}/notes`, json('POST', input)),
+    updateNote: (tripId: string, noteId: string, input: JournalNoteInput) =>
+      send<JournalNote>(
+        `/api/journal/trips/${encodeURIComponent(tripId)}/notes/${encodeURIComponent(noteId)}`,
+        json('PUT', { ...input, requestId: noteId }),
+      ),
+    deleteNote: (tripId: string, noteId: string) =>
+      send<void>(`/api/journal/trips/${encodeURIComponent(tripId)}/notes/${encodeURIComponent(noteId)}`, {
+        method: 'DELETE',
+      }),
   };
 }
 
 export function journalError(error: unknown): string {
   const problem = error as { status?: number; detail?: string } | null;
   if (problem?.status === 401) return 'Please sign in again to open your private journal.';
-  if (problem?.status === 404) return 'This journal trip or day is no longer available.';
+  if (problem?.status === 404) return 'This journal trip, day, or note is no longer available.';
   if (problem?.status === 413) return problem.detail || 'The selected cover image is too large. Choose one under 5 MB.';
   if (problem?.status === 400 || problem?.status === 409) return problem.detail || 'Check the trip fields and dates, then try again.';
   if (problem?.status === 503 && problem.detail) return problem.detail;

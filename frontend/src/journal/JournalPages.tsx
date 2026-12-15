@@ -5,12 +5,13 @@ import * as ImagePicker from 'expo-image-picker';
 import { ArrowLeft, CalendarDays, ChevronRight, Download, ImagePlus, MapPin, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react-native';
 import type { SavedTripPlan } from '../tripplan/api/tripPlanning';
 import { journalApi } from './client';
-import { isSafeImageUrl, journalError, MAX_COVER_IMAGE_BYTES, type JournalDay, type JournalTrip } from './api';
+import { isSafeImageUrl, journalError, MAX_COVER_IMAGE_BYTES, type JournalDay, type JournalNote, type JournalTrip } from './api';
 import { dateLabel } from './dates';
 import JournalTripForm from './JournalTripForm';
 import JournalDayForm from './JournalDayForm';
 import JournalTimeline from './JournalTimeline';
 import { Command, JournalPage, styles } from './ui';
+import JournalNotesSection from './JournalNotesSection';
 
 export function JournalScreen() {
   return <JournalPage title="Private journal" root><TripList /></JournalPage>;
@@ -181,13 +182,31 @@ function TripDetail({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const alive = useRef(true);
+  const [notes, setNotes] = useState<JournalNote[]>([]);
 
   useEffect(() => {
     alive.current = true;
-    Promise.all([journalApi.get(id), journalApi.settings(), journalApi.days(id)]).then(([found, settings, foundDays]) => {
-      if (alive.current) { setTrip(found); setDays(foundDays); setCoverImageFailed(false); setToday(settings.today); }
-    }).catch(failure => { if (alive.current) setError(journalError(failure)); })
-      .finally(() => { if (alive.current) setLoading(false); });
+    Promise.all([
+      journalApi.get(id),
+      journalApi.settings(),
+      journalApi.days(id),
+      journalApi.notes(id),
+    ])
+      .then(([found, settings, foundDays, foundNotes]) => {
+        if (alive.current) {
+          setTrip(found);
+          setDays(foundDays);
+          setNotes(foundNotes);
+          setCoverImageFailed(false);
+          setToday(settings.today);
+        }
+      })
+      .catch(failure => {
+        if (alive.current) setError(journalError(failure));
+      })
+      .finally(() => {
+        if (alive.current) setLoading(false);
+      });
     return () => { alive.current = false; };
   }, [id, attempt]);
 
@@ -278,6 +297,7 @@ function TripDetail({ id }: { id: string }) {
         )}
       </View>
       <JournalTimeline trip={trip} days={days} onAdd={() => setCreatingDay(true)} />
+      <JournalNotesSection tripId={trip.id} notes={notes} onNotesChange={setNotes} />
       <View style={detail.management}>
         <Text style={styles.label}>Trip settings</Text>
         <View style={styles.row}>
