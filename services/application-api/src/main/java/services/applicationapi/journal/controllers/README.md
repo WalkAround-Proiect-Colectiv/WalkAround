@@ -4,6 +4,8 @@ Daily story media uses `POST /api/journal/trips/{tripId}/days/{dayId}/media` wit
 
 Day create/update accepts a `WA_RICH_TEXT_V2:` description string containing ordered text and media blocks. A media block holds a `mediaId` only; no URL can be supplied through the document. New media blocks may precede the separate upload, while an existing ID must belong to this day. The day response returns its actual owned media list with signed URLs. Older plain and version 1 descriptions remain accepted and are converted to version 2 storage.
 
+Day create/update also accepts an optional `tags` string array, for example `["food", "adventure"]`; day reads return the normalized tags. At most eight unique tags of up to 24 characters are allowed. On update, omitting `tags` retains the current list and `[]` clears it.
+
 `JournalTripController` exposes private trip CRUD and trip cover upload. `JournalDayController` exposes chronological day reads and creation, day cover upload, and trip-country-scoped location suggestions under `/api/journal/trips/{tripId}`. Both derive the owner UUID from the authenticated JWT; no owner ID is accepted from a request. `JournalExceptionHandler` maps validation and malformed requests to client-friendly `ProblemDetail` responses and hides unexpected upstream details.
 
 `PUT /api/journal/trips/{tripId}/days/{dayId}` edits a saved day. Its JSON body uses the create fields; `requestId` may be omitted or must match the path day ID. A missing `occurredAt` retains the current time, while missing place fields clear the optional location. Cover upload replaces the existing image. `DELETE /api/journal/trips/{tripId}/days/{dayId}/cover-image` removes it. Unknown or other users' day IDs return 404.
@@ -22,7 +24,8 @@ A day can be created with `POST /api/journal/trips/{tripId}/days`:
   "locationName": "Riverside Park",
   "locationDetail": "Cluj-Napoca, Romania",
   "latitude": 46.7704,
-  "longitude": 23.5925
+  "longitude": 23.5925,
+  "tags": ["nature", "adventure"]
 }
 ```
 
