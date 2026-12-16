@@ -11,6 +11,7 @@ import { blockAt, COLORS, editStory, FONTS, formatBlocks, formatSelection, HIGHL
 
 type StyleKey = keyof Marks;
 type ToolPanel = 'paragraph' | 'font' | 'color' | 'insert';
+type TextSelection = { start: number; end: number };
 const PARAGRAPH_LABELS: Record<BlockStyle, string> = {
   h1: 'Heading 1', h2: 'Heading 2', h3: 'Heading 3',
   bullet: 'Bullets', number: 'Numbers',
@@ -36,33 +37,53 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
 }) {
   const [tab, setTab] = useState<'write' | 'preview'>('write');
   const [toolPanel, setToolPanel] = useState<ToolPanel | null>(null);
-  const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const [selection, setSelection] = useState<TextSelection>({ start: 0, end: 0 });
+  const [lockedSelection, setLockedSelection] = useState<TextSelection | null>(null);
+  const selectionRef = useRef<TextSelection>(selection);
+  const lockedSelectionRef = useRef<TextSelection | null>(null);
   const cursor = useRef(0);
   const focused = useRef(false);
   const recordingPosition = useRef(0);
   const recorder = useJournalVoiceRecorder(clip => onAddVoice(clip, recordingPosition.current));
   const [typingMarks, setTypingMarks] = useState<Marks | null>(null);
-  const selected = selection.end > selection.start;
-  const currentMarks: Marks = { ...(typingMarks ?? marksAt(value, selection.start)) };
-  const lineStart = value.text.lastIndexOf('\n', selection.start - 1) + 1;
+  const activeSelection = lockedSelection ?? selection;
+  const selected = activeSelection.end > activeSelection.start;
+  const currentMarks: Marks = { ...(typingMarks ?? marksAt(value, activeSelection.start)) };
+  const lineStart = value.text.lastIndexOf('\n', activeSelection.start - 1) + 1;
   const lineHasText = lineStart < value.text.length && value.text[lineStart] !== '\n';
   if (lineHasText || !typingMarks) {
-    const block = blockAt(value, selection.start);
+    const block = blockAt(value, activeSelection.start);
     if (block) currentMarks.block = block;
     else delete currentMarks.block;
   }
 
+  function preserveSelection() {
+    const range = lockedSelectionRef.current ?? selectionRef.current;
+    if (range.end <= range.start) return;
+    lockedSelectionRef.current = range;
+    setLockedSelection(range);
+  }
+
+  function releaseSelection() {
+    lockedSelectionRef.current = null;
+    setLockedSelection(null);
+  }
+
   function isActive(key: StyleKey, next: Marks[StyleKey]) {
     return selected
-      ? selectionHasMark(value, selection.start, selection.end, key, next)
+      ? selectionHasMark(value, activeSelection.start, activeSelection.end, key, next)
       : currentMarks[key] === next;
   }
 
   function apply(key: StyleKey, next: Marks[StyleKey]) {
     if (disabled) return;
-    const chosen = next === false || next === 'transparent' || isActive(key, next) ? undefined : next;
-    if (selected) {
-      const updated = formatSelection(value, selection.start, selection.end, key, chosen);
+    const range = lockedSelectionRef.current ?? activeSelection;
+    const alreadyActive = range.end > range.start
+      ? selectionHasMark(value, range.start, range.end, key, next)
+      : currentMarks[key] === next;
+    const chosen = next === false || next === 'transparent' || alreadyActive ? undefined : next;
+    if (range.end > range.start) {
+      const updated = formatSelection(value, range.start, range.end, key, chosen);
       if (updated.runs.length <= MAX_RICH_RUNS) onChange(updated);
       return;
     }
@@ -74,7 +95,8 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
   function option(label: string, key: StyleKey, next: Marks[StyleKey]) {
     return <Pressable key={`${key}-${label}-${String(next)}`} accessibilityRole="button"
       accessibilityLabel={`Set ${key} to ${label}`}
-      accessibilityState={{ selected: isActive(key, next) }} disabled={disabled} onPress={() => apply(key, next)}
+      accessibilityState={{ selected: isActive(key, next) }} disabled={disabled}
+      onPressIn={preserveSelection} onPress={() => apply(key, next)}
       style={[editor.option, isActive(key, next) && editor.activeOption, disabled && editor.disabled]}>
       <Text style={editor.optionText}>{label}</Text>
     </Pressable>;
@@ -82,7 +104,8 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
 
   function applyBlock(block: BlockStyle | undefined) {
     if (disabled) return;
-    const updated = formatBlocks(value, selection.start, selection.end, block);
+    const range = lockedSelectionRef.current ?? activeSelection;
+    const updated = formatBlocks(value, range.start, range.end, block);
     if (updated.runs.length > MAX_RICH_RUNS) return;
     onChange(updated);
     const marks: Marks = { ...currentMarks };
@@ -93,11 +116,19 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
 
   function blockOption(label: string, block: BlockStyle | undefined) {
     const active = selected
-      ? selectionHasBlock(value, selection.start, selection.end, block)
+      ? selectionHasBlock(value, activeSelection.start, activeSelection.end, block)
       : currentMarks.block === block;
     return <Pressable key={label} accessibilityRole="button" accessibilityLabel={`Set paragraph to ${label}`}
       accessibilityState={{ selected: active }} disabled={disabled}
-      onPress={() => { applyBlock(active ? undefined : block); setToolPanel(null); }}
+      onPressIn={preserveSelection}
+      onPress={() => {
+        const range = lockedSelectionRef.current ?? activeSelection;
+        const alreadyActive = range.end > range.start
+          ? selectionHasBlock(value, range.start, range.end, block)
+          : currentMarks.block === block;
+        applyBlock(alreadyActive ? undefined : block);
+        setToolPanel(null);
+      }}
       style={[editor.option, active && editor.activeOption, disabled && editor.disabled]}>
       {block === 'bullet' && <List size={17} color="#354257" />}
       {block === 'number' && <ListOrdered size={17} color="#354257" />}
@@ -114,7 +145,8 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
     const active = isActive(key, color);
     return <Pressable key={`${key}-${color}`} accessibilityRole="button"
       accessibilityLabel={clear ? 'Remove highlight' : `Set ${key === 'color' ? 'text color' : 'highlight'} to ${color}`}
-      accessibilityState={{ selected: active }} disabled={disabled} onPress={() => apply(key, color)}
+      accessibilityState={{ selected: active }} disabled={disabled}
+      onPressIn={preserveSelection} onPress={() => apply(key, color)}
       style={[editor.colorOption, active && editor.activeColorOption, disabled && editor.disabled]}>
       <View style={[editor.colorDot, { backgroundColor: clear ? '#fff' : color },
         clear && editor.clearColorDot]}>
@@ -129,7 +161,11 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
   return <View style={editor.container}>
     <View style={editor.tabs}>
       {(['write', 'preview'] as const).map(item => <Pressable key={item} accessibilityRole="tab"
-        accessibilityState={{ selected: tab === item }} onPress={() => { setTab(item); setToolPanel(null); }}
+        accessibilityState={{ selected: tab === item }} onPress={() => {
+          setTab(item);
+          setToolPanel(null);
+          releaseSelection();
+        }}
         style={[editor.tab, tab === item && editor.activeTab]}>
         <Text style={[editor.tabText, tab === item && editor.activeTabText]}>{item === 'write' ? 'Write' : 'Preview'}</Text>
       </Pressable>)}
@@ -140,7 +176,7 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
           contentContainerStyle={editor.toolbarRow}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Paragraph style: ${paragraphLabel}`}
             accessibilityState={{ expanded: toolPanel === 'paragraph' }}
-            onPress={() => togglePanel('paragraph')} style={[editor.toolbarPicker,
+            onPressIn={preserveSelection} onPress={() => togglePanel('paragraph')} style={[editor.toolbarPicker,
               toolPanel === 'paragraph' && editor.toolbarSelected]}>
             <Text style={[editor.toolbarPickerText, toolPanel === 'paragraph' && editor.toolbarSelectedText]}>
               {paragraphShortLabel}
@@ -148,7 +184,8 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
             <ChevronDown size={16} color={toolPanel === 'paragraph' ? '#fff' : '#354257'} />
           </Pressable>
           {mediaEditable && <Pressable accessibilityRole="button" accessibilityLabel="Insert story media"
-            accessibilityState={{ expanded: toolPanel === 'insert' }} onPress={() => togglePanel('insert')}
+            accessibilityState={{ expanded: toolPanel === 'insert' }} onPressIn={preserveSelection}
+            onPress={() => togglePanel('insert')}
             style={[editor.toolbarButton, toolPanel === 'insert' && editor.toolbarSelected]}>
             <Plus size={20} color={toolPanel === 'insert' ? '#fff' : '#354257'} />
           </Pressable>}
@@ -157,7 +194,8 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
             const active = isActive(key, true);
             return <Pressable key={key} accessibilityRole="button" accessibilityLabel={`Toggle ${key}`}
               accessibilityState={{ selected: active }} disabled={disabled}
-              onPress={() => apply(key, true)} style={[editor.toolbarButton, active && editor.toolbarSelected,
+              onPressIn={preserveSelection} onPress={() => apply(key, true)}
+              style={[editor.toolbarButton, active && editor.toolbarSelected,
                 disabled && editor.disabled]}>
               <Text style={[editor.formatGlyph, index === 0 && editor.boldGlyph,
                 index === 1 && editor.italicGlyph, index === 2 && editor.underlineGlyph,
@@ -166,12 +204,14 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
           })}
           <View style={editor.toolbarDivider} />
           <Pressable accessibilityRole="button" accessibilityLabel="Font and size"
-            accessibilityState={{ expanded: toolPanel === 'font' }} onPress={() => togglePanel('font')}
+            accessibilityState={{ expanded: toolPanel === 'font' }} onPressIn={preserveSelection}
+            onPress={() => togglePanel('font')}
             style={[editor.toolbarButton, toolPanel === 'font' && editor.toolbarSelected]}>
             <Type size={20} color={toolPanel === 'font' ? '#fff' : '#354257'} />
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Text color and highlight"
-            accessibilityState={{ expanded: toolPanel === 'color' }} onPress={() => togglePanel('color')}
+            accessibilityState={{ expanded: toolPanel === 'color' }} onPressIn={preserveSelection}
+            onPress={() => togglePanel('color')}
             style={[editor.toolbarButton, toolPanel === 'color' && editor.toolbarSelected]}>
             <Palette size={20} color={toolPanel === 'color' ? '#fff' : '#354257'} />
           </Pressable>
@@ -207,11 +247,11 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
             <View style={editor.optionWrap}>{HIGHLIGHTS.map(color => swatch('highlight', color))}</View>
           </>}
           {toolPanel === 'insert' && mediaEditable && <JournalStoryMediaActions
-            onAddImage={() => { setToolPanel(null); onAddImage(cursor.current); }}
-            onAddVideo={() => { setToolPanel(null); onAddVideo(cursor.current); }}
+            onAddImage={() => { setToolPanel(null); onAddImage(activeSelection.start); }}
+            onAddVideo={() => { setToolPanel(null); onAddVideo(activeSelection.start); }}
             onRecordVoice={() => {
               setToolPanel(null);
-              recordingPosition.current = cursor.current;
+              recordingPosition.current = activeSelection.start;
               void recorder.start();
             }} recording={recorder.recording} />}
         </View>}
@@ -221,6 +261,7 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
       </Text>}
       <TextInput value={value.text} onChangeText={text => {
         if (text.length <= MAX_STORY_LENGTH) {
+          releaseSelection();
           onChange(editStory(value, text, typingMarks ? currentMarks : null, selection));
           if (typingMarks?.block?.startsWith('h')
             && text.split('\n').length > value.text.split('\n').length) {
@@ -229,11 +270,16 @@ export default function RichStoryEditor({ value, onChange, disabled, media, trip
             setTypingMarks(next);
           }
         }
-      }} onFocus={() => { focused.current = true; }} onBlur={() => { focused.current = false; }}
+      }} onFocus={() => { focused.current = true; releaseSelection(); }}
+        onPressIn={releaseSelection} onBlur={() => { focused.current = false; }}
         onSelectionChange={event => {
           if (!focused.current) return;
-          setSelection(event.nativeEvent.selection);
-          cursor.current = event.nativeEvent.selection.start;
+          const next = event.nativeEvent.selection;
+          if (lockedSelectionRef.current && next.start === next.end) return;
+          selectionRef.current = next;
+          setSelection(next);
+          cursor.current = next.start;
+          if (lockedSelectionRef.current) releaseSelection();
         }}
         editable={!disabled} maxLength={MAX_STORY_LENGTH} multiline textAlignVertical="top"
         placeholder="What happened? What made it memorable?" placeholderTextColor="#69788b"
