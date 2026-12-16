@@ -138,7 +138,21 @@ class AuthAndProfileFlowIntegrationTest {
         mvc.perform(get("/api/users/me/preferences")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.questions").isArray());
+                .andExpect(jsonPath("$.categories.length()").value(8))
+                .andExpect(jsonPath("$.questions.length()").value(17));
+
+        mvc.perform(put("/api/users/me/preferences")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"selectedOptionIds\":[\"trip_budget.budget\",\"trip_budget.comfort\"]}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(put("/api/users/me/preferences")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"selectedOptionIds\":[\"trip_budget.budget\",\"place_rating.any\",\"hobbies.walking\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.selectedOptionIds.length()").value(3));
 
         mvc.perform(post("/api/mobile/sessions/logout")
                         .contentType(MediaType.APPLICATION_JSON)
