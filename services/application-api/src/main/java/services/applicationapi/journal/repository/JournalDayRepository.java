@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -87,25 +88,25 @@ public class JournalDayRepository {
     public void create(UUID tripId, JournalDayRequest request, String fingerprint) {
         jdbc.update("""
                 INSERT INTO journal_days(id, trip_id, title, description, occurred_at,
-                    location_name, location_detail, latitude, longitude, request_fingerprint)
-                VALUES (?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?)
+                    location_name, location_detail, latitude, longitude, request_fingerprint, tags)
+                VALUES (?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?::jsonb)
                 """, request.requestId(), tripId, request.title().strip(),
                 databaseDescription(request.description()), request.occurredAt(),
                 request.locationName() == null ? null : request.locationName().strip(),
-                request.locationDetail() == null ? null : request.locationDetail().strip(),
-                request.latitude(), request.longitude(), fingerprint);
+                request.locationDetail() == null ? null : request.locationDetail().strip(), request.latitude(),
+                request.longitude(), fingerprint, json.writeValueAsString(request.tags()));
     }
 
     public int update(UUID owner, UUID tripId, UUID dayId, JournalDayRequest request) {
         return jdbc.update("""
                 UPDATE journal_days d
                 SET title = ?, description = ?::jsonb, occurred_at = ?, location_name = ?, location_detail = ?,
-                    latitude = ?, longitude = ?
+                    latitude = ?, longitude = ?, tags = ?::jsonb
                 FROM journal_trips t
                 WHERE d.id = ? AND d.trip_id = ? AND t.id = d.trip_id AND t.owner_id = ?
                 """, request.title().strip(), databaseDescription(request.description()), request.occurredAt(),
                 optionalText(request.locationName()), optionalText(request.locationDetail()),
-                request.latitude(), request.longitude(), dayId, tripId, owner);
+                request.latitude(), request.longitude(), json.writeValueAsString(request.tags()), dayId, tripId, owner);
     }
 
     public int delete(UUID owner, UUID tripId, UUID dayId) {
@@ -130,9 +131,16 @@ public class JournalDayRepository {
                 result.getObject("occurred_at", LocalDateTime.class), result.getString("location_name"),
                 result.getString("location_detail"), result.getObject("latitude", Double.class),
                 result.getObject("longitude", Double.class),
-                result.getTimestamp("created_at").toInstant(), null, null, List.of()),
+                result.getTimestamp("created_at").toInstant(), null, null, List.of(), readTags(result)),
                 result.getString("request_fingerprint"), result.getString("cover_image_file_id"),
                 result.getString("cover_image_file_path"));
+    }
+
+    private List<String> readTags(ResultSet result) throws SQLException {
+        var stored = json.readTree(result.getString("tags"));
+        var tags = new ArrayList<String>();
+        for (var tag : stored) tags.add(tag.asText());
+        return List.copyOf(tags);
     }
 
     private String optionalText(String value) {

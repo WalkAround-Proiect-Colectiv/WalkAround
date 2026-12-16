@@ -2,6 +2,8 @@
 
 ## Daily journal
 
+Each day can have up to eight optional tags. `JournalDayTags` offers food, people, adventure, culture, nature, history, art, and relaxation as quick choices and accepts custom tags. The same selected tags appear on the timeline card and in the full day story. Create and edit send the tag array with the day request; removing every tag sends an empty array.
+
 Story media is added from the shared rich-text editor's Write tab. Images (JPEG/PNG, up to 5 MB), MP4 videos (up to 20 MB), and voice recordings (M4A/WebM, up to 2 MB and 60 seconds) are staged locally during creation/editing. Insert uses the text cursor position; the Story layout and Preview render media between the surrounding text passages. Voice recordings start from **Record voice**, then **Use recording** inserts the clip at the cursor captured when recording started; **Discard** cancels it. A saved media card can be moved to the current cursor or removed. Text edits adjust media positions. Saving the day first gives media an owned day ID; each file then uploads with a stable client-generated UUID. A failed upload leaves the saved day intact, and Retry reuses the same UUID. Voice playback refreshes the private signed URL through the owner-scoped media endpoint. The media controls use the same editor in create and edit flows.
 
 If the user continues after a failed upload, the form removes references to pending files from the saved document before leaving. Media deletion also removes its block server-side, including when a client calls the delete endpoint directly. Older attachments without a block are displayed after the text until the entry is edited and saved.

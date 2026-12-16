@@ -42,6 +42,7 @@ export type JournalDay = {
   coverImageUrl: string | null;
   coverThumbnailUrl: string | null;
   media: JournalDayMedia[];
+  tags: string[];
 };
 
 export type JournalDayMedia = {
@@ -69,6 +70,7 @@ export type JournalDayInput = {
   locationDetail?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  tags?: string[];
 };
 
 export type CoverImageAsset = {
