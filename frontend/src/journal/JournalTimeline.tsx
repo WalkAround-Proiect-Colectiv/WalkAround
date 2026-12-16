@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CalendarDays, Clock3, Image as ImageIcon, MapPin, Pencil, Plus, Trash2, X } from 'lucide-react-native';
+import { CalendarDays, Clock3, Image as ImageIcon, MapPin, Pencil, Plus, Tag, Trash2, X } from 'lucide-react-native';
 import { isSafeImageUrl, journalError, type JournalDay, type JournalTrip } from './api';
 import { dateLabel } from './dates';
 import RichStory from './RichStory';
@@ -94,6 +94,10 @@ export default function JournalTimeline({ trip, days, onAdd, onEdit, onDelete }:
             <View style={timeline.cardBody}>
               <Text style={timeline.dateTag}>DAY {dayNumber(trip.startDate, date)} · {dateLabel(date)}</Text>
               <Text style={timeline.cardTitle}>{day.title}</Text>
+              {day.tags?.length > 0 && <View style={timeline.tags}>
+                {day.tags.slice(0, 3).map(tag => <Text key={tag} style={timeline.tag}>{tag}</Text>)}
+                {day.tags.length > 3 && <Text style={timeline.moreTags}>+{day.tags.length - 3}</Text>}
+              </View>}
               <View style={timeline.meta}>
                 {!!day.locationName && <><MapPin size={16} color={BLUE} />
                   <Text style={timeline.metaText} numberOfLines={1}>{day.locationName}</Text>
@@ -150,6 +154,12 @@ export default function JournalTimeline({ trip, days, onAdd, onEdit, onDelete }:
                 <Clock3 size={18} color={BLUE} /><Text style={timeline.metaText}>{selected.occurredAt.slice(11, 16)}</Text></View>
               {!!selected.locationName && <View style={timeline.modalMeta}><MapPin size={18} color={BLUE} />
                 <Text style={timeline.metaText}>{selected.locationName}{selected.locationDetail ? ` · ${selected.locationDetail}` : ''}</Text></View>}
+              {selected.tags?.length > 0 && <View style={timeline.modalTags}>
+                <Tag size={17} color={BLUE} />
+                <View style={timeline.tags}>
+                  {selected.tags.map(tag => <Text key={tag} style={timeline.tag}>{tag}</Text>)}
+                </View>
+              </View>}
               {(!!selected.description || (selected.media?.length ?? 0) > 0) &&
                 <JournalStoryLayout document={parseStory(selected.description)} tripId={trip.id}
                   dayId={selected.id} items={selected.media ?? []} />}
@@ -187,6 +197,10 @@ const timeline = StyleSheet.create({
   imageFallback: { width: '100%', height: 100, backgroundColor: '#eaf2ff', alignItems: 'center', justifyContent: 'center' },
   cardBody: { padding: 18, gap: 9 }, dateTag: { color: '#16856a', fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
   cardTitle: { color: INK, fontSize: 23, lineHeight: 29, fontWeight: '800' },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tag: { color: '#0053c5', backgroundColor: '#eaf2ff', borderRadius: 12, overflow: 'hidden',
+    paddingHorizontal: 9, paddingVertical: 4, fontSize: 12, fontWeight: '700' },
+  moreTags: { color: '#637084', paddingVertical: 4, fontSize: 12 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   metaText: { color: '#526276', fontSize: 13, flexShrink: 1 }, metaDot: { color: '#8b98a8' },
   excerpt: { color: '#354257', fontSize: 15, lineHeight: 22, marginTop: 3 },
@@ -216,4 +230,5 @@ const timeline = StyleSheet.create({
   modalImage: { width: '100%', height: 230, borderRadius: 20 },
   modalTitle: { color: INK, fontSize: 30, lineHeight: 36, fontWeight: '800' },
   modalMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  modalTags: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
 });

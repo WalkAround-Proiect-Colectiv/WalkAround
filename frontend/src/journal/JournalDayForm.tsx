@@ -12,6 +12,7 @@ import type { JournalVoiceClip } from './api';
 import { dateLabel } from './dates';
 import { Command, Field, styles as shared } from './ui';
 import RichStoryEditor from './RichStoryEditor';
+import JournalDayTags from './JournalDayTags';
 import type { StoryMediaItem } from './JournalStoryMedia';
 import { parseStory, placeMedia, removeMedia, serializeStory } from './richText';
 
@@ -22,6 +23,7 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
   onCancel(): void;
 }) {
   const [title, setTitle] = useState(day?.title ?? '');
+  const [tags, setTags] = useState<string[]>(day?.tags ?? []);
   const [description, setDescription] = useState(() => {
     let story = parseStory(day?.description);
     for (const item of day?.media ?? []) {
@@ -209,6 +211,7 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
         locationDetail: savedDay.locationDetail,
         latitude: savedDay.latitude,
         longitude: savedDay.longitude,
+        tags: savedDay.tags,
       });
       setDescription(kept);
       setPendingMedia([]);
@@ -248,7 +251,7 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
     const inputWithoutId = {
       title: title.trim(), description: serializeStory(description), occurredAt: `${date}T${time}:00`,
       locationName: location?.name ?? null, locationDetail: location?.detail ?? null,
-      latitude: location?.latitude ?? null, longitude: location?.longitude ?? null,
+      latitude: location?.latitude ?? null, longitude: location?.longitude ?? null, tags,
     };
     const key = JSON.stringify(inputWithoutId);
     if (!day && (!request.current || request.current.key !== key)) {
@@ -305,6 +308,8 @@ export default function JournalDayForm({ trip, day, onSaved, onCancel }: {
       <TextInput value={title} onChangeText={setTitle} editable={!savedDay} maxLength={120} placeholder="A morning worth remembering"
         placeholderTextColor="#69788b" style={sheet.input} accessibilityLabel="Day title" />
     </Field>
+
+    <JournalDayTags value={tags} onChange={setTags} disabled={saving || !!savedDay} />
 
     <Field label="Your story">
       <RichStoryEditor value={description} onChange={setDescription} disabled={!!savedDay}

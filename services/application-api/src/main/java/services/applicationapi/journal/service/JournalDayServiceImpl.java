@@ -1,13 +1,16 @@
 package services.applicationapi.journal.service;
 
 import java.io.IOException;
+import java.text.Normalizer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -74,7 +77,7 @@ public class JournalDayServiceImpl implements JournalDayService {
                 ? trip.startDate().atTime(12, 0) : request.occurredAt();
         var prepared = new JournalDayRequest(requestId, request.title(), request.description(),
                 occurredAt, optionalText(request.locationName()), optionalText(request.locationDetail()),
-                request.latitude(), request.longitude());
+                request.latitude(), request.longitude(), normalizeTags(request.tags()));
         validate(prepared, trip.startDate(), trip.endDate());
         String fingerprint = fingerprint(request);
         var existing = request.requestId() == null ? Optional.<JournalDayRepository.Stored>empty()
@@ -110,7 +113,8 @@ public class JournalDayServiceImpl implements JournalDayService {
         var prepared = new JournalDayRequest(dayId, request.title(), request.description(),
                 request.occurredAt() == null ? current.occurredAt() : request.occurredAt(),
                 optionalText(request.locationName()), optionalText(request.locationDetail()),
-                request.latitude(), request.longitude());
+                request.latitude(), request.longitude(),
+                request.tags() == null ? current.tags() : normalizeTags(request.tags()));
         validate(prepared, trip.startDate(), trip.endDate());
         try {
             if (days.update(owner, tripId, dayId, prepared) != 1) {
@@ -278,6 +282,8 @@ public class JournalDayServiceImpl implements JournalDayService {
                     .contains(marks.path("color").asText())) invalidDescription();
             if (marks.has("highlight") && !List.of("transparent", "#FFF1A8", "#DDEBFF", "#DDF3E9", "#F3DFF7")
                     .contains(marks.path("highlight").asText())) invalidDescription();
+            if (marks.has("block") && !List.of("h1", "h2", "h3", "bullet", "number")
+                    .contains(marks.path("block").asText())) invalidDescription();
         }
     }
 
@@ -292,6 +298,31 @@ public class JournalDayServiceImpl implements JournalDayService {
 
     private String optionalText(String value) {
         return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private List<String> normalizeTags(List<String> supplied) {
+        if (supplied == null) return List.of();
+        if (supplied.size() > 8) {
+            throw new JournalDayException(HttpStatus.BAD_REQUEST, "Choose up to eight tags for this day.");
+        }
+        var tags = new ArrayList<String>();
+        var unique = new HashSet<String>();
+        for (String suppliedTag : supplied) {
+            if (suppliedTag == null) {
+                throw new JournalDayException(HttpStatus.BAD_REQUEST, "Choose a valid tag.");
+            }
+            String tag = Normalizer.normalize(suppliedTag, Normalizer.Form.NFC)
+                    .strip().replaceAll("(?U)\\s+", " ").toLowerCase(Locale.ROOT);
+            if (tag.length() > 24 || !tag.matches("(?U)[\\p{L}\\p{N}]+(?:[ -][\\p{L}\\p{N}]+)*")) {
+                throw new JournalDayException(HttpStatus.BAD_REQUEST,
+                        "Tags must contain letters or numbers and be at most 24 characters.");
+            }
+            if (!unique.add(tag)) {
+                throw new JournalDayException(HttpStatus.BAD_REQUEST, "Each tag can be added only once.");
+            }
+            tags.add(tag);
+        }
+        return List.copyOf(tags);
     }
 
     private JournalTripRepository.Stored requireTrip(UUID owner, UUID tripId) {
@@ -309,7 +340,7 @@ public class JournalDayServiceImpl implements JournalDayService {
         return new JournalDay(day.id(), day.tripId(), day.title(), day.description(), day.occurredAt(),
                 day.locationName(), day.locationDetail(), day.latitude(), day.longitude(), day.createdAt(),
                 storage.imageUrl(stored.coverPath()), storage.thumbnailUrl(stored.coverPath()),
-                media.list(owner, day.tripId(), day.id()));
+                media.list(owner, day.tripId(), day.id()), day.tags());
     }
 
     private String fingerprint(JournalDayRequest request) {

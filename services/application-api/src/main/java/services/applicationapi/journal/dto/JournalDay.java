@@ -18,5 +18,6 @@ public record JournalDay(
         Instant createdAt,
         String coverImageUrl,
         String coverThumbnailUrl,
-        List<JournalDayMedia> media
+        List<JournalDayMedia> media,
+        List<String> tags
 ) {}
