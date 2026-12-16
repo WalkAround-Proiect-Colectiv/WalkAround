@@ -1,5 +1,9 @@
 # Private Journal Trips
 
+## Wish list cities
+
+Flyway V55 adds `journal_wish_list_cities`, keyed by owner and a case-insensitive city/country pair. `GET /api/journal/wish-list/cities` lists the signed-in user's target cities; `POST` with `{ "city": "Paris", "countryCode": "FR" }` adds one and returns the existing row on a repeated request; `DELETE /api/journal/wish-list/cities/{id}` removes only an owned row. `JournalWishListService` validates input, resolves new cities through the existing GeoNames city location provider, and calls the owner-scoped repository. Country codes are validated against the European GeoNames result rather than the planner's smaller imported country catalog. Responses are not cached.
+
 ## Daily journal
 
 Flyway V54 adds a `jsonb` tag array to each day, defaulting existing days to an empty array. Day create and edit accept optional `tags` and return them in each day response. The service normalizes tags to NFC and lowercase, limits entries to eight unique values of at most 24 characters each, and accepts letters, numbers, internal spaces, and hyphens. An omitted tag list on edit preserves the saved tags; an empty list clears them. Tags remain scoped to the owner-protected journal day.
