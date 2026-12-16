@@ -1,4 +1,4 @@
-/** Reference cities outside Romania. Journal pins are loaded separately for the signed-in user. */
+/** Atlas reference cities. Journal and wish list pins are loaded separately for the signed-in user. */
 const cities: [string, number, number][] = [
   ['Paris', 2.3522, 48.8566], ['Lyon', 4.8357, 45.764], ['Marseille', 5.3698, 43.2965],
   ['Toulouse', 1.4442, 43.6047], ['Nice', 7.262, 43.7102], ['Bordeaux', -0.5792, 44.8378],
@@ -35,6 +35,11 @@ const cities: [string, number, number][] = [
   ['Kyiv', 30.5234, 50.4501], ['Lviv', 24.0316, 49.8397], ['Odesa', 30.7234, 46.4825],
   ['Chișinău', 28.8353, 47.0105], ['Bălți', 27.929, 47.7591],
   ['Istanbul', 28.9784, 41.0082], ['Ankara', 32.8597, 39.9334], ['Izmir', 27.1428, 38.4237],
+  ['Bucharest', 26.1025, 44.4268], ['Cluj-Napoca', 23.5899, 46.7712],
+  ['Iași', 27.6014, 47.1585], ['Timișoara', 21.2257, 45.7489],
+  ['Brașov', 25.6012, 45.6579], ['Constanța', 28.6348, 44.1598],
+  ['Sibiu', 24.1519, 45.7983], ['Oradea', 21.9189, 47.0465],
+  ['Craiova', 23.7949, 44.3302], ['Galați', 28.0508, 45.4353],
 ];
 
 export const cityPoints = {

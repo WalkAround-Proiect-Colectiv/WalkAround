@@ -1,5 +1,7 @@
 # Journal persistence
 
+`JournalWishListRepository` stores the private wish list separately from trips and days. Flyway V55 creates a unique owner/country/case-insensitive-city index and an owner-created-order index. Add is idempotent and delete includes `owner_id` in its predicate.
+
 `JournalTripRepository` stores the owner-scoped parent trips. `JournalDayRepository` stores day chapters linked by `trip_id`. Day reads join `journal_trips` on `owner_id`; callers never query a day without the owner. Rows are ordered by `occurred_at` and ID for a stable timeline. V45 adds the day table and its timeline index; V46 permits a day without a location while requiring a complete place name and coordinate pair if a location is included. Day cover file IDs are read before a trip delete so the service can remove private ImageKit files after the database transaction.
 
 Flyway V54 adds `journal_days.tags` as a non-null `jsonb` array with an empty-array default for existing days. The repository writes the service-validated array on create and update and reads it back as a string list for day responses. Tags are part of the day row and are removed with it.
