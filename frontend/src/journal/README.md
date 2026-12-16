@@ -1,5 +1,15 @@
 # Private Journal Trips
 
+## Visited cities map
+
+The journal list links to `/journal/map`, a separate interactive Europe atlas. Its back button returns to `/journal`. It shows country boundaries, country and city names, and a distinct country color based on the number of unique visited city names recorded there. Every saved trip contributes its destination city, even before a journal day is added. Journal days with a selected place and coordinates also contribute pins. Pins use the related trip or day's cover thumbnail when available; selecting one opens its journal trip. The signed-in owner's records come from `GET /api/journal/trips/visited-cities`. The frontend resolves destination coordinates with the existing city search API, matching both city name and country code. The country outlines use bundled Natural Earth 1:50m data; city and country labels use OpenFreeMap vector tiles.
+
+The atlas includes reference city dots. Selecting a journal pin opens a small city card that links to the trip and has an X button to close it.
+
+The reference dots and zoom-dependent city labels cover major cities outside Romania, with multiple cities in many countries. Country names come from OpenFreeMap place tiles. Romania has no reference dots; a Romanian journal city can still have its own journal pin.
+
+Country colors use a nine-step scale: 1–3 distinct visited cities are three greens, 4–6 are three blues, and 7–9 or more are three purples. Countries with no visited cities keep the neutral atlas color.
+
 ## Daily journal
 
 Each day can have up to eight optional tags. `JournalDayTags` offers food, people, adventure, culture, nature, history, art, and relaxation as quick choices and accepts custom tags. The same selected tags appear on the timeline card and in the full day story. Create and edit send the tag array with the day request; removing every tag sends an empty array.
