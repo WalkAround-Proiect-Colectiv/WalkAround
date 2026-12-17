@@ -131,8 +131,6 @@ INSERT INTO preference_options (id, question_id, label, display_order) VALUES
     ('food_dietary.seafood_free', 'food_dietary', 'Seafood-free', 7),
 
     ('safety_routes.avoid_danger_zones', 'safety_routes', 'Avoid reported danger zones when walking', 1),
-    ('safety_routes.danger_zone_alerts', 'safety_routes', 'Alert me about danger zones nearby', 2),
-    ('safety_routes.travel_advisories', 'safety_routes', 'Show travel advisories & nearby safety alerts', 3),
 
     ('place_rating.any', 'place_rating', 'Any rating', 1),
     ('place_rating.at_least_3_5', 'place_rating', '3.5+', 2),
