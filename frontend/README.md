@@ -11,6 +11,7 @@ The frontend is an Expo SDK 58 / React Native application that targets iOS, Andr
 - `src/audio-directions/`: foreground turn-by-turn voice narration (`expo-audio`), distance-based maneuver tracker, phrase builders, and authenticated `/api/v1/tts` playback adapters.
 - `src/auth/`: Google sign-in button implementations, including a web-specific version.
 - `src/login/`: session state, API transports, and account/login screens.
+- [`src/preferences/`](src/preferences/README.md): categorized user preferences with multi-select cards, single-select radio cards, and toggle switches.
 - `src/register/`: Google-backed registration API and registration screen.
 - `src/config/environment.ts`: reads the public API URL and Google web/iOS client IDs.
 
