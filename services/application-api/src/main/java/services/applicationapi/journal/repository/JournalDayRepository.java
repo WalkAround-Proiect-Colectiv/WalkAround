@@ -40,6 +40,29 @@ public class JournalDayRepository {
                 """, (result, row) -> map(result), owner, tripId);
     }
 
+    public record VisitedPlace(UUID tripId, UUID dayId, String city, String countryCode,
+                               Double latitude, Double longitude, String coverPath) {}
+
+    public List<VisitedPlace> visitedPlaces(UUID owner) {
+        return jdbc.query("""
+                SELECT t.id AS trip_id, NULL::uuid AS day_id, t.destination_city AS location_name,
+                       t.country_code, NULL::double precision AS latitude, NULL::double precision AS longitude,
+                       t.cover_image_file_path, t.start_date::timestamp AS visited_at
+                FROM journal_trips t WHERE t.owner_id = ?
+                UNION ALL
+                SELECT d.trip_id, d.id AS day_id, d.location_name, t.country_code,
+                       d.latitude, d.longitude, d.cover_image_file_path, d.occurred_at AS visited_at
+                FROM journal_days d JOIN journal_trips t ON t.id = d.trip_id
+                WHERE t.owner_id = ? AND d.location_name IS NOT NULL
+                  AND d.latitude IS NOT NULL AND d.longitude IS NOT NULL
+                ORDER BY visited_at DESC, trip_id
+                """, (result, row) -> new VisitedPlace(
+                result.getObject("trip_id", UUID.class), result.getObject("day_id", UUID.class),
+                result.getString("location_name"), result.getString("country_code"),
+                result.getObject("latitude", Double.class), result.getObject("longitude", Double.class),
+                result.getString("cover_image_file_path")), owner, owner);
+    }
+
     public Optional<Stored> find(UUID owner, UUID tripId, UUID id) {
         return jdbc.query("""
                 SELECT d.* FROM journal_days d
