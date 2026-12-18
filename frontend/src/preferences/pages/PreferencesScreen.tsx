@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { ArrowLeft, Check, SlidersHorizontal, X } from 'lucide-react-native';
 import { authColors as colors } from '../../auth/components/AuthLayout';
 import { useSession } from '../../login/components/SessionProvider';
 import { getPreferences, savePreferences, type PreferenceQuestion, type Preferences } from '../api/preferences';
+import { PreferenceCategoryChipBar } from '../components/PreferenceCategoryChipBar';
 import { PreferenceCategorySection } from '../components/PreferenceCategorySection';
 import { clearCategory, groupByCategory, isDirty, toggleOption, unsavedChangeCount } from '../selection';
 
@@ -21,9 +22,14 @@ function PreferencesContent() {
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
+  const sectionsTopYRef = useRef(0);
+  const sectionOffsetsRef = useRef<Record<string, number>>({});
+  const pendingScrollIdRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -53,7 +59,9 @@ function PreferencesContent() {
         setPreferences(result);
         setSelected(result.selectedOptionIds);
         const initialGroups = groupByCategory(result);
-        setExpandedIds(initialGroups.length > 0 ? new Set([initialGroups[0].category.id]) : new Set());
+        const firstId = initialGroups.length > 0 ? initialGroups[0].category.id : null;
+        setExpandedIds(firstId ? new Set([firstId]) : new Set());
+        setActiveCategoryId(firstId);
       })
       .catch(reason => {
         if (active) setError(reason instanceof Error ? reason.message : 'Could not load your preferences.');
@@ -81,11 +89,46 @@ function PreferencesContent() {
     setError(null);
   }
 
+  const scrollToCategory = useCallback((categoryId: string) => {
+    const offset = sectionOffsetsRef.current[categoryId];
+    if (offset === undefined) return;
+    scrollViewRef.current?.scrollTo({
+      y: Math.max(0, sectionsTopYRef.current + offset - 12),
+      animated: true,
+    });
+    pendingScrollIdRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    const targetId = pendingScrollIdRef.current;
+    if (!targetId) return;
+    const frame = requestAnimationFrame(() => scrollToCategory(targetId));
+    return () => cancelAnimationFrame(frame);
+  }, [expandedIds, scrollToCategory]);
+
   function toggleExpand(categoryId: string) {
     setExpandedIds(current => {
       const next = new Set(current);
-      if (next.has(categoryId)) next.delete(categoryId);
-      else next.add(categoryId);
+      if (next.has(categoryId)) {
+        next.delete(categoryId);
+      } else {
+        next.add(categoryId);
+        setActiveCategoryId(categoryId);
+      }
+      return next;
+    });
+  }
+
+  function jumpToCategory(categoryId: string) {
+    setActiveCategoryId(categoryId);
+    pendingScrollIdRef.current = categoryId;
+    if (expandedIds.has(categoryId)) {
+      requestAnimationFrame(() => scrollToCategory(categoryId));
+      return;
+    }
+    setExpandedIds(current => {
+      const next = new Set(current);
+      next.add(categoryId);
       return next;
     });
   }
@@ -139,7 +182,15 @@ function PreferencesContent() {
         <Text accessibilityRole="header" style={styles.heading}>Preferences</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Close preferences" disabled={busy} onPress={leave} style={styles.iconButton}><X size={24} color={colors.text} /></Pressable>
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      {!loading && preferences && groups.length > 1 && (
+        <PreferenceCategoryChipBar
+          groups={groups}
+          selected={selected}
+          activeCategoryId={activeCategoryId}
+          onSelectCategory={jumpToCategory}
+        />
+      )}
+      <ScrollView ref={scrollViewRef} contentContainerStyle={styles.content}>
         {loading ? <ActivityIndicator color={colors.primary} accessibilityLabel="Loading preferences" /> : !preferences ? <>
           <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
           <Pressable accessibilityRole="button" onPress={() => { setLoading(true); setError(null); setAttempt(value => value + 1); }} style={styles.primary}><Text style={styles.primaryText}>Retry</Text></Pressable>
@@ -157,19 +208,33 @@ function PreferencesContent() {
               </Pressable>
             </View>
           )}
-          <View style={styles.sections}>
+          <View
+            style={styles.sections}
+            onLayout={event => {
+              sectionsTopYRef.current = event.nativeEvent.layout.y;
+            }}
+          >
             {groups.map(group => (
-              <PreferenceCategorySection
+              <View
                 key={group.category.id}
-                category={group.category}
-                questions={group.questions}
-                selected={selected}
-                expanded={expandedIds.has(group.category.id)}
-                disabled={busy}
-                onToggleExpand={() => toggleExpand(group.category.id)}
-                onToggleOption={toggle}
-                onClearCategory={() => clearSection(group.questions)}
-              />
+                onLayout={event => {
+                  sectionOffsetsRef.current[group.category.id] = event.nativeEvent.layout.y;
+                  if (pendingScrollIdRef.current === group.category.id) {
+                    scrollToCategory(group.category.id);
+                  }
+                }}
+              >
+                <PreferenceCategorySection
+                  category={group.category}
+                  questions={group.questions}
+                  selected={selected}
+                  expanded={expandedIds.has(group.category.id)}
+                  disabled={busy}
+                  onToggleExpand={() => toggleExpand(group.category.id)}
+                  onToggleOption={toggle}
+                  onClearCategory={() => clearSection(group.questions)}
+                />
+              </View>
             ))}
           </View>
           <Pressable accessibilityRole="button" disabled={busy || selected.length === 0} onPress={() => { setSelected([]); setSaved(false); setError(null); }} style={[styles.clearButton, (busy || selected.length === 0) && styles.disabled]}>

@@ -17,6 +17,7 @@ Each option card and toggle row renders a monochrome `lucide-react-native` icon 
 ## Sections and saving
 
 - `groupByCategory` groups questions in backend category order, drops empty categories, and routes any unknown `categoryId` to a trailing `Other` section.
+- `PreferenceCategoryChipBar` stays pinned below the header when there are multiple categories, letting users jump directly to any section (expanding it if collapsed) with per-category selected counts.
 - `PreferenceCategorySection` renders each category as a collapsible card with a `N selected` badge and a per-section **Clear section** action. The first category starts expanded while the rest start collapsed; an **Expand all / Collapse all** control toggles every section.
 - **Clear selections** clears all choices across categories.
 - The footer shows `N unsaved change(s)` when `isDirty` is true, **Cancel** to restore the last saved choices, **Save preferences** (guarded by a `saving` ref against double submits), and a confirmation modal when leaving with unsaved edits.
