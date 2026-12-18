@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Check } from 'lucide-react-native';
+import { Check, type LucideIcon } from 'lucide-react-native';
 import { authColors as colors } from '../../auth/components/AuthLayout';
 
 type PreferenceOptionCardProps = {
@@ -7,6 +7,7 @@ type PreferenceOptionCardProps = {
   checked: boolean;
   disabled: boolean;
   variant: 'checkbox' | 'radio';
+  icon?: LucideIcon | null;
   onPress: () => void;
 };
 
@@ -15,6 +16,7 @@ export function PreferenceOptionCard({
   checked,
   disabled,
   variant,
+  icon: Icon,
   onPress,
 }: PreferenceOptionCardProps) {
   return (
@@ -42,6 +44,7 @@ export function PreferenceOptionCard({
           {checked && <Check size={15} color="#fff" strokeWidth={3} />}
         </View>
       )}
+      {Icon && <Icon size={17} strokeWidth={2} color={checked ? colors.primary : colors.muted} />}
       <Text style={[styles.optionText, checked && styles.optionTextSelected]}>{label}</Text>
     </Pressable>
   );

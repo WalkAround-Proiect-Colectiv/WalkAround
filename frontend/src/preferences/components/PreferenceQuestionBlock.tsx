@@ -3,6 +3,7 @@ import { authColors as colors } from '../../auth/components/AuthLayout';
 import type { PreferenceQuestion } from '../api/preferences';
 import { displayStyle, selectedCount } from '../selection';
 import { PreferenceOptionCard } from './PreferenceOptionCard';
+import { getOptionIcon } from './preferenceOptionIcons';
 import { PreferenceToggleRow } from './PreferenceToggleRow';
 
 type PreferenceQuestionBlockProps = {
@@ -40,6 +41,7 @@ export function PreferenceQuestionBlock({
             <PreferenceToggleRow
               key={option.id}
               label={option.label}
+              icon={getOptionIcon(option.id)}
               checked={selected.includes(option.id)}
               disabled={disabled}
               onToggle={() => onToggleOption(option.id)}
@@ -52,6 +54,7 @@ export function PreferenceQuestionBlock({
             <PreferenceOptionCard
               key={option.id}
               label={option.label}
+              icon={getOptionIcon(option.id)}
               checked={selected.includes(option.id)}
               disabled={disabled}
               variant={style === 'cards-single' ? 'radio' : 'checkbox'}

@@ -12,6 +12,8 @@ Option IDs, categories, and `selectionMode` (`SINGLE` / `MULTIPLE`) come from th
 - `cards-single` (`PreferenceOptionCard` with `variant="radio"`): single-select cards with `Choose one`. Selecting a card replaces any previous choice in that question, and tapping the selected card again clears it back to no preference.
 - `toggles` (`PreferenceToggleRow`): full-row `Switch` controls (`N enabled`) for questions listed in `TOGGLE_QUESTION_IDS` (`safety_routes`, `accessibility`).
 
+Each option card and toggle row renders a monochrome `lucide-react-native` icon mapped by option ID in `components/preferenceOptionIcons.ts` (using muted gray when unselected and the primary blue when selected). Unknown future option IDs safely render without an icon.
+
 ## Sections and saving
 
 - `groupByCategory` groups questions in backend category order, drops empty categories, and routes any unknown `categoryId` to a trailing `Other` section.

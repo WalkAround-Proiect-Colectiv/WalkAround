@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import { authColors as colors } from '../../auth/components/AuthLayout';
 
 type PreferenceToggleRowProps = {
@@ -6,6 +7,7 @@ type PreferenceToggleRowProps = {
   description?: string | null;
   checked: boolean;
   disabled: boolean;
+  icon?: LucideIcon | null;
   onToggle: () => void;
 };
 
@@ -14,6 +16,7 @@ export function PreferenceToggleRow({
   description,
   checked,
   disabled,
+  icon: Icon,
   onToggle,
 }: PreferenceToggleRowProps) {
   return (
@@ -32,6 +35,7 @@ export function PreferenceToggleRow({
         disabled && styles.disabled,
       ]}
     >
+      {Icon && <Icon size={18} strokeWidth={2} color={checked ? colors.primary : colors.muted} />}
       <View style={styles.textGroup}>
         <Text style={[styles.label, checked && styles.labelSelected]}>{label}</Text>
         {!!description && <Text style={styles.description}>{description}</Text>}
