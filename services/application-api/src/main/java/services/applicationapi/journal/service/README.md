@@ -1,5 +1,7 @@
 # Journal services
 
+`JournalWishListService` is the owner-scoped boundary for wish list city reads, adds, and removals. `JournalWishListServiceImpl` validates city input, normalizes country codes, returns an existing city on a repeated add, resolves new city coordinates through the existing GeoNames provider, and maps invalid or unavailable lookups to API errors. The controller handles only HTTP responses and JWT owner extraction.
+
 `JournalTripService` manages private trip records, validates destinations with the planner's city validator, and owns trip cover lifecycle. `JournalDayService` manages chronological day records under a trip. It verifies ownership through the parent, validates the selected local date/time and place coordinates, and makes create retries idempotent through the request UUID and fingerprint. Day cover uploads reuse `JournalCoverImageProcessor` and `JournalCoverImageStorage`; they are private ImageKit files with signed read URLs. Trip deletion also cleans up day covers.
 
 Trip edits and deletions resolve the owner-scoped trip before acquiring the owner lock, so missing and other users' IDs return 404. They re-read after locking before changing data, keeping day creation and trip date edits serialized.

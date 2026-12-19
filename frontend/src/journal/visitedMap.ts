@@ -42,7 +42,8 @@ export function atlasStyle(places: VisitedCity[]) {
         'fill-color': VISIT_COLOR_EXPRESSION,
       } },
       { id: 'borders', type: 'line' as const, source: 'countries', paint: { 'line-color': '#7396a5', 'line-width': 1 } },
-      { id: 'city-points', type: 'circle' as const, source: 'city-points', minzoom: 4, paint: {
+      { id: 'city-points', type: 'circle' as const, source: 'city-points', minzoom: 4,
+        paint: {
         'circle-radius': 4, 'circle-color': '#365f77', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5,
       } },
       { id: 'country-names', type: 'symbol' as const, source: 'cities', 'source-layer': 'place',
