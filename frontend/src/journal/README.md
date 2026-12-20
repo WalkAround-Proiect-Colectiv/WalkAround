@@ -2,11 +2,13 @@
 
 ## Visited cities map
 
+The journal map opens on **Visited**. **Wish list** is a separate view of the same Europe atlas. Search a city, choose a suggestion, and its target destination is saved as a purple pin with the journal map's default ✦ symbol. The selected pin grows and receives a gold border until its card is closed or another pin is selected. Tapping a reference city dot fills the Wish list search with that city name. Romanian reference cities appear in Wish list view, and Romanian cities can also be found through search. Tapping a saved pin shows its name and an explicitly confirmed removal action. Wish list cities are private to the signed-in user and survive app restarts through `/api/journal/wish-list/cities`. The two views keep separate pins; switching views does not alter trips or the main application map. The empty Wish list leaves the map unobstructed, and search results show city and country without an added action label.
+
 The journal list links to `/journal/map`, a separate interactive Europe atlas. Its back button returns to `/journal`. It shows country boundaries, country and city names, and a distinct country color based on the number of unique visited city names recorded there. Every saved trip contributes its destination city, even before a journal day is added. Journal days with a selected place and coordinates also contribute pins. Pins use the related trip or day's cover thumbnail when available; selecting one opens its journal trip. The signed-in owner's records come from `GET /api/journal/trips/visited-cities`. The frontend resolves destination coordinates with the existing city search API, matching both city name and country code. The country outlines use bundled Natural Earth 1:50m data; city and country labels use OpenFreeMap vector tiles.
 
 The atlas includes reference city dots. Selecting a journal pin opens a small city card that links to the trip and has an X button to close it.
 
-The reference dots and zoom-dependent city labels cover major cities outside Romania, with multiple cities in many countries. Country names come from OpenFreeMap place tiles. Romania has no reference dots; a Romanian journal city can still have its own journal pin.
+The reference dots and zoom-dependent city labels come from one city dataset, including Romanian cities, and appear in both views. Country names come from OpenFreeMap place tiles. A Romanian journal city can also have its own visited pin.
 
 Country colors use a nine-step scale: 1–3 distinct visited cities are three greens, 4–6 are three blues, and 7–9 or more are three purples. Countries with no visited cities keep the neutral atlas color.
 

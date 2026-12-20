@@ -1,5 +1,7 @@
 # Journal HTTP API
 
+`JournalWishListController` owns `GET`, `POST`, and `DELETE /api/journal/wish-list/cities`. It reads the owner from the JWT and delegates validation, city lookup, persistence, and removal to `JournalWishListService`. Repeating an add returns the saved row. A remove requires the row ID and returns 404 for an unknown or other user's ID.
+
 Daily story media uses `POST /api/journal/trips/{tripId}/days/{dayId}/media` with multipart `mediaId`, `kind` (`IMAGE`, `VIDEO`, or `VOICE`), and `file`. Voice uploads also require `durationSeconds`. The day must already exist and belong to the authenticated user. The response includes a private signed URL; `GET /days/{dayId}/media/{mediaId}` refreshes it for playback, and `DELETE /days/{dayId}/media/{mediaId}` removes the file. Upload retries reuse `mediaId` and must contain the same normalized image or original video/voice bytes. File limits and errors are reported without exposing ImageKit responses.
 
 Day create/update accepts a `WA_RICH_TEXT_V2:` description string containing ordered text and media blocks. A media block holds a `mediaId` only; no URL can be supplied through the document. New media blocks may precede the separate upload, while an existing ID must belong to this day. The day response returns its actual owned media list with signed URLs. Older plain and version 1 descriptions remain accepted and are converted to version 2 storage.
