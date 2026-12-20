@@ -4,7 +4,7 @@
 
 ## Catalog structure
 
-Preferences are stored in a data-driven database catalog seeded by Flyway (`V9__create_user_preferences.sql` and `V55__expand_user_preferences.sql`):
+Preferences are stored in a data-driven database catalog seeded by Flyway (`V9__create_user_preferences.sql` and `V56__expand_user_preferences.sql`):
 
 - `preference_categories`: 8 ordered sections (`trips`, `local_mobility`, `activities`, `events`, `food`, `safety`, `accessibility`, `weather`).
 - `preference_questions`: 17 questions ordered by `(category display_order, question display_order, id)`. Each question belongs to one category and defines a `selection_mode` (`SINGLE` or `MULTIPLE`).
