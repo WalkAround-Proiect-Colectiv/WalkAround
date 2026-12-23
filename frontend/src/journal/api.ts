@@ -34,6 +34,12 @@ export type VisitedCity = { tripId: string; dayId: string | null; city: string; 
 export type WishListCity = { id: string; city: string; countryCode: string;
   latitude: number; longitude: number; createdAt: string };
 
+export type JournalStatistics = {
+  countriesVisited: number;
+  citiesVisited: number;
+  targetCities: number;
+};
+
 export type JournalDay = {
   id: string;
   tripId: string;
@@ -203,6 +209,7 @@ export function createJournalApi(send: Sender) {
   return {
     settings: () => send<{ today: string; timeZone: string }>('/api/journal/trips/settings'),
     visitedCities: () => send<VisitedCity[]>('/api/journal/trips/visited-cities'),
+    statistics: () => send<JournalStatistics>('/api/journal/statistics'),
     wishListCities: () => send<WishListCity[]>('/api/journal/wish-list/cities'),
     addWishListCity: (city: string, countryCode: string) =>
       send<WishListCity>('/api/journal/wish-list/cities', json('POST', { city, countryCode })),

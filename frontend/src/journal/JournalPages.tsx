@@ -12,6 +12,7 @@ import JournalDayForm from './JournalDayForm';
 import JournalTimeline from './JournalTimeline';
 import { Command, JournalPage, styles } from './ui';
 import JournalNotesSection from './JournalNotesSection';
+import JournalStatisticsSection from './JournalStatisticsSection';
 
 export function JournalScreen() {
   return <JournalPage title="Private journal" root><TripList /></JournalPage>;
@@ -103,6 +104,7 @@ function TripList() {
   }
 
   return <ScrollView contentContainerStyle={styles.content}>
+    <JournalStatisticsSection />
     <View style={styles.between}><Text style={styles.heading}>Your trips</Text><View style={styles.row}>
       <Command label="Visited cities map" icon={MapPin} onPress={() => router.push('/journal/map')} />
       <Command label="Add trip" icon={Plus} primary onPress={() => router.push('/journal/new')} />
