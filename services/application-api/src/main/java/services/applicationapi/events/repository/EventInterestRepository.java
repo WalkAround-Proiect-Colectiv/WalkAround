@@ -17,4 +17,6 @@ public interface EventInterestRepository extends Repository<EventInterest, UUID>
 
     List<EventInterest> findByUser_IdAndStartsAtAfterOrderByStartsAtAsc(UUID userId, Instant after);
 
+    List<EventInterest> findByUser_IdOrderByCreatedAtDesc(UUID userId);
+
 }
