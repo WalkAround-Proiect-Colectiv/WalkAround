@@ -34,6 +34,27 @@ export interface UpcomingEvent {
   interested: boolean;
 }
 
+export type RecommendationStrategy = 'AI' | 'RULES';
+
+export interface RecommendedEvent extends UpcomingEvent {
+  reason: string;
+}
+
+export interface EventRecommendationsResponse {
+  locality: Locality | null;
+  items: RecommendedEvent[];
+  strategy: RecommendationStrategy;
+  fetchedAt: string | null;
+  stale: boolean;
+  attribution: string;
+}
+
+export interface EventRecommendationsOptions {
+  from?: string;
+  until?: string;
+  limit?: number;
+}
+
 export interface Locality {
   key: string;
   name: string;
@@ -148,6 +169,18 @@ const json = (method: string, body: unknown): RequestInit => ({
 export function getNearbyEvents(latitude: number, longitude: number) {
   const query = new URLSearchParams({ lat: latitude.toFixed(5), lng: longitude.toFixed(5) });
   return send<NearbyEvents>(`/api/events/nearby?${query}`);
+}
+
+export function getEventRecommendations(
+  latitude: number,
+  longitude: number,
+  options: EventRecommendationsOptions = {},
+) {
+  const query = new URLSearchParams({ lat: latitude.toFixed(5), lng: longitude.toFixed(5) });
+  if (options.from) query.set('from', options.from);
+  if (options.until) query.set('until', options.until);
+  if (options.limit !== undefined) query.set('limit', String(options.limit));
+  return send<EventRecommendationsResponse>(`/api/events/recommendations?${query}`);
 }
 
 export function getEventDetails(localityKey: string, eventKey: string) {
