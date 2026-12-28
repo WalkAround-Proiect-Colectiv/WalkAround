@@ -12,39 +12,13 @@ import {
   type RecommendedEvent,
 } from '../../events/api/events';
 import { searchCities, type CitySuggestion } from '../api/tripPlanning';
+import { formatStrategyLabel, resolveDestinationCoordinates } from '../destinationEventsHelpers';
+
+export { formatStrategyLabel, resolveDestinationCoordinates };
 
 const BLUE = '#0065EB';
 const INK = '#202632';
 const MUTED = '#5f6b7a';
-
-export async function resolveDestinationCoordinates(
-  city: CitySuggestion,
-  lookupCities: (query: string) => Promise<CitySuggestion[]> = searchCities,
-): Promise<{ latitude: number; longitude: number } | null> {
-  if (city.latitude != null && city.longitude != null) {
-    return { latitude: city.latitude, longitude: city.longitude };
-  }
-  const query = (city.lookupName || city.name).trim();
-  if (!query) {
-    return null;
-  }
-  const suggestions = await lookupCities(query);
-  const country = city.countryCode.trim().toLowerCase();
-  const match = suggestions.find(
-    (item) =>
-      item.latitude != null &&
-      item.longitude != null &&
-      item.countryCode.trim().toLowerCase() === country,
-  );
-  if (!match || match.latitude == null || match.longitude == null) {
-    return null;
-  }
-  return { latitude: match.latitude, longitude: match.longitude };
-}
-
-export function formatStrategyLabel(strategy: RecommendationStrategy): string {
-  return strategy === 'AI' ? 'Personalized' : 'Based on your preferences';
-}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Could not load event recommendations. Please try again.';
@@ -90,7 +64,7 @@ export default function DestinationEventsSection({
     let cancelled = false;
     const hasValidRange = !fromDate || !untilDate || fromDate <= untilDate;
 
-    resolveDestinationCoordinates(destinationCity)
+    resolveDestinationCoordinates(destinationCity, searchCities)
       .then(async (coords) => {
         if (cancelled) return;
         if (!coords) {
