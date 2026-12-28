@@ -31,7 +31,7 @@ flowchart TD
 | Concern | Location | Main responsibility |
 | --- | --- | --- |
 | Configuration | [`config/AiProperties`](config/AiProperties.java) | Binds and validates `app.ai.*` settings. |
-| Spring wiring | [`config/AiConfiguration`](config/AiConfiguration.java) | Registers `aiConcurrencySemaphore` and `AiRecommendationCache`; creates `OllamaApi`, `OllamaChatModel`, and `ChatClient` only when `app.ai.enabled=true`. |
+| Spring wiring | [`config/AiConfiguration`](config/AiConfiguration.java) | Registers `aiConcurrencySemaphore` and `AiRecommendationCache`; creates `OllamaApi`, `OllamaChatModel` (with `RetryPolicy.withMaxRetries(0)`), and `ChatClient` only when `app.ai.enabled=true`. |
 | In-memory cache | [`config/AiRecommendationCache`](config/AiRecommendationCache.java) | Thread-safe bounded LRU + TTL cache keyed by `(userId, taskName, contextKey)` with per-user eviction. |
 | Engine API & impl | [`core/RecommendationEngine`](core/RecommendationEngine.java), [`core/RecommendationEngineImpl`](core/RecommendationEngineImpl.java) | Orchestrates caching, cooldown, concurrency `Semaphore`, virtual-thread timeout, tool-round cap, validation, and `RULES` fallback. |
 | Task contract | [`core/RecommendationTask`](core/RecommendationTask.java), [`core/RecommendationOutcome`](core/RecommendationOutcome.java), [`core/Strategy`](core/Strategy.java) | Typed task interface, outcome record, and `AI` / `RULES` enum. |
@@ -70,6 +70,7 @@ By default (`AI_ENABLED=false`), the backend runs without Ollama. To enable loca
    docker compose --profile ai up -d
    ```
    Compose variables (`OLLAMA_HOST_PORT`, `OLLAMA_CONTAINER_PORT`, `OLLAMA_MEMORY_LIMIT`, `OLLAMA_CPU_LIMIT`, `AI_MODEL`) are documented in root `.env.example`. Ollama binds to `127.0.0.1` only.
+   For hosts with an NVIDIA GPU, combine `docker-compose.gpu.yaml` via `COMPOSE_PATH_SEPARATOR=:` and `COMPOSE_FILE=docker-compose.yaml:docker-compose.gpu.yaml` in root `.env`; this attaches the GPU, sets `OLLAMA_KEEP_ALIVE=30m` with an 8 GiB memory limit (`OLLAMA_GPU_MEMORY_LIMIT`), and pre-warms the model into VRAM during `ollama-pull`.
 2. Set `AI_ENABLED=true` in `services/application-api/.env` and start `application-api`.
 
 ## Security & Prompt-Injection Rules

@@ -41,9 +41,9 @@ There are no operating-system push notifications. Calendar reminders can be deli
 
 ## Files
 
-- `api/events.ts`: request types and calls. Uses a 60-second timeout because the first search for a town can be slow.
+- `api/events.ts`: request types and calls (`getNearbyEvents`, `getEventDetails`, `getInterests`, `markInterest`, `unmarkInterest`, `getEventRecommendations`, `RecommendedEvent`, `EventRecommendationsResponse`). Uses a 60-second default timeout (and 120 seconds for `getEventRecommendations` to accommodate cold town fetches plus local AI inference).
 - `format.ts`: date formatting and the https link check.
-- `components/EventCard.tsx`: a list card. The open area and the heart are sibling buttons, since a button inside a button is invalid on web.
+- `components/EventCard.tsx`: a list card with an optional `reason?: string` line for recommended events. The open area and the heart are sibling buttons, since a button inside a button is invalid on web.
 
 ## Tests
 

@@ -29,6 +29,7 @@ flowchart LR
 | Caching | `service/EventsService` | Memory cache, then a per-town database snapshot, then the event source. |
 | Event details | `service/EventDetailsService`, `service/EventDetailsEnrichmentService` | Merge cached list data, user interest and cached on-demand provider details into a presentation-ready DTO. |
 | Marked events | `service/EventInterestService`, [`service/calendar`](service/calendar) | Save an event snapshot and synchronize its calendar entry. |
+| Recommendations | [`recommendation`](recommendation) | Personalized event recommendations, interaction tracking (`event_interactions`), category classification, deterministic rule scorer, and AI tool/task integration. |
 | Settings | [`configurations`](configurations) | `app.events.*` properties, HTTP clients with timeouts, scheduling. |
 
 ## Endpoints
@@ -38,6 +39,7 @@ flowchart LR
 | `GET /api/events/nearby?lat=&lng=` | Events for the town containing the position. `locality` is null when the position is not in any town; `stale` is true when an older cached list is served because the source failed. |
 | `GET /api/events/details?localityKey=&eventKey=` | One merged event (`EventDetailsDto`), whether the signed-in user marked it (`interest` or `null`), the `enrichment` status (`COMPLETE`, `BASIC`, or `UNAVAILABLE`), and `attribution`. For a synchronized saved event, `interest.calendarActivityId` and `interest.calendarStartsAt` identify its exact calendar entry. Both are null when an older saved event has not yet been synchronized. |
 | `GET /api/events/interests` | The user's marked events that have not passed. |
+| `GET /api/events/recommendations?lat=&lng=&from=&until=&limit=` | Personalized upcoming events in the destination town, optionally filtered to `[from, until]` (`YYYY-MM-DD`) and capped by `limit` (`1`–`20`, default `10`). Returns `strategy` (`AI` or `RULES`), `interested` flags for saved destination events, and a short `reason` per item. |
 | `PUT /api/events/interests` | Body `{ localityKey, eventKey }`. Marks an event and synchronizes it to the calendar in the same transaction. |
 | `DELETE /api/events/interests/{eventKey}` | Removes a marked event and its calendar entry in the same transaction. |
 
@@ -78,6 +80,22 @@ Each new or re-marked event is synchronized through `CalendarActivitySync` using
 Event details resolve the calendar entry through the owner-scoped `CalendarActivityLookup` interface. The returned calendar ID and saved start instant are used for a direct link to the activity details modal, where reminder settings live. For an older interest without a calendar entry, the frontend repeats the idempotent mark request to synchronize it before opening Calendar.
 
 Provider event data has a start instant but no end instant. An all-day event ends at the next local midnight in `EVENTS_TIME_ZONE`; a timed event uses `EVENTS_CALENDAR_DEFAULT_TIMED_DURATION` (one hour by default). Long title, description and location text is trimmed to the calendar's field limits before synchronization.
+
+## Event recommendations & interaction history (SCRUM-64)
+
+`GET /api/events/recommendations` personalizes upcoming events for a destination town using the reusable `ai/` engine (`RecommendationEngine`) and deterministic rules (`EventRuleScorer`), without making extra SerpApi searches on already-cached towns.
+
+- **Interaction history (`event_interactions`, Flyway `V57`):**
+  - `SAVED` is recorded in `EventInterestService.mark` only for new saves (idempotent re-marks do not duplicate `SAVED`), and `UNSAVED` is recorded in `EventInterestService.unmark` when an existing row is removed. Both evict the user's `"event-recommendations"` cache after transaction commit.
+  - `VIEWED` is recorded server-side inside `EventDetailsServiceImpl.getDetails` in a separate `REQUIRES_NEW` transaction, deduplicated to at most one row per `(user_id, event_key, UTC day)`, and isolated in `try/catch` so tracking failures never break details lookups.
+- **Categorization & rule scoring (`EventCategoryClassifier`, `EventRuleScorer`):**
+  - Maps EN/RO accented and plain event metadata to `cultural_events.*` preference IDs and a conservative `OUTDOOR` / `INDOOR` / `UNKNOWN` hint.
+  - Ranks candidates by explicit preferences (`+3.0`), normalized active saves (`+2.0`, excluding self-double-counting), normalized past unsaved history (`+1.0`), destination save bonus (`+1.0`), normalized views (`+0.5`, hard-capped at `+1.0` per event), `indoor_outdoor` match (`+0.5`), and 30-day soonness (`0.0`–`0.2`).
+  - Saved destination events are returned as candidates with `interested: true`; saved events from other towns are never returned as candidates and feed category affinity only.
+- **AI tools & validation (`EventRecommendationTools`, `EventRecommendationTask`):**
+  - Tools read `userId` strictly from `ToolContext` and cap payloads for fast local inference (up to 8 saved history items, 5 view categories, and 12 candidates using short `c1`..`cN` aliases).
+  - `EventRecommendationResult` deserializes both `{"items":[...]}` and bare JSON arrays `[...]`, while `EventRecommendationTask.validate(...)` resolves aliases back to canonical event keys, drops unknown/duplicate keys, truncates reasons to 120 chars, and fills any remaining slots from rule ordering.
+  - When AI is disabled (`AI_ENABLED=false`), unreachable, times out, or fails validation, the endpoint falls back cleanly to `strategy: "RULES"`.
 
 ## Reminders
 
@@ -134,5 +152,7 @@ To use live data, set `EVENTS_PROVIDER=serpapi` and `EVENTS_SERP_API_KEY` to you
 | `EventsServiceTest` | Memory cache, database snapshot after a restart, refresh after the TTL, stale fallback, no locality. |
 | `RecordedEventSourceTest` | The recorded responses load and clean up as expected. |
 | `EventsFlowIntegrationTest` | The HTTP flow against a real Postgres (Testcontainers): nearby list, marking, unmarking, sign-in required. Needs Docker; skipped without it. |
+| `EventCategoryClassifierTest`, `EventInteractionRecorderTest`, `EventSignalCaptureHooksTest`, `EventRuleScorerTest`, `EventRecommendationToolsTest`, `EventRecommendationTaskTest`, `EventRecommendationServiceTest`, `EventRecommendationsControllerTest` | Unit tests for event categorization, daily `VIEWED` dedup, `SAVED`/`UNSAVED` capture & cache eviction, rule weights & `+1.0` view cap, short-alias tools, JSON/validation handling, orchestration, and HTTP validation. |
+| `EventsRecommendationIntegrationTest` | Integration test against Testcontainers Postgres (`EVENTS_PROVIDER=recorded`, `AI_ENABLED=false`): `RULES` recommendations, locality scoping, `event_interactions` persistence, and auth/date validation. |
 
 The unit tests need no Docker, and no test makes real SerpApi or Nominatim calls.
