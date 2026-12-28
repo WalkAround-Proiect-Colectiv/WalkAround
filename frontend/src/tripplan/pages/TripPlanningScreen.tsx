@@ -1432,6 +1432,8 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
               destinationCity={destinationCity}
               fromDate={fromDate}
               untilDate={untilDate}
+              checkInDate={checkInDate}
+              nights={nights}
             />
           </>}
         </View>

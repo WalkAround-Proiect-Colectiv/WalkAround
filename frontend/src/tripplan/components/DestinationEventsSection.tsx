@@ -8,17 +8,27 @@ import {
   markInterest,
   unmarkInterest,
   type EventRecommendationsResponse,
-  type RecommendationStrategy,
   type RecommendedEvent,
 } from '../../events/api/events';
 import { searchCities, type CitySuggestion } from '../api/tripPlanning';
-import { formatStrategyLabel, resolveDestinationCoordinates } from '../destinationEventsHelpers';
+import {
+  computeTripEventDateRange,
+  formatStrategyLabel,
+  resolveDestinationCoordinates,
+} from '../destinationEventsHelpers';
 
-export { formatStrategyLabel, resolveDestinationCoordinates };
+export { computeTripEventDateRange, formatStrategyLabel, resolveDestinationCoordinates };
 
 const BLUE = '#0065EB';
 const INK = '#202632';
 const MUTED = '#5f6b7a';
+
+interface FetchState {
+  signature: string;
+  response: EventRecommendationsResponse | null;
+  locationUnavailable: boolean;
+  error: string | null;
+}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Could not load event recommendations. Please try again.';
@@ -29,20 +39,23 @@ export default function DestinationEventsSection({
   destinationCity,
   fromDate,
   untilDate,
+  checkInDate,
+  nights,
 }: {
   active: boolean;
   destinationCity: CitySuggestion;
   fromDate: string;
   untilDate: string;
+  checkInDate?: string;
+  nights?: string;
 }) {
   const router = useRouter();
   const [attempt, setAttempt] = useState(0);
-  const [loadedSignature, setLoadedSignature] = useState<string | null>(null);
-  const [locationUnavailable, setLocationUnavailable] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [response, setResponse] = useState<EventRecommendationsResponse | null>(null);
+  const [fetchState, setFetchState] = useState<FetchState | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const dateRange = computeTripEventDateRange(fromDate, untilDate, checkInDate, nights);
 
   const requestSignature = [
     destinationCity.lookupName,
@@ -51,54 +64,81 @@ export default function DestinationEventsSection({
     destinationCity.longitude ?? '',
     fromDate,
     untilDate,
+    checkInDate ?? '',
+    nights ?? '',
+    dateRange.from ?? '',
+    dateRange.until ?? '',
     attempt,
   ].join('|');
 
-  const loading = active && loadedSignature !== requestSignature && !error;
+  const isCurrent = fetchState?.signature === requestSignature;
+  const loading = active && !isCurrent;
 
   useEffect(() => {
-    if (!active || loadedSignature === requestSignature) {
+    if (!active || fetchState?.signature === requestSignature) {
       return;
     }
 
     let cancelled = false;
-    const hasValidRange = !fromDate || !untilDate || fromDate <= untilDate;
 
     resolveDestinationCoordinates(destinationCity, searchCities)
       .then(async (coords) => {
         if (cancelled) return;
         if (!coords) {
-          setLocationUnavailable(true);
-          setResponse(null);
           setActionError(null);
-          setError(null);
-          setLoadedSignature(requestSignature);
+          setFetchState({
+            signature: requestSignature,
+            response: null,
+            locationUnavailable: true,
+            error: null,
+          });
           return;
         }
         const result = await getEventRecommendations(coords.latitude, coords.longitude, {
-          from: hasValidRange && fromDate ? fromDate : undefined,
-          until: hasValidRange && untilDate ? untilDate : undefined,
+          from: dateRange.from,
+          until: dateRange.until,
           limit: 10,
         });
         if (cancelled) return;
-        setLocationUnavailable(false);
-        setResponse(result);
         setActionError(null);
-        setError(null);
-        setLoadedSignature(requestSignature);
+        setFetchState({
+          signature: requestSignature,
+          response: result,
+          locationUnavailable: false,
+          error: null,
+        });
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(errorMessage(err));
+        setFetchState({
+          signature: requestSignature,
+          response: null,
+          locationUnavailable: false,
+          error: errorMessage(err),
+        });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [active, destinationCity, fromDate, untilDate, requestSignature, loadedSignature]);
+  }, [active, destinationCity, dateRange.from, dateRange.until, requestSignature, fetchState?.signature]);
 
   if (!active) {
     return null;
+  }
+
+  function updateResponseItems(updater: (items: RecommendedEvent[]) => RecommendedEvent[]) {
+    setFetchState((prev) =>
+      prev?.response
+        ? {
+            ...prev,
+            response: {
+              ...prev.response,
+              items: updater(prev.response.items),
+            },
+          }
+        : prev,
+    );
   }
 
   async function handleToggleInterest(item: RecommendedEvent) {
@@ -107,15 +147,10 @@ export default function DestinationEventsSection({
     setBusyKey(item.key);
     setActionError(null);
 
-    setResponse((prev) =>
-      prev
-        ? {
-            ...prev,
-            items: prev.items.map((entry) =>
-              entry.key === item.key ? { ...entry, interested: nextInterested } : entry,
-            ),
-          }
-        : prev,
+    updateResponseItems((items) =>
+      items.map((entry) =>
+        entry.key === item.key ? { ...entry, interested: nextInterested } : entry,
+      ),
     );
 
     try {
@@ -125,15 +160,10 @@ export default function DestinationEventsSection({
         await unmarkInterest(item.key);
       }
     } catch (err) {
-      setResponse((prev) =>
-        prev
-          ? {
-              ...prev,
-              items: prev.items.map((entry) =>
-                entry.key === item.key ? { ...entry, interested: !nextInterested } : entry,
-              ),
-            }
-          : prev,
+      updateResponseItems((items) =>
+        items.map((entry) =>
+          entry.key === item.key ? { ...entry, interested: !nextInterested } : entry,
+        ),
       );
       setActionError(errorMessage(err));
     } finally {
@@ -148,6 +178,11 @@ export default function DestinationEventsSection({
     });
   }
 
+  function handleRetry() {
+    setActionError(null);
+    setAttempt((prev) => prev + 1);
+  }
+
   if (loading) {
     return (
       <View accessibilityLiveRegion="polite" style={styles.status}>
@@ -157,20 +192,17 @@ export default function DestinationEventsSection({
     );
   }
 
-  if (locationUnavailable) {
+  if (fetchState?.locationUnavailable) {
     return <Text style={styles.emptyText}>Location unavailable for this destination.</Text>;
   }
 
-  if (error) {
+  if (fetchState?.error) {
     return (
       <View style={styles.status}>
-        <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>
+        <Text accessibilityRole="alert" style={styles.errorText}>{fetchState.error}</Text>
         <Pressable
           accessibilityRole="button"
-          onPress={() => {
-            setError(null);
-            setAttempt((prev) => prev + 1);
-          }}
+          onPress={handleRetry}
           style={styles.retryButton}
         >
           <Text style={styles.retryText}>Try again</Text>
@@ -179,11 +211,12 @@ export default function DestinationEventsSection({
     );
   }
 
+  const response = fetchState?.response;
   if (!response) {
     return null;
   }
 
-  const hasDateFilter = Boolean(fromDate || untilDate);
+  const hasDateFilter = Boolean(dateRange.from || dateRange.until);
 
   return (
     <View style={styles.container}>
@@ -202,11 +235,20 @@ export default function DestinationEventsSection({
       )}
 
       {response.items.length === 0 ? (
-        <Text style={styles.emptyText}>
-          {hasDateFilter
-            ? 'No upcoming events found for your selected trip dates. Try widening your dates or check nearby places.'
-            : 'No upcoming events found for this destination right now.'}
-        </Text>
+        <View style={styles.status}>
+          <Text style={styles.emptyText}>
+            {hasDateFilter
+              ? 'No upcoming events found for your selected trip dates. Try widening your dates or check nearby places.'
+              : 'No upcoming events found for this destination right now.'}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleRetry}
+            style={styles.retryButton}
+          >
+            <Text style={styles.retryText}>Try again</Text>
+          </Pressable>
+        </View>
       ) : (
         <View style={styles.list}>
           {response.items.map((item) => (

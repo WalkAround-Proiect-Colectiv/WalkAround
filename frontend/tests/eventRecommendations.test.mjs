@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  computeTripEventDateRange,
   formatStrategyLabel,
   resolveDestinationCoordinates,
 } from '../src/tripplan/destinationEventsHelpers.ts';
@@ -78,4 +79,24 @@ test('resolveDestinationCoordinates returns null when lookup finds no coordinate
 test('formatStrategyLabel maps AI and RULES strategies', () => {
   assert.equal(formatStrategyLabel('AI'), 'Personalized');
   assert.equal(formatStrategyLabel('RULES'), 'Based on your preferences');
+});
+
+test('computeTripEventDateRange handles departure window, nights, checkInDate, and invalid ranges', () => {
+  assert.deepEqual(
+    computeTripEventDateRange('2026-12-28', '2026-12-30'),
+    { from: '2026-12-28', until: '2026-12-30' },
+  );
+  assert.deepEqual(
+    computeTripEventDateRange('2026-12-28', '2026-12-29', '2026-12-20', '5'),
+    { from: '2026-12-28', until: '2027-01-02' },
+  );
+  assert.deepEqual(
+    computeTripEventDateRange('', '', '2026-12-30', '4'),
+    { from: '2026-12-30', until: '2027-01-03' },
+  );
+  assert.deepEqual(
+    computeTripEventDateRange('2026-12-30', '2026-12-28'),
+    { from: '2026-12-30', until: undefined },
+  );
+  assert.deepEqual(computeTripEventDateRange('', ''), {});
 });
