@@ -8,11 +8,15 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import services.applicationapi.ai.core.RecommendationEngine;
 import services.applicationapi.events.configurations.EventsProperties;
 import services.applicationapi.events.model.CachedEvent;
 import services.applicationapi.events.model.EventInterest;
 import services.applicationapi.events.model.EventSnapshot;
 import services.applicationapi.events.model.TicketLink;
+import services.applicationapi.events.recommendation.EventInteractionRecorder;
 import services.applicationapi.events.repository.EventInterestRepository;
 import services.applicationapi.events.service.calendar.EventInterestCalendarSync;
 import services.applicationapi.events.service.exceptions.EventNotFoundException;
@@ -32,12 +36,16 @@ import services.applicationapi.user.repository.UserRepository;
 @Service
 public class EventInterestService {
 
+    public static final String EVENT_RECOMMENDATIONS_TASK_NAME = "event-recommendations";
+
     private final EventInterestRepository interests;
     private final UserRepository users;
     private final EventsService eventsService;
     private final EventDetailsEnrichmentService enrichmentService;
     private final EventsProperties properties;
     private final EventInterestCalendarSync calendarSync;
+    private final EventInteractionRecorder interactionRecorder;
+    private final RecommendationEngine recommendationEngine;
     private final Clock clock;
 
     public EventInterestService(
@@ -47,6 +55,8 @@ public class EventInterestService {
             EventDetailsEnrichmentService enrichmentService,
             EventsProperties properties,
             EventInterestCalendarSync calendarSync,
+            EventInteractionRecorder interactionRecorder,
+            RecommendationEngine recommendationEngine,
             Clock eventsClock
     ) {
         this.interests = interests;
@@ -55,6 +65,8 @@ public class EventInterestService {
         this.enrichmentService = enrichmentService;
         this.properties = properties;
         this.calendarSync = calendarSync;
+        this.interactionRecorder = interactionRecorder;
+        this.recommendationEngine = recommendationEngine;
         this.clock = eventsClock;
     }
 
@@ -91,6 +103,9 @@ public class EventInterestService {
         EventInterest interest = new EventInterest(user, eventKey, localityKey, snapshot(localityKey, event, now), now);
         EventInterest saved = interests.save(interest);
         calendarSync.upsert(saved);
+        interactionRecorder.recordSaved(
+                userId, eventKey, localityKey, saved.getTitle(), saved.getDescription(), saved.getVenueName());
+        evictRecommendationsAfterCommit(userId);
         return saved;
     }
 
@@ -99,7 +114,29 @@ public class EventInterestService {
         interests.findByUser_IdAndEventKey(userId, eventKey).ifPresent(interest -> {
             interests.delete(interest);
             calendarSync.remove(interest);
+            interactionRecorder.recordUnsaved(
+                    userId,
+                    eventKey,
+                    interest.getLocalityKey(),
+                    interest.getTitle(),
+                    interest.getDescription(),
+                    interest.getVenueName()
+            );
+            evictRecommendationsAfterCommit(userId);
         });
+    }
+
+    private void evictRecommendationsAfterCommit(UUID userId) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    recommendationEngine.evictUser(userId, EVENT_RECOMMENDATIONS_TASK_NAME);
+                }
+            });
+        } else {
+            recommendationEngine.evictUser(userId, EVENT_RECOMMENDATIONS_TASK_NAME);
+        }
     }
 
     private EventSnapshot snapshot(String localityKey, CachedEvent event, Instant now) {
