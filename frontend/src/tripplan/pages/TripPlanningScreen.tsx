@@ -17,6 +17,7 @@ import AccommodationGuestRatingPicker from '../components/AccommodationGuestRati
 import AccommodationAmenityPicker from '../components/AccommodationAmenityPicker';
 import AccommodationSortOrderPicker from '../components/AccommodationSortOrderPicker';
 import PlaceRecommendationCard from '../components/PlaceRecommendationCard';
+import DestinationEventsSection from '../components/DestinationEventsSection';
 import SafetyInformationCard from '../components/SafetyInformationCard';
 import CountryHotlinesCard from '../components/CountryHotlinesCard';
 import DestinationNewsCard from '../components/DestinationNewsCard';
@@ -406,6 +407,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedPlan, setSavedPlan] = useState<SavedTripPlan | null>(null);
   const [hasSavedBefore, setHasSavedBefore] = useState(false);
+  const [exploreTopic, setExploreTopic] = useState<'places' | 'events'>('places');
   const [placeCategory, setPlaceCategory] = useState<PlaceCategory>(PLACE_CATEGORIES[0].id);
   const [placesByCategory, setPlacesByCategory] = useState<Partial<Record<PlaceCategory, PlaceRecommendationPage>>>({});
   const [placesBusy, setPlacesBusy] = useState(false);
@@ -1353,52 +1355,84 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
           <View style={styles.sectionHeading}>
             <View style={styles.iconBubble}><Compass size={20} color={BLUE} /></View>
             <View style={styles.headingCopy}>
-              <Text style={styles.sectionTitle}>Places to explore</Text>
+              <Text style={styles.sectionTitle}>
+                {exploreTopic === 'places' ? 'Places to explore' : 'Events to participate'}
+              </Text>
               <Text style={styles.helper}>{destinationCity
                 ? `Ideas around ${destinationCity.name}, ${destinationCity.country}`
                 : 'Choose a destination city to see recommendations'}</Text>
             </View>
           </View>
           {destinationCity && <>
-            <View style={styles.placeCategories}>
-              {PLACE_CATEGORIES.map((category) => <Pressable key={category.id} accessibilityRole="tab"
-                accessibilityState={{ selected: placeCategory === category.id, disabled: placesBusy }}
-                disabled={placesBusy} onPress={() => selectPlaceCategory(category.id)}
-                style={[styles.placeCategory, placeCategory === category.id && styles.placeCategorySelected]}>
-                <Text style={[styles.placeCategoryText, placeCategory === category.id && styles.placeCategoryTextSelected]}>{category.label}</Text>
-              </Pressable>)}
+            <View accessibilityRole="tablist" style={styles.placeCategories}>
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityState={{ selected: exploreTopic === 'places' }}
+                onPress={() => setExploreTopic('places')}
+                style={[styles.placeCategory, exploreTopic === 'places' && styles.placeCategorySelected]}
+              >
+                <Text style={[styles.placeCategoryText, exploreTopic === 'places' && styles.placeCategoryTextSelected]}>
+                  Places to explore
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityState={{ selected: exploreTopic === 'events' }}
+                onPress={() => setExploreTopic('events')}
+                style={[styles.placeCategory, exploreTopic === 'events' && styles.placeCategorySelected]}
+              >
+                <Text style={[styles.placeCategoryText, exploreTopic === 'events' && styles.placeCategoryTextSelected]}>
+                  Events to participate
+                </Text>
+              </Pressable>
             </View>
-            {!placesBusy && !placesError && !placesByCategory[placeCategory] &&
-              <Pressable accessibilityRole="button" onPress={() => { void loadPlaces(destinationCity, placeCategory); }}
-                style={styles.placeLoadMore}>
-                <Search size={17} color={BLUE} />
-                <Text style={styles.placeLoadMoreText}>Find {PLACE_CATEGORIES.find((item) => item.id === placeCategory)?.label.toLowerCase()}</Text>
-              </Pressable>}
-            {placesBusy && loadingPlacePage === 0 && <View accessibilityLiveRegion="polite" style={styles.placeStatus}>
-              <ActivityIndicator color={BLUE} />
-              <Text style={styles.helper}>Finding places around {destinationCity.name}…</Text>
-            </View>}
-            {placesError && <View style={styles.placeStatus}>
-              <Text accessibilityRole="alert" style={styles.errorText}>{placesError}</Text>
-              <Pressable accessibilityRole="button" onPress={() => loadPlaces(
-                destinationCity, placeCategory, placesByCategory[placeCategory]?.nextPage ?? 0)}
-                style={styles.placeRetry}><Text style={styles.placeRetryText}>Try again</Text></Pressable>
-            </View>}
-            {!placesBusy && !placesError && placesByCategory[placeCategory]?.items.length === 0 &&
-              <Text style={styles.emptyText}>No places found for this category. Try another destination.</Text>}
-            {placesByCategory[placeCategory]?.items.map((place, index) => <PlaceRecommendationCard
-              key={`${place.name}-${place.mapsUrl}-${index}`} place={place} />)}
-            {placesByCategory[placeCategory]?.nextPage != null && !placesError &&
-              <Pressable accessibilityRole="button" disabled={placesBusy}
-                onPress={() => {
-                  const nextPage = placesByCategory[placeCategory]?.nextPage;
-                  if (nextPage != null) loadPlaces(destinationCity, placeCategory, nextPage);
-                }}
-                style={[styles.placeLoadMore, placesBusy && styles.disabled]}>
-                {placesBusy ? <ActivityIndicator color={BLUE} size="small" /> : <ArrowRight size={17} color={BLUE} />}
-                <Text style={styles.placeLoadMoreText}>{placesBusy ? 'Loading more places…' : 'Load more places'}</Text>
-              </Pressable>}
-            <Text style={styles.helper}>Recommendations can include nearby places. Check opening times and details before visiting.</Text>
+            {exploreTopic === 'places' && <>
+              <View style={styles.placeCategories}>
+                {PLACE_CATEGORIES.map((category) => <Pressable key={category.id} accessibilityRole="tab"
+                  accessibilityState={{ selected: placeCategory === category.id, disabled: placesBusy }}
+                  disabled={placesBusy} onPress={() => selectPlaceCategory(category.id)}
+                  style={[styles.placeCategory, placeCategory === category.id && styles.placeCategorySelected]}>
+                  <Text style={[styles.placeCategoryText, placeCategory === category.id && styles.placeCategoryTextSelected]}>{category.label}</Text>
+                </Pressable>)}
+              </View>
+              {!placesBusy && !placesError && !placesByCategory[placeCategory] &&
+                <Pressable accessibilityRole="button" onPress={() => { void loadPlaces(destinationCity, placeCategory); }}
+                  style={styles.placeLoadMore}>
+                  <Search size={17} color={BLUE} />
+                  <Text style={styles.placeLoadMoreText}>Find {PLACE_CATEGORIES.find((item) => item.id === placeCategory)?.label.toLowerCase()}</Text>
+                </Pressable>}
+              {placesBusy && loadingPlacePage === 0 && <View accessibilityLiveRegion="polite" style={styles.placeStatus}>
+                <ActivityIndicator color={BLUE} />
+                <Text style={styles.helper}>Finding places around {destinationCity.name}…</Text>
+              </View>}
+              {placesError && <View style={styles.placeStatus}>
+                <Text accessibilityRole="alert" style={styles.errorText}>{placesError}</Text>
+                <Pressable accessibilityRole="button" onPress={() => loadPlaces(
+                  destinationCity, placeCategory, placesByCategory[placeCategory]?.nextPage ?? 0)}
+                  style={styles.placeRetry}><Text style={styles.placeRetryText}>Try again</Text></Pressable>
+              </View>}
+              {!placesBusy && !placesError && placesByCategory[placeCategory]?.items.length === 0 &&
+                <Text style={styles.emptyText}>No places found for this category. Try another destination.</Text>}
+              {placesByCategory[placeCategory]?.items.map((place, index) => <PlaceRecommendationCard
+                key={`${place.name}-${place.mapsUrl}-${index}`} place={place} />)}
+              {placesByCategory[placeCategory]?.nextPage != null && !placesError &&
+                <Pressable accessibilityRole="button" disabled={placesBusy}
+                  onPress={() => {
+                    const nextPage = placesByCategory[placeCategory]?.nextPage;
+                    if (nextPage != null) loadPlaces(destinationCity, placeCategory, nextPage);
+                  }}
+                  style={[styles.placeLoadMore, placesBusy && styles.disabled]}>
+                  {placesBusy ? <ActivityIndicator color={BLUE} size="small" /> : <ArrowRight size={17} color={BLUE} />}
+                  <Text style={styles.placeLoadMoreText}>{placesBusy ? 'Loading more places…' : 'Load more places'}</Text>
+                </Pressable>}
+              <Text style={styles.helper}>Recommendations can include nearby places. Check opening times and details before visiting.</Text>
+            </>}
+            <DestinationEventsSection
+              active={exploreTopic === 'events'}
+              destinationCity={destinationCity}
+              fromDate={fromDate}
+              untilDate={untilDate}
+            />
           </>}
         </View>
 
