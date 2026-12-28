@@ -12,6 +12,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.retry.RetryPolicy;
+import org.springframework.core.retry.RetryTemplate;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
@@ -52,6 +54,7 @@ public class AiConfiguration {
     OllamaChatModel aiChatModel(OllamaApi aiOllamaApi, AiProperties properties) {
         return OllamaChatModel.builder()
                 .ollamaApi(aiOllamaApi)
+                .retryTemplate(new RetryTemplate(RetryPolicy.withMaxRetries(0)))
                 .options(OllamaChatOptions.builder()
                         .model(properties.model())
                         .temperature(properties.temperature())

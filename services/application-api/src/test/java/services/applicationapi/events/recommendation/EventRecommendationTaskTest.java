@@ -11,6 +11,7 @@ import services.applicationapi.events.model.CachedEvent;
 import services.applicationapi.events.recommendation.EventCategoryClassifier.IndoorOutdoorHint;
 import services.applicationapi.events.recommendation.EventRecommendationResult.RecommendedItem;
 import services.applicationapi.events.recommendation.EventRuleScorer.ScoredCandidate;
+import tools.jackson.databind.ObjectMapper;
 
 class EventRecommendationTaskTest {
 
@@ -50,9 +51,9 @@ class EventRecommendationTaskTest {
 
         EventRecommendationResult raw = new EventRecommendationResult(List.of(
                 new RecommendedItem("invented-key", "Fake"),
-                new RecommendedItem("k2", "   "),
+                new RecommendedItem("c2", "   "),
                 new RecommendedItem("k2", "Duplicate should be dropped"),
-                new RecommendedItem("k3", "A".repeat(150))
+                new RecommendedItem("c3", "A".repeat(150))
         ));
 
         EventRecommendationResult validated = task.validate(raw, context);
@@ -80,6 +81,23 @@ class EventRecommendationTaskTest {
                 new RecommendedItem("k1", "Rule reason 1"),
                 new RecommendedItem("k2", "Rule reason 2")
         );
+    }
+
+    @Test
+    void deserializesBothObjectWrapperAndBareJsonArray() {
+        ObjectMapper mapper = new ObjectMapper();
+
+        EventRecommendationResult fromObject = mapper.readValue(
+                "{\"items\":[{\"eventKey\":\"c1\",\"reason\":\"Jazz night\"}]}",
+                EventRecommendationResult.class
+        );
+        assertThat(fromObject.items()).containsExactly(new RecommendedItem("c1", "Jazz night"));
+
+        EventRecommendationResult fromArray = mapper.readValue(
+                "[{\"eventKey\":\"c2\",\"reason\":\"Food festival\"}]",
+                EventRecommendationResult.class
+        );
+        assertThat(fromArray.items()).containsExactly(new RecommendedItem("c2", "Food festival"));
     }
 
     private static ScoredCandidate candidate(String key, String ruleReason) {

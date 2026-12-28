@@ -81,7 +81,7 @@ public class EventRecommendationTask
             return new EventRecommendationResult(List.of());
         }
 
-        Map<String, ScoredCandidate> candidatesByKey = context.candidatesByKey();
+        Map<String, ScoredCandidate> candidatesByKeyOrAlias = context.candidatesByKeyOrAlias();
         List<RecommendedItem> validated = new ArrayList<>(targetCount);
         Set<String> seenKeys = new LinkedHashSet<>();
 
@@ -93,12 +93,16 @@ public class EventRecommendationTask
                 if (item == null || item.eventKey() == null) {
                     continue;
                 }
-                ScoredCandidate candidate = candidatesByKey.get(item.eventKey());
-                if (candidate == null || !seenKeys.add(item.eventKey())) {
+                ScoredCandidate candidate = candidatesByKeyOrAlias.get(item.eventKey().trim());
+                if (candidate == null) {
+                    continue;
+                }
+                String canonicalKey = candidate.event().key();
+                if (!seenKeys.add(canonicalKey)) {
                     continue;
                 }
                 String reason = sanitizeReason(item.reason(), candidate.ruleReason());
-                validated.add(new RecommendedItem(item.eventKey(), reason));
+                validated.add(new RecommendedItem(canonicalKey, reason));
             }
         }
 

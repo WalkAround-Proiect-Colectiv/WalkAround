@@ -83,7 +83,7 @@ class EventRecommendationToolsTest {
         assertThat(history).hasSize(3);
         assertThat(history.get(0).status()).isEqualTo("CURRENT");
         assertThat(history.get(0).inDestination()).isTrue();
-        assertThat(history.get(0).title()).hasSize(120).doesNotContain("\n");
+        assertThat(history.get(0).title()).hasSize(70).doesNotContain("\n");
         assertThat(history.get(0).categories()).containsExactly("cultural_events.concerts");
 
         assertThat(history.get(1).status()).isEqualTo("CURRENT");
@@ -158,9 +158,9 @@ class EventRecommendationToolsTest {
 
         assertThat(candidates).hasSize(1);
         SanitizedCandidate candidate = candidates.get(0);
-        assertThat(candidate.eventKey()).isEqualTo("cand-1");
-        assertThat(candidate.title()).hasSize(120).doesNotContain("\n").doesNotContain("\t");
-        assertThat(candidate.venueName()).hasSize(80).doesNotContain("\n");
+        assertThat(candidate.eventKey()).isEqualTo("c1");
+        assertThat(candidate.title()).hasSize(70).doesNotContain("\n").doesNotContain("\t");
+        assertThat(candidate.venueName()).hasSize(40).doesNotContain("\n");
         assertThat(candidate.date()).isEqualTo("2026-12-28");
         assertThat(candidate.categories()).containsExactly("cultural_events.concerts");
         assertThat(candidate.indoorOutdoorHint()).isEqualTo("INDOOR");

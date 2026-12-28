@@ -26,10 +26,11 @@ import services.applicationapi.events.recommendation.EventRuleScorer.ScoredCandi
  */
 public class EventRecommendationTools implements AiToolProvider {
 
-    private static final int MAX_SAVED_HISTORY_ITEMS = 25;
-    private static final int MAX_VIEW_CATEGORIES = 10;
-    private static final int MAX_TITLE_LENGTH = 120;
-    private static final int MAX_VENUE_LENGTH = 80;
+    private static final int MAX_SAVED_HISTORY_ITEMS = 8;
+    private static final int MAX_VIEW_CATEGORIES = 5;
+    private static final int MAX_TOOL_CANDIDATES = 12;
+    private static final int MAX_TITLE_LENGTH = 70;
+    private static final int MAX_VENUE_LENGTH = 40;
 
     public record SavedEventHistoryItem(
             String title,
@@ -194,21 +195,23 @@ public class EventRecommendationTools implements AiToolProvider {
     )
     public List<SanitizedCandidate> getCandidateEvents(ToolContext toolContext) {
         AiToolProvider.requireUserId(toolContext);
-        return candidates.stream()
-                .map(candidate -> {
-                    CachedEvent event = candidate.event();
-                    return new SanitizedCandidate(
-                            event.key(),
-                            sanitize(event.title(), MAX_TITLE_LENGTH),
-                            formatDate(event.startsAt()),
-                            sanitize(resolveVenueName(event), MAX_VENUE_LENGTH),
-                            List.copyOf(candidate.categories()),
-                            candidate.indoorOutdoorHint().name(),
-                            candidate.alreadySaved(),
-                            roundTwoDecimals(candidate.ruleScore())
-                    );
-                })
-                .toList();
+        int limit = Math.min(MAX_TOOL_CANDIDATES, candidates.size());
+        List<SanitizedCandidate> result = new ArrayList<>(limit);
+        for (int i = 0; i < limit; i++) {
+            ScoredCandidate candidate = candidates.get(i);
+            CachedEvent event = candidate.event();
+            result.add(new SanitizedCandidate(
+                    EventRecommendationContext.aliasForIndex(i),
+                    sanitize(event.title(), MAX_TITLE_LENGTH),
+                    formatDate(event.startsAt()),
+                    sanitize(resolveVenueName(event), MAX_VENUE_LENGTH),
+                    List.copyOf(candidate.categories()),
+                    candidate.indoorOutdoorHint().name(),
+                    candidate.alreadySaved(),
+                    roundTwoDecimals(candidate.ruleScore())
+            ));
+        }
+        return List.copyOf(result);
     }
 
     private String formatDate(Instant startsAt) {

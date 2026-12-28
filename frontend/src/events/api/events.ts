@@ -131,12 +131,13 @@ export class EventsApiError extends Error {
 
 // The first request for a town can wait on two provider searches, so allow more than the sign-in timeout.
 const TIMEOUT_MS = 60_000;
+const RECOMMENDATIONS_TIMEOUT_MS = 120_000;
 
-async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function send<T>(path: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<T> {
   if (!environment.apiBaseUrl) throw new Error('Events are not configured yet.');
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await authenticatedFetch(`${environment.apiBaseUrl}${path}`, { ...init, signal: controller.signal });
     if (response.status === 401) {
@@ -180,7 +181,11 @@ export function getEventRecommendations(
   if (options.from) query.set('from', options.from);
   if (options.until) query.set('until', options.until);
   if (options.limit !== undefined) query.set('limit', String(options.limit));
-  return send<EventRecommendationsResponse>(`/api/events/recommendations?${query}`);
+  return send<EventRecommendationsResponse>(
+    `/api/events/recommendations?${query}`,
+    {},
+    RECOMMENDATIONS_TIMEOUT_MS,
+  );
 }
 
 export function getEventDetails(localityKey: string, eventKey: string) {
