@@ -6,6 +6,19 @@ spring:
   application:
     name: application-api
 
+  ai:
+    model:
+      chat: none
+      embedding: none
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      init:
+        pull-model-strategy: never
+      chat:
+        options:
+          model: ${AI_MODEL:qwen2.5:3b}
+          temperature: ${AI_TEMPERATURE:0.0}
+
   datasource:
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME}
@@ -266,6 +279,17 @@ app:
     weather-forecast-days: ${WEATHER_FORECAST_DAYS:14}
     open-meteo-archive-base-url: ${OPEN_METEO_ARCHIVE_BASE_URL:https://archive-api.open-meteo.com}
     weather-history-years: ${WEATHER_HISTORY_YEARS:3}
+  ai:
+    enabled: ${AI_ENABLED:false}
+    base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+    model: ${AI_MODEL:qwen2.5:3b}
+    temperature: ${AI_TEMPERATURE:0.0}
+    timeout: ${AI_TIMEOUT:PT20S}
+    max-concurrency: ${AI_MAX_CONCURRENCY:2}
+    max-tool-rounds: ${AI_MAX_TOOL_ROUNDS:4}
+    cache-ttl: ${AI_CACHE_TTL:PT1H}
+    cache-max-entries: ${AI_CACHE_MAX_ENTRIES:1000}
+    max-candidates: ${AI_MAX_CANDIDATES:20}
 
 recommendation:
   default-radius-meters: ${RECOMMENDATION_DEFAULT_RADIUS_METERS:2000}
