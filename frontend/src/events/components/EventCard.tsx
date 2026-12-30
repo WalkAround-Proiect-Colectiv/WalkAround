@@ -1,6 +1,8 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Bell, CalendarDays, Heart, MapPin } from 'lucide-react-native';
 import { formatEventDate, isSafeLink } from '../format';
+import { Text } from '../../theme/typography';
+import { colors, MIN_TOUCH, radii, rooms, shadows } from '../../theme/tokens';
 
 export type EventCardItem = {
   key: string;
@@ -13,10 +15,6 @@ export type EventCardItem = {
   interested: boolean;
   remindBeforeMinutes: number | null;
 };
-
-const BLUE = '#0065EB';
-const INK = '#202632';
-const MUTED = '#5f6b7a';
 
 export default function EventCard({ event, busy, onOpen, onToggleInterest }: {
   event: EventCardItem;
@@ -32,21 +30,22 @@ export default function EventCard({ event, busy, onOpen, onToggleInterest }: {
                  style={({ pressed }) => [styles.open, pressed && styles.pressed]}>
         {isSafeLink(event.thumbnailUrl)
           ? <Image source={{ uri: event.thumbnailUrl }} style={styles.thumb} accessibilityIgnoresInvertColors />
-          : <View style={[styles.thumb, styles.thumbEmpty]}><CalendarDays size={22} color={BLUE} /></View>}
+          : <View style={[styles.thumb, styles.thumbEmpty]}><CalendarDays size={26} color={rooms.explore.stamp} /></View>}
         <View style={styles.body}>
           <Text style={styles.title} numberOfLines={2}>{event.title}</Text>
-          <Text style={styles.meta}>{formatEventDate(event.startsAt, event.allDay)}</Text>
-          {place && <View style={styles.row}><MapPin size={13} color={MUTED} /><Text style={styles.meta} numberOfLines={1}>{place}</Text></View>}
+          <Text style={styles.date}>{formatEventDate(event.startsAt, event.allDay)}</Text>
+          {place && <View style={styles.row}><MapPin size={14} color={colors.ink2} /><Text style={styles.meta} numberOfLines={1}>{place}</Text></View>}
           {event.remindBeforeMinutes !== null && (
-            <View style={styles.row}><Bell size={13} color={BLUE} /><Text style={styles.reminder}>Reminder on</Text></View>
+            <View style={styles.row}><Bell size={14} color={colors.primary} /><Text style={styles.reminder}>Reminder on</Text></View>
           )}
         </View>
       </Pressable>
       <Pressable accessibilityRole="button" disabled={busy}
                  accessibilityLabel={event.interested ? `Remove ${event.title} from interested` : `Mark ${event.title} as interested`}
                  accessibilityState={{ selected: event.interested, busy }}
-                 onPress={onToggleInterest} hitSlop={8} style={[styles.heart, busy && styles.pressed]}>
-        <Heart size={22} color={event.interested ? '#e0245e' : '#9aa3ae'} fill={event.interested ? '#e0245e' : 'transparent'} />
+                 onPress={onToggleInterest} hitSlop={8}
+                 style={[styles.heart, event.interested && styles.heartOn, busy && styles.pressed]}>
+        <Heart size={22} color={event.interested ? colors.routeStrong : colors.ink2} fill={event.interested ? colors.routeStrong : 'transparent'} />
       </Pressable>
     </View>
   );
@@ -54,17 +53,22 @@ export default function EventCard({ event, busy, onOpen, onToggleInterest }: {
 
 const styles = StyleSheet.create({
   card: {
-    flexDirection: 'row', gap: 12, padding: 12, borderRadius: 16, backgroundColor: '#fff',
-    borderWidth: 1, borderColor: '#e3e8ef', alignItems: 'center',
+    flexDirection: 'row', gap: 10, padding: 12, borderRadius: radii.card, borderCurve: 'continuous',
+    backgroundColor: colors.surface, alignItems: 'center', boxShadow: shadows.s1,
   },
-  open: { flex: 1, flexDirection: 'row', gap: 12, alignItems: 'center' },
+  open: { flex: 1, flexDirection: 'row', gap: 14, alignItems: 'center', minWidth: 0 },
   pressed: { opacity: 0.6 },
-  thumb: { width: 64, height: 64, borderRadius: 12, backgroundColor: '#eef4ff' },
+  thumb: { width: 84, height: 84, borderRadius: radii.photo, borderCurve: 'continuous', backgroundColor: colors.tint1 },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, gap: 3 },
-  title: { color: INK, fontSize: 15, fontWeight: '700' },
-  meta: { color: MUTED, fontSize: 13, flexShrink: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  reminder: { color: BLUE, fontSize: 12, fontWeight: '600' },
-  heart: { padding: 6 },
+  body: { flex: 1, gap: 4, minWidth: 0 },
+  title: { color: colors.ink, fontSize: 16, lineHeight: 21, fontWeight: '700' },
+  date: { color: colors.primary, fontSize: 13.5, fontWeight: '700' },
+  meta: { color: colors.ink2, fontSize: 13.5, flexShrink: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  reminder: { color: colors.primary, fontSize: 12.5, fontWeight: '700' },
+  heart: {
+    width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.surface2,
+  },
+  heartOn: { backgroundColor: colors.routeSoft },
 });

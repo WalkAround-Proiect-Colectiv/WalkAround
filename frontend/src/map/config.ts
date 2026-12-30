@@ -1,5 +1,7 @@
 export const MAP_STYLE_URL = process.env.EXPO_PUBLIC_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/liberty';
 export const MIN_ZOOM = 4;
+export const TILT_PITCH = 62;
+export const MAX_PITCH = 75;
 export const MAX_ZOOM = 18;
 export const ROMANIA_BOUNDS: [[number, number], [number, number]] = [[19.5, 43.4], [30, 48.5]];
 export const POI_HIT_RADIUS_METERS = 15;

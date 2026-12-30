@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { ExternalLink, MapPin, Star } from 'lucide-react-native';
 import type { PlaceRecommendation } from '../api/tripPlanning';
+import { colors, radii, shadows } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
-const BLUE = '#0065EB';
-const INK = '#202632';
+const BLUE = colors.primary;
+const INK = colors.ink;
 
 function safeHttpsUrl(value: string | null): string | null {
   if (!value) return null;
@@ -51,7 +53,7 @@ export default function PlaceRecommendationCard({ place }: { place: PlaceRecomme
       </View>
 
       {place.rating != null && <View style={styles.ratingRow}>
-        <Star size={16} color="#E9A51B" fill="#E9A51B" />
+        <Star size={16} color={colors.warnInk} fill={colors.tint4} />
         <Text style={styles.rating}>{Number(place.rating).toFixed(1)}</Text>
         {place.reviews != null && <Text style={styles.muted}>({place.reviews.toLocaleString()} reviews)</Text>}
       </View>}
@@ -61,9 +63,9 @@ export default function PlaceRecommendationCard({ place }: { place: PlaceRecomme
       <View style={styles.actions}>
         {safeMapsUrl && <Pressable accessibilityRole="link" accessibilityLabel={`View ${place.name} on Google Maps`}
           onPress={() => openLink(safeMapsUrl)} style={styles.mapButton}>
-          <MapPin size={16} color="#fff" />
+          <MapPin size={16} color={colors.onPrimary} />
           <Text style={styles.mapButtonText}>View on map</Text>
-          <ExternalLink size={14} color="#fff" />
+          <ExternalLink size={14} color={colors.onPrimary} />
         </Pressable>}
         {websiteUrl && <Pressable accessibilityRole="link" accessibilityLabel={`Visit ${place.name} website`}
           onPress={() => openLink(websiteUrl)} style={styles.websiteButton}>
@@ -77,23 +79,23 @@ export default function PlaceRecommendationCard({ place }: { place: PlaceRecomme
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#E3EAF2', borderRadius: 20, overflow: 'hidden' },
-  image: { width: '100%', height: 168, backgroundColor: '#EAF3FF' },
-  content: { padding: 16, gap: 11 },
+  card: { backgroundColor: colors.surface, borderRadius: radii.card, borderCurve: 'continuous', overflow: 'hidden', boxShadow: shadows.s1 },
+  image: { width: '100%', height: 168, backgroundColor: colors.tint3 },
+  content: { padding: 20, gap: 12 },
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  icon: { width: 38, height: 38, borderRadius: 13, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 42, height: 42, borderRadius: 15, borderCurve: 'continuous', backgroundColor: colors.tint1, alignItems: 'center', justifyContent: 'center' },
   headingText: { flex: 1, gap: 3 },
-  category: { color: '#23012C', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
+  category: { color: colors.ink, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
   name: { color: INK, fontSize: 18, lineHeight: 23, fontWeight: '800' },
   ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   rating: { color: INK, fontSize: 14, fontWeight: '800' },
-  muted: { color: '#7A8595', fontSize: 12 },
-  address: { color: '#566276', fontSize: 13, lineHeight: 19 },
-  description: { color: '#455267', fontSize: 13, lineHeight: 20 },
+  muted: { color: colors.ink3, fontSize: 12.5 },
+  address: { color: colors.ink2, fontSize: 13, lineHeight: 19 },
+  description: { color: colors.ink2, fontSize: 13, lineHeight: 20 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 3 },
-  mapButton: { minHeight: 42, borderRadius: 12, backgroundColor: BLUE, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12 },
-  mapButtonText: { color: '#fff', fontSize: 13, fontWeight: '800' },
-  websiteButton: { minHeight: 42, borderRadius: 12, borderWidth: 1, borderColor: '#B5D1FA', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12 },
+  mapButton: { minHeight: 44, borderRadius: radii.pill, backgroundColor: BLUE, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 16 },
+  mapButtonText: { color: colors.onPrimary, fontSize: 13, fontWeight: '800' },
+  websiteButton: { minHeight: 44, borderRadius: radii.pill, borderWidth: 1.5, borderColor: colors.lineStrong, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 16 },
   websiteButtonText: { color: BLUE, fontSize: 13, fontWeight: '800' },
-  error: { color: '#C51B2D', fontSize: 12 },
+  error: { color: colors.danger, fontSize: 12.5 },
 });

@@ -21,6 +21,8 @@ const MAP_IMAGES = {
   'event-pin': EVENT_PIN_IMAGE,
 };
 
+const TILT_PITCH_NATIVE = 50;
+
 export default function MapCanvas({
   ref,
   style,
@@ -43,12 +45,18 @@ export default function MapCanvas({
   onPoiSelect,
   onPress,
   onCoordinateSelect,
+  tilt3d = false,
 }: MapCanvasProps) {
   const filteredStyle = useMemo(() => filterPoiStyle(style, poiFilter), [style, poiFilter]);
   const camera = useRef<CameraRef>(null);
   const nativeMap = useRef<MapRef>(null);
   const currentZoom = useRef(PLACES[0].zoom);
   const center = useRef(PLACES[0].center);
+  const firstTilt = useRef(true);
+  useEffect(() => {
+    if (firstTilt.current) { firstTilt.current = false; return; }
+    camera.current?.easeTo({ center: center.current, pitch: tilt3d ? TILT_PITCH_NATIVE : 0, duration: 700 });
+  }, [tilt3d]);
     useImperativeHandle(
         ref,
         () => ({
@@ -138,11 +146,11 @@ export default function MapCanvas({
       ref={nativeMap}
       mapStyle={filteredStyle}
       style={{ flex: 1 }}
-      touchPitch={false}
+      touchPitch={tilt3d}
       doubleTapZoom={false}
       attribution
       logo={false}
-      tintColor="#0065EB"
+      tintColor="#0A656B"
       attributionPosition={{ bottom: 8, right: 8 }}
       onDidFinishLoadingMap={onReady}
       onDidFailLoadingMap={onError}
@@ -305,7 +313,7 @@ export default function MapCanvas({
             id="route-layer"
             type="line"
             style={{
-              lineColor: '#a855f7',
+              lineColor: '#E8338F',
               lineWidth: 6,
               lineCap: 'round',
               lineJoin: 'round',
@@ -325,11 +333,11 @@ export default function MapCanvas({
                 'match',
                 ['get', 'type'],
                 'start',
-                '#0065EB',
+                '#0A656B',
                 'stop',
-                '#9157a2',
+                '#F2A33A',
                 'end',
-                '#d93838',
+                '#C81E7A',
                 '#000',
               ],
               circleRadius: ['match', ['get', 'type'], 'stop', 5, 7],
@@ -363,7 +371,7 @@ export default function MapCanvas({
       {policePinsData && (
         <GeoJSONSource id="nearby-police-source" data={policePinsData}>
           <Layer id="nearby-police-layer" type="circle" style={{
-            circleRadius: 9, circleColor: '#0065EB', circleStrokeWidth: 3, circleStrokeColor: '#ffffff',
+            circleRadius: 9, circleColor: '#0F5E7A', circleStrokeWidth: 3, circleStrokeColor: '#ffffff',
           }} />
         </GeoJSONSource>
       )}
@@ -388,7 +396,7 @@ export default function MapCanvas({
             type="circle"
             style={{
               circleRadius: accuracyRadius,
-              circleColor: '#0065EB',
+              circleColor: '#0A656B',
               circleOpacity: 0.18,
             }}
           />
@@ -398,7 +406,7 @@ export default function MapCanvas({
             type="circle"
             style={{
               circleRadius: 8,
-              circleColor: '#0065EB',
+              circleColor: '#0A656B',
               circleStrokeColor: '#FFFFFF',
               circleStrokeWidth: 3,
             }}
@@ -415,13 +423,10 @@ export default function MapCanvas({
                 width: 26,
                 height: 26,
                 borderRadius: 13,
-                backgroundColor: '#0065EB',
+                backgroundColor: '#C81E7A',
                 borderWidth: 3,
                 borderColor: '#FFFFFF',
-                shadowColor: '#000000',
-                shadowOpacity: 0.35,
-                shadowRadius: 3,
-                shadowOffset: { width: 0, height: 2 },
+                boxShadow: '0 2px 4px rgba(0, 0, 0, 0.35)',
               }}
             />
             <View
@@ -430,7 +435,7 @@ export default function MapCanvas({
                 bottom: 5,
                 width: 12,
                 height: 12,
-                backgroundColor: '#0065EB',
+                backgroundColor: '#C81E7A',
                 borderBottomLeftRadius: 2,
                 borderBottomRightRadius: 2,
                 transform: [{ rotate: '45deg' }],

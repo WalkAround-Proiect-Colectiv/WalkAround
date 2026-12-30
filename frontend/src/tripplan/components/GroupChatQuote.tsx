@@ -1,5 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { GroupChatReply } from '../api/chatReplies';
+import { colors } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
 export default function GroupChatQuote({ reply }: { reply?: GroupChatReply | null }) {
   if (!reply) return null;
@@ -10,8 +12,8 @@ export default function GroupChatQuote({ reply }: { reply?: GroupChatReply | nul
 }
 
 const styles = StyleSheet.create({
-  quote: { borderLeftWidth: 3, borderLeftColor: '#0065EB', backgroundColor: '#EEF3FA',
-    borderRadius: 4, paddingHorizontal: 10, paddingVertical: 8, gap: 3, minWidth: 0, flexShrink: 1 },
-  sender: { color: '#0053C5', fontSize: 12, fontWeight: '700' },
-  preview: { color: '#46566D', fontSize: 13, lineHeight: 18 },
+  quote: { borderLeftWidth: 3, borderLeftColor: colors.route, backgroundColor: colors.surface2,
+    borderRadius: 12, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 8, gap: 3, minWidth: 0, flexShrink: 1 },
+  sender: { color: colors.routeStrong, fontSize: 12, fontWeight: '700' },
+  preview: { color: colors.ink2, fontSize: 13, lineHeight: 18 },
 });

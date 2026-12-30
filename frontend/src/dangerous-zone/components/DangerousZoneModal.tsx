@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { Modal, View, Text, TextInput, Pressable, StyleSheet, Switch, ActivityIndicator } from 'react-native';
+import { Modal, View, Pressable, StyleSheet, Switch, ActivityIndicator, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DangerousZoneCategory, CATEGORY_LABELS } from '../dangerousZone.types';
 import { reportDangerousZone } from '../api/dangerousZoneApi';
 import { X } from 'lucide-react-native';
+import { colors, fonts, MIN_TOUCH, radii } from '../../theme/tokens';
+import { Text, TextInput } from '../../theme/typography';
 
 export type DangerousZoneModalProps = {
     visible: boolean;
@@ -21,7 +24,7 @@ export default function DangerousZoneModal({ visible, onClose, currentLat, curre
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
+    const insets = useSafeAreaInsets();
     async function handleSubmit()
     {
         if (!is247)
@@ -67,11 +70,11 @@ export default function DangerousZoneModal({ visible, onClose, currentLat, curre
     return (
         <Modal visible={visible} animationType="slide" transparent>
             <View style={styles.overlay}>
-                <View style={styles.container}>
+                <View style={[styles.container, { paddingBottom: 24 + insets.bottom }]}>
                     <View style={styles.header}>
-                        <Text style={styles.title}>Report Dangerous Zone</Text>
-                        <Pressable onPress={onClose} style={styles.closeButton}>
-                            <X size={22} color="#363d47" />
+                        <Text accessibilityRole="header" style={styles.title}>Report Dangerous Zone</Text>
+                        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeButton}>
+                            <X size={22} color={colors.ink} strokeWidth={2.2} />
                         </Pressable>
                     </View>
 
@@ -101,7 +104,7 @@ export default function DangerousZoneModal({ visible, onClose, currentLat, curre
 
                     <View style={styles.switchRow}>
                         <Text style={styles.label}>Active 24/7?</Text>
-                        <Switch value={is247} onValueChange={setIs247} />
+                        <Switch value={is247} onValueChange={setIs247} trackColor={{ true: colors.primary, false: colors.lineStrong }} thumbColor={colors.white} />
                     </View>
 
                     {!is247 && (
@@ -121,7 +124,7 @@ export default function DangerousZoneModal({ visible, onClose, currentLat, curre
                     {successMessage && <Text style={styles.successText}>{successMessage}</Text>}
                     {!successMessage && (
                         <Pressable style={styles.submitButton} onPress={handleSubmit} disabled={loading}>
-                            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitButtonText}>Submit Report</Text>}
+                            {loading ? <ActivityIndicator color={colors.white} /> : <Text style={styles.submitButtonText}>Submit Report</Text>}
                         </Pressable>
                     )}
                 </View>
@@ -131,24 +134,24 @@ export default function DangerousZoneModal({ visible, onClose, currentLat, curre
 }
 
 const styles = StyleSheet.create({
-    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-    container: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, gap: 16 },
+    overlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
+    container: { backgroundColor: colors.bg, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, borderCurve: 'continuous', padding: 24, gap: 16 } as ViewStyle,
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    title: { fontSize: 18, fontWeight: '700', color: '#17372b' },
-    closeButton: { padding: 4 },
-    label: { fontSize: 14, fontWeight: '600', color: '#52635c' },
+    title: { fontFamily: fonts.display, fontSize: 24, color: colors.ink, flexShrink: 1 },
+    closeButton: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: radii.pill, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+    label: { fontSize: 14, fontWeight: '700', color: colors.ink2 },
     categoriesContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    categoryChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: '#f3f7f5', borderWidth: 1, borderColor: '#dce2e9' },
-    selectedChip: { backgroundColor: '#d93838', borderColor: '#d93838' },
-    chipText: { fontSize: 13, color: '#363d47' },
-    selectedChipText: { color: '#fff', fontWeight: '600' },
-    input: { borderWidth: 1, borderColor: '#dce2e9', borderRadius: 8, padding: 12, minHeight: 60, textAlignVertical: 'top' },
-    switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    categoryChip: { minHeight: MIN_TOUCH, justifyContent: 'center', paddingHorizontal: 16, borderRadius: radii.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+    selectedChip: { backgroundColor: colors.danger, borderColor: colors.danger },
+    chipText: { fontSize: 14, fontWeight: '600', color: colors.ink },
+    selectedChipText: { color: colors.white, fontWeight: '700' },
+    input: { borderWidth: 1, borderColor: colors.line, borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: colors.surface, color: colors.ink, padding: 14, minHeight: 72, fontSize: 15, textAlignVertical: 'top' } as ViewStyle,
+    switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: MIN_TOUCH },
     timeRow: { flexDirection: 'row', gap: 16 },
     timeField: { flex: 1, gap: 4 },
-    timeInput: { borderWidth: 1, borderColor: '#dce2e9', borderRadius: 8, padding: 8 },
-    errorText: { color: '#a32929', fontSize: 13 },
-    successText: { color: '#2b8a3e', fontSize: 15, fontWeight: '600', textAlign: 'center', marginVertical: 8 },
-    submitButton: { backgroundColor: '#d93838', padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 8 },
-    submitButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+    timeInput: { borderWidth: 1, borderColor: colors.line, borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: colors.surface, color: colors.ink, paddingHorizontal: 14, paddingVertical: 12, minHeight: MIN_TOUCH, fontSize: 15 } as ViewStyle,
+    errorText: { color: colors.danger, backgroundColor: colors.dangerBg, padding: 12, borderRadius: radii.small, overflow: 'hidden', fontSize: 13 },
+    successText: { color: colors.safeInk, backgroundColor: colors.safeBg, padding: 12, borderRadius: radii.small, overflow: 'hidden', fontSize: 15, fontWeight: '700', textAlign: 'center', marginVertical: 8 },
+    submitButton: { backgroundColor: colors.danger, minHeight: 54, paddingHorizontal: 24, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+    submitButtonText: { color: colors.white, fontWeight: '700', fontSize: 16 },
 });

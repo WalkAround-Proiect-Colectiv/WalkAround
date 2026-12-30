@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Link2, MessageCircle, Pencil, Plus, RefreshCw, UsersRound } from 'lucide-react-native';
 import { useSession } from '../../login/components/SessionProvider';
 import GroupPicture from '../components/GroupPicture';
@@ -15,8 +14,12 @@ import {
 } from '../api/tripGroups';
 import type { SavedTripPlan } from '../api/tripPlanning';
 import { subscribeToGroupPlanSaves } from '../api/groupPlanNotifications';
+import RoomPage from '../../theme/RoomPage';
+import { Button, useShell } from '../../theme/ui';
+import { colors, MIN_TOUCH, radii, shadows } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
-const BLUE = '#0065EB';
+const BLUE = colors.primary;
 
 function invitationStatus(invite: TripGroupInviteSummary): string {
   if (invite.revokedAt) return 'Revoked';
@@ -28,7 +31,7 @@ function invitationStatus(invite: TripGroupInviteSummary): string {
 export default function TripGroupsScreen() {
   const { session, ready } = useSession();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const { desktop, bottomOffset } = useShell();
   const params = useLocalSearchParams<{ groupId?: string; tab?: string; planId?: string }>();
   const groupId = typeof params.groupId === 'string' ? params.groupId : null;
   const planning = params.tab === 'plan';
@@ -201,107 +204,90 @@ export default function TripGroupsScreen() {
   if (chatting && selected?.id === groupId && !busy) return <GroupChatScreen key={selected.id} group={selected} />;
 
   return <View style={styles.screen}>
-    <ScrollView contentContainerStyle={[styles.content, {
-      paddingTop: Math.max(insets.top, 16), paddingBottom: Math.max(insets.bottom, 24) + 24,
-    }]}>
-      <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel={groupId ? 'Back to your groups' : 'Back to trip planner'}
-          onPress={() => groupId ? router.replace('/trip-groups') : router.push('/trip-plan')}
-          style={styles.back}><ArrowLeft size={21} color="#202632" /></Pressable>
-        <Text style={styles.brand}>WalkAround</Text><View style={styles.spacer} />
-      </View>
-
-      <View style={styles.heading}>
-        {selected?.pictureUrl ? <GroupPicture groupId={selected.id} size={58} />
-          : <View style={styles.icon}><UsersRound size={25} color={BLUE} /></View>}
-        <Text accessibilityRole="header" style={styles.title}>{selected?.name ?? 'Your groups'}</Text>
-        <Text style={styles.hint}>{selected ? 'Your shared trip space' : 'Find the people you plan trips with.'}</Text>
-      </View>
+    <RoomPage room="trips" title={selected?.name ?? 'Your groups'}
+      subtitle={selected ? 'Your shared trip space' : 'Find the people you plan trips with.'}
+      right={selected ? selected.pictureUrl ? <GroupPicture groupId={selected.id} size={64} />
+        : <View style={styles.icon}><UsersRound size={25} color={BLUE} /></View> : undefined}>
+      <Button kind="soft" size="sm" icon={ArrowLeft} label={groupId ? 'Back to your groups' : 'Back to trip planner'}
+        onPress={() => groupId ? router.replace('/trip-groups') : router.push('/trip-plan')} style={styles.back} />
 
       {busy && <ActivityIndicator color={BLUE} />}
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
 
       {!groupId && !busy && <>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/trip-group-create')}
-          style={styles.primaryButton}><Plus size={18} color="#fff" /><Text style={styles.primaryText}>Create a group</Text></Pressable>
+        <Button label="Create a group" icon={Plus} size="lg" onPress={() => router.push('/trip-group-create')}
+          style={styles.createButton} />
         {groups.length === 0 ? <View style={styles.card}><Text style={styles.hint}>You are not in a trip group yet.</Text></View>
-          : groups.map((group) => <Pressable key={group.id} accessibilityRole="button"
+          : <View style={styles.groupGrid}>{groups.map((group) => <Pressable key={group.id} accessibilityRole="button"
             onPress={() => router.push({ pathname: '/trip-groups', params: { groupId: group.id } })}
-            style={styles.groupCard}>
-            {group.pictureUrl ? <GroupPicture groupId={group.id} size={42} />
-              : <View style={styles.groupIcon}><UsersRound size={20} color={BLUE} /></View>}
+            style={[styles.groupCard, desktop && styles.groupCardDesktop]}>
+            {group.pictureUrl ? <GroupPicture groupId={group.id} size={48} />
+              : <View style={styles.groupIcon}><UsersRound size={22} color={BLUE} /></View>}
             <View style={styles.groupText}><Text style={styles.groupName}>{group.name}</Text>
               <Text style={styles.hint}>{group.memberRole === 'ADMIN' ? 'Admin' : 'Member'}</Text></View>
-          </Pressable>)}
+          </Pressable>)}</View>}
       </>}
 
       {selected && !busy && <>
-        <Pressable accessibilityRole="button" onPress={() => router.push({
+        <Button label="Plan a group trip" icon={Plus} size="lg" onPress={() => router.push({
           pathname: '/trip-groups', params: { groupId: selected.id, tab: 'plan' },
-        })} style={styles.primaryButton}>
-          <Plus size={18} color="#fff" /><Text style={styles.primaryText}>Plan a group trip</Text>
-        </Pressable>
+        })} style={styles.createButton} />
+        <View style={[styles.columns, desktop && styles.columnsDesktop]}>
+        <View style={styles.column}>
         <View style={styles.card}>
           <View style={styles.planHeading}>
             <Text style={styles.sectionTitle}>Group trip plans</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Refresh group plans"
-              disabled={refreshingPlans} onPress={() => { void refreshPlans(); }}>
+              disabled={refreshingPlans} onPress={() => { void refreshPlans(); }} style={styles.iconButton}>
               {refreshingPlans ? <ActivityIndicator color={BLUE} size="small" />
                 : <RefreshCw size={19} color={BLUE} />}
             </Pressable>
           </View>
-          {currentPlan ? <>
+          {currentPlan ? <View style={styles.currentPlan}>
             <Text style={styles.groupName}>{currentPlan.title} · Current plan</Text>
             <Text style={styles.body}>{currentPlan.departureCity} → {currentPlan.destinationCity}</Text>
             <Text style={styles.hint}>{currentPlan.transportMode.toLowerCase()} · {currentPlan.adults} adult{currentPlan.adults === 1 ? '' : 's'} · {currentPlan.stayingNights} nights</Text>
             <Text style={styles.hint}>Departure: {currentPlan.departureFrom.replace('T', ' ').slice(0, 16)} to {currentPlan.departureUntil.replace('T', ' ').slice(0, 16)}</Text>
             <Text style={styles.hint}>Budgets: €{currentPlan.transportBudget} transport · €{currentPlan.accommodationBudget} stay</Text>
             {currentPlan.description && <Text style={styles.body}>{currentPlan.description}</Text>}
-            <Pressable accessibilityRole="button" onPress={() => router.push({
+            <Button kind="white" size="sm" label="Open current preset" onPress={() => router.push({
               pathname: '/trip-groups', params: { groupId: selected.id, tab: 'plan', planId: currentPlan.id },
-            })} style={styles.editButton}>
-              <Text style={styles.editText}>Open current preset</Text>
-            </Pressable>
-          </> : <Text style={styles.hint}>No group plan saved yet. Start a search and save its preset here.</Text>}
+            })} style={styles.back} />
+          </View> : <Text style={styles.hint}>No group plan saved yet. Start a search and save its preset here.</Text>}
           {plans.filter((plan) => !plan.current).map((plan) => <View key={plan.id} style={styles.invitationRow}>
             <View style={styles.groupText}>
               <Text style={styles.body}>{plan.title}</Text>
               <Text style={styles.hint}>{plan.departureCity} → {plan.destinationCity} · {plan.adults} adults</Text>
-              <Pressable accessibilityRole="button" onPress={() => router.push({
+              <Pressable accessibilityRole="button" style={styles.textAction} onPress={() => router.push({
                 pathname: '/trip-groups', params: { groupId: selected.id, tab: 'plan', planId: plan.id },
               })}><Text style={styles.editText}>Open preset</Text></Pressable>
             </View>
-            {selected.memberRole === 'ADMIN' && <Pressable accessibilityRole="button"
+            {selected.memberRole === 'ADMIN' && <Pressable accessibilityRole="button" style={styles.textAction}
               disabled={Boolean(selectingPlanId)} onPress={() => { void makeCurrent(plan.id); }}>
               <Text style={styles.editText}>{selectingPlanId === plan.id ? 'Selecting…' : 'Set current'}</Text>
             </Pressable>}
           </View>)}
         </View>
         {selected.description && <View style={styles.card}><Text style={styles.body}>{selected.description}</Text></View>}
-        <View style={styles.card}>
+        <View style={[styles.card, styles.roleCard]}>
           <Text style={styles.sectionTitle}>Your role</Text>
-          <Text style={styles.body}>{selected.memberRole === 'ADMIN' ? 'Admin' : 'Member'}</Text>
+          <Text style={styles.roleBody}>{selected.memberRole === 'ADMIN' ? 'Admin' : 'Member'}</Text>
         </View>
-        {selected.memberRole === 'ADMIN' && <Pressable accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/trip-group-edit', params: { groupId: selected.id } })}
-          style={styles.editButton}>
-          <Pencil size={18} color={BLUE} /><Text style={styles.editText}>Edit group</Text>
-        </Pressable>}
+        </View>
+        <View style={styles.column}>
+        {selected.memberRole === 'ADMIN' && <Button kind="ghost" label="Edit group" icon={Pencil}
+          onPress={() => router.push({ pathname: '/trip-group-edit', params: { groupId: selected.id } })} />}
         {selected.memberRole === 'ADMIN' && <View style={styles.card}>
           <Text style={styles.sectionTitle}>Invite someone</Text>
           <Text style={styles.hint}>Each link can be used once. You can revoke it before it is used.</Text>
-          <Pressable accessibilityRole="button" disabled={creating} onPress={() => { void createInvite(); }}
-            style={[styles.primaryButton, creating && styles.disabled]}>
-            {creating ? <ActivityIndicator color="#fff" /> : <Link2 size={18} color="#fff" />}
-            <Text style={styles.primaryText}>{creating ? 'Creating link…' : 'Create invitation link'}</Text>
-          </Pressable>
+          <Button label={creating ? 'Creating link…' : 'Create invitation link'} icon={Link2} disabled={creating}
+            onPress={() => { void createInvite(); }} />
           {link && <View style={styles.linkBox}>
-            <Text style={styles.hint}>This link is shown only now. Share it before leaving this page.</Text>
-            <Text style={styles.hint}>Expires {new Date(newInvite!.expiresAt).toLocaleString()}.</Text>
+            <Text style={styles.linkHint}>This link is shown only now. Share it before leaving this page.</Text>
+            <Text style={styles.linkHint}>Expires {new Date(newInvite!.expiresAt).toLocaleString()}.</Text>
             <Text selectable style={styles.link}>{link}</Text>
-            <Pressable accessibilityRole="button" onPress={() => { void shareInvite(); }}
-              style={styles.secondaryButton}><Text style={styles.secondaryText}>Copy or share link</Text></Pressable>
+            <Button kind="white" size="sm" label="Copy or share link" onPress={() => { void shareInvite(); }} />
           </View>}
           {invitations.length > 0 && <Text style={styles.sectionTitle}>Recent invitations</Text>}
           {invitations.map((invite) => <View key={invite.id} style={styles.invitationRow}>
@@ -309,57 +295,58 @@ export default function TripGroupsScreen() {
               <Text style={styles.body}>{invitationStatus(invite)}</Text>
               <Text style={styles.hint}>Expires {new Date(invite.expiresAt).toLocaleString()}</Text>
             </View>
-            {invitationStatus(invite) === 'Active' && <Pressable accessibilityRole="button"
+            {invitationStatus(invite) === 'Active' && <Pressable accessibilityRole="button" style={styles.textAction}
               disabled={Boolean(revokingId)} onPress={() => { void revoke(invite.id); }}>
               <Text style={styles.revoke}>{revokingId === invite.id ? 'Revoking…' : 'Revoke'}</Text>
             </Pressable>}
           </View>)}
         </View>}
+        </View>
+        </View>
       </>}
-    </ScrollView>
+    </RoomPage>
     {selected && !busy && <Pressable accessibilityRole="button" accessibilityLabel="Open group chat"
       onPress={() => router.push({ pathname: '/trip-groups', params: { groupId: selected.id, tab: 'chat' } })}
-      style={[styles.chatButton, { bottom: Math.max(insets.bottom, 12) + 18 }]}>
-      <MessageCircle size={25} color="#fff" />
+      style={[styles.chatButton, { bottom: bottomOffset + 20 }]}>
+      <MessageCircle size={25} color={colors.onPrimary} />
     </Pressable>}
   </View>;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F4F7FB' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  content: { paddingHorizontal: 16, width: '100%', maxWidth: 620, alignSelf: 'center', gap: 16 },
-  header: { height: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  back: { width: 42, height: 42, borderRadius: 15, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  brand: { color: BLUE, fontSize: 18, fontWeight: '800' },
-  spacer: { width: 42 },
-  heading: { alignItems: 'center', gap: 8, paddingVertical: 12 },
-  icon: { width: 54, height: 54, borderRadius: 18, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
-  title: { color: '#202632', fontSize: 27, fontWeight: '800', textAlign: 'center' },
-  hint: { color: '#788596', fontSize: 13, lineHeight: 19 },
-  card: { backgroundColor: '#fff', borderRadius: 22, borderWidth: 1, borderColor: '#E8EDF4', padding: 18, gap: 12 },
-  groupCard: { backgroundColor: '#fff', borderRadius: 18, padding: 15, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  groupIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
+  screen: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+  back: { alignSelf: 'flex-start' },
+  createButton: { alignSelf: 'flex-start', minWidth: 240 },
+  icon: { width: 58, height: 58, borderRadius: 20, borderCurve: 'continuous', backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  hint: { color: colors.ink3, fontSize: 13, lineHeight: 19 },
+  card: { backgroundColor: colors.surface, borderRadius: radii.card, borderCurve: 'continuous', padding: 22, gap: 12, boxShadow: shadows.s1 },
+  roleCard: { backgroundColor: colors.tint2 },
+  roleBody: { color: colors.ink, fontSize: 15, fontWeight: '700' },
+  columns: { gap: 16 },
+  columnsDesktop: { flexDirection: 'row', alignItems: 'flex-start', gap: 24 },
+  column: { flex: 1, gap: 16, width: '100%' },
+  groupGrid: { gap: 12, flexDirection: 'row', flexWrap: 'wrap' },
+  groupCard: { backgroundColor: colors.surface, borderRadius: radii.card, borderCurve: 'continuous', padding: 16, minHeight: 80,
+    flexDirection: 'row', alignItems: 'center', gap: 14, width: '100%', boxShadow: shadows.s1 },
+  groupCardDesktop: { width: '48.5%' },
+  groupIcon: { width: 48, height: 48, borderRadius: 16, borderCurve: 'continuous', backgroundColor: colors.tint3, alignItems: 'center', justifyContent: 'center' },
   groupText: { flex: 1 },
-  groupName: { color: '#202632', fontSize: 17, fontWeight: '800' },
-  sectionTitle: { color: '#202632', fontSize: 17, fontWeight: '800' },
+  groupName: { color: colors.ink, fontSize: 17, fontWeight: '800' },
+  sectionTitle: { color: colors.ink, fontSize: 17, fontWeight: '800' },
   planHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  body: { color: '#4C5A6C', fontSize: 14, lineHeight: 20 },
-  primaryButton: { minHeight: 50, backgroundColor: BLUE, borderRadius: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  primaryText: { color: '#fff', fontSize: 14, fontWeight: '800' },
-  editButton: { minHeight: 48, borderWidth: 1, borderColor: '#B5D1FA', borderRadius: 15,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  iconButton: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+  currentPlan: { backgroundColor: colors.tint4, borderRadius: radii.input, borderCurve: 'continuous', padding: 16, gap: 6 },
+  body: { color: colors.ink2, fontSize: 14, lineHeight: 20 },
+  textAction: { minHeight: MIN_TOUCH, justifyContent: 'center' },
   editText: { color: BLUE, fontSize: 14, fontWeight: '800' },
-  secondaryButton: { minHeight: 44, borderWidth: 1, borderColor: '#B5D1FA', borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  secondaryText: { color: BLUE, fontSize: 13, fontWeight: '800' },
-  linkBox: { backgroundColor: '#F3F8FF', borderRadius: 14, padding: 12, gap: 10 },
-  link: { color: BLUE, fontSize: 12, lineHeight: 18 },
-  invitationRow: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderColor: '#ECF0F5', paddingTop: 12, gap: 8 },
-  revoke: { color: '#C51B2D', fontWeight: '700', fontSize: 13 },
-  error: { color: '#C51B2D', fontSize: 13, lineHeight: 19 },
-  notice: { color: '#184B94', fontSize: 13, lineHeight: 19 },
-  disabled: { opacity: 0.5 },
-  chatButton: { position: 'absolute', right: 20, width: 56, height: 56, borderRadius: 20,
-    backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center', elevation: 5,
-    shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  linkBox: { backgroundColor: colors.tint4, borderRadius: radii.input, borderCurve: 'continuous', padding: 14, gap: 10 },
+  linkHint: { color: colors.ink, fontSize: 13, lineHeight: 19 },
+  link: { color: BLUE, fontSize: 12.5, lineHeight: 18 },
+  invitationRow: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderColor: colors.line, paddingTop: 12, gap: 8 },
+  revoke: { color: colors.danger, fontWeight: '700', fontSize: 13 },
+  error: { color: colors.danger, fontSize: 13, lineHeight: 19 },
+  notice: { color: colors.primary, fontSize: 13, lineHeight: 19 },
+  chatButton: { position: 'absolute', right: 20, width: 60, height: 60, borderRadius: radii.pill,
+    backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center', boxShadow: shadows.float },
 });

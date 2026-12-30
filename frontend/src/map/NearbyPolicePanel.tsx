@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import * as Location from 'expo-location';
 import { MapPin, RotateCcw, X } from 'lucide-react-native';
 import { environment } from '../config/environment';
+import { colors, fonts, MIN_TOUCH, radii, shadows } from '../theme/tokens';
+import { Text } from '../theme/typography';
 import { isInCoverage } from './config';
 import { fetchNearbyPolice, policeDistance, type PoliceSearchResult, type PoliceStation } from './nearbyPolice';
 
@@ -82,7 +84,7 @@ export default function NearbyPolicePanel({ maxHeight, onResults, onSelect, onCl
     <View style={styles.heading}>
       <Text accessibilityRole="header" style={styles.title}>Nearby police stations</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Close nearby police stations" onPress={onClose} style={styles.icon}>
-        <X size={21} color="#0065EB" />
+        <X size={21} color={colors.ink} strokeWidth={2.2} />
       </Pressable>
     </View>
     <View style={styles.controls}>
@@ -91,16 +93,16 @@ export default function NearbyPolicePanel({ maxHeight, onResults, onSelect, onCl
         {[1000, 3000, 5000, 10000].map(value => <Pressable key={value} accessibilityRole="radio"
           accessibilityState={{ checked: radius === value }} onPress={() => { if (radius !== value) restartSearch(value); }}
           style={[styles.radius, radius === value && styles.activeRadius]}>
-          <Text style={{ color: radius === value ? '#fff' : '#0065EB' }}>{value / 1000} km</Text>
+          <Text style={[styles.radiusText, radius === value && styles.activeRadiusText]}>{value / 1000} km</Text>
         </Pressable>)}
       </ScrollView>
       <Pressable accessibilityRole="button" accessibilityLabel="Refresh police stations using current location"
         onPress={() => restartSearch()} style={styles.icon}>
-        <RotateCcw size={20} color="#0065EB" />
+        <RotateCcw size={20} color={colors.primary} strokeWidth={2.2} />
       </Pressable>
     </View>
     <ScrollView style={styles.results} keyboardShouldPersistTaps="handled">
-      {loading && <View style={styles.loading}><ActivityIndicator color="#0065EB" /><Text>{loading}</Text></View>}
+      {loading && <View style={styles.loading}><ActivityIndicator color={colors.primary} /><Text style={styles.name}>{loading}</Text></View>}
       {error && <View><Text accessibilityRole="alert" style={styles.error}>{error}</Text>
         <Pressable accessibilityRole="button" onPress={() => restartSearch()} style={styles.retry}>
           <Text style={styles.action}>Retry</Text>
@@ -111,7 +113,7 @@ export default function NearbyPolicePanel({ maxHeight, onResults, onSelect, onCl
         {stations.map(station => <Pressable key={station.id} accessibilityRole="button"
           accessibilityLabel={`${station.name}, ${policeDistance(station.distanceMeters)} away`}
           onPress={() => onSelect(station)} style={styles.station}>
-          <MapPin size={20} color="#0065EB" />
+          <MapPin size={20} color={colors.primary} />
           <Text style={styles.name}>{station.name}</Text>
           <Text style={styles.action}>{policeDistance(station.distanceMeters)}</Text>
         </Pressable>)}
@@ -122,22 +124,24 @@ export default function NearbyPolicePanel({ maxHeight, onResults, onSelect, onCl
 }
 
 const styles = StyleSheet.create({
-  panel: { backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 8, elevation: 5, boxShadow: '0px 2px 8px #00000022' },
+  panel: { backgroundColor: colors.bg, borderRadius: radii.card, borderCurve: 'continuous', padding: 18, gap: 10, boxShadow: shadows.s2 } as ViewStyle,
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { flex: 1, fontSize: 17, fontWeight: '700', color: '#26313e' },
+  title: { flex: 1, fontFamily: fonts.display, fontSize: 20, color: colors.ink },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },
   radiusScroll: { flex: 1 },
-  radii: { flexDirection: 'row', gap: 4 },
-  radius: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderWidth: 1, borderColor: '#dce0e5', borderRadius: 12 },
-  activeRadius: { backgroundColor: '#0065EB', borderColor: '#0065EB' },
-  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  radii: { flexDirection: 'row', gap: 6 },
+  radius: { minHeight: MIN_TOUCH, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: colors.surface, borderRadius: radii.pill },
+  radiusText: { color: colors.ink, fontWeight: '700' },
+  activeRadius: { backgroundColor: colors.ink },
+  activeRadiusText: { color: colors.white },
+  icon: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
-  hint: { fontSize: 12, color: '#626d7a' },
+  hint: { fontSize: 12, color: colors.ink2 },
   results: { flexShrink: 1 },
-  station: { minHeight: 48, flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderColor: '#edf0f3' },
-  name: { flex: 1, color: '#26313e' },
-  action: { color: '#0065EB', fontWeight: '600' },
-  error: { color: '#ac2525', fontSize: 13 },
-  retry: { minHeight: 44, justifyContent: 'center' },
-  attribution: { fontSize: 10, color: '#626d7a' },
+  station: { minHeight: 48, flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderColor: colors.line },
+  name: { flex: 1, color: colors.ink },
+  action: { color: colors.primary, fontWeight: '700' },
+  error: { color: colors.danger, fontSize: 13 },
+  retry: { minHeight: MIN_TOUCH, justifyContent: 'center' },
+  attribution: { fontSize: 10, color: colors.ink2 },
 });

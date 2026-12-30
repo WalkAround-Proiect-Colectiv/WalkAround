@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { CalendarDays, ChevronLeft, ChevronRight, ArrowRight, X } from 'lucide-react-native';
 import type { UpcomingEvent } from '../api/events';
 import { formatEventWhen } from '../format';
+import { Text } from '../../theme/typography';
+import { colors, radii, shadows } from '../../theme/tokens';
 
-const BLUE = '#0065EB';
-const INK = '#202632';
-const MUTED = '#5f6b7a';
-const BORDER = '#dce2e9';
-
+const BLUE = colors.primary;
+const INK = colors.ink;
+const MUTED = colors.ink2;
 const DEFAULT_CARD_WIDTH = 268;
 const DEFAULT_CARD_HEIGHT = 128;
 const SCREEN_MARGIN = 12;
@@ -132,7 +132,7 @@ export default function EventMapPopup({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Close event popup"
-            hitSlop={10}
+            hitSlop={12}
             onPress={onClose}
             style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
           >
@@ -155,7 +155,7 @@ export default function EventMapPopup({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Previous event at this venue"
-                hitSlop={6}
+                hitSlop={8}
                 onPress={onPrevious}
                 style={({ pressed }) => [styles.pagerButton, pressed && styles.pressed]}
               >
@@ -167,7 +167,7 @@ export default function EventMapPopup({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Next event at this venue"
-                hitSlop={6}
+                hitSlop={8}
                 onPress={onNext}
                 style={({ pressed }) => [styles.pagerButton, pressed && styles.pressed]}
               >
@@ -207,19 +207,14 @@ const styles = StyleSheet.create({
     zIndex: 15,
   },
   card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: BORDER,
-    paddingHorizontal: 13,
-    paddingTop: 11,
-    paddingBottom: 11,
+    backgroundColor: colors.surface,
+    borderRadius: radii.input,
+    borderCurve: 'continuous',
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 12,
     gap: 8,
-    elevation: 6,
-    shadowColor: '#14243f',
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
+    boxShadow: shadows.s2,
   },
   headerRow: {
     flexDirection: 'row',
@@ -230,19 +225,19 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
     color: INK,
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '700',
     lineHeight: 20,
   },
   closeButton: {
-    width: 28,
-    height: 28,
-    marginTop: -2,
-    marginRight: -4,
-    borderRadius: 14,
+    width: 32,
+    height: 32,
+    marginTop: -4,
+    marginRight: -6,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: colors.surface2,
   },
   dateRow: {
     flexDirection: 'row',
@@ -252,7 +247,7 @@ const styles = StyleSheet.create({
   dateText: {
     flex: 1,
     color: MUTED,
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '500',
   },
   footerRow: {
@@ -265,21 +260,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#f4f7fb',
-    borderRadius: 10,
+    backgroundColor: colors.surface2,
+    borderRadius: radii.pill,
     paddingHorizontal: 4,
     paddingVertical: 2,
   },
   pagerButton: {
-    width: 22,
-    height: 22,
+    width: 28,
+    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 11,
+    borderRadius: 14,
   },
   pagerText: {
     color: INK,
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
@@ -287,12 +282,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingVertical: 3,
-    paddingHorizontal: 2,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
   },
   seeMoreText: {
     color: BLUE,
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '700',
   },
   pressed: {
@@ -302,18 +297,13 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: TAIL_SIZE,
     height: TAIL_SIZE,
-    backgroundColor: '#ffffff',
-    borderColor: BORDER,
+    backgroundColor: colors.surface,
     transform: [{ rotate: '45deg' }],
   },
   tailBottom: {
     bottom: -TAIL_SIZE / 2 + 1,
-    borderRightWidth: 1,
-    borderBottomWidth: 1,
   },
   tailTop: {
     top: -TAIL_SIZE / 2 + 1,
-    borderLeftWidth: 1,
-    borderTopWidth: 1,
   },
 });

@@ -1,11 +1,13 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Bell, Heart } from 'lucide-react-native';
 import type { InterestState } from '../../api/events';
 import { REMINDER_OPTIONS } from '../../format';
+import { Text } from '../../../theme/typography';
+import { colors, fonts, MIN_TOUCH, radii, shadows } from '../../../theme/tokens';
 
-const BLUE = '#0065EB';
-const INK = '#202632';
-const MUTED = '#5f6b7a';
+const BLUE = colors.primary;
+const INK = colors.ink;
+const MUTED = colors.ink2;
 
 export interface InterestSectionProps {
   past: boolean;
@@ -39,8 +41,8 @@ export default function InterestSection({
       >
         <Heart
           size={18}
-          color={interested ? '#e0245e' : '#fff'}
-          fill={interested ? '#e0245e' : 'transparent'}
+          color={interested ? colors.routeStrong : colors.white}
+          fill={interested ? colors.routeStrong : 'transparent'}
         />
         <Text style={[styles.primaryText, interested && styles.primaryTextOn]}>
           {interested ? 'Interested · tap to remove' : 'Mark as interested'}
@@ -82,44 +84,43 @@ export default function InterestSection({
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 12 },
+  container: { gap: 14 },
   primary: {
-    minHeight: 46,
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 10,
     backgroundColor: BLUE,
-    borderRadius: 14,
+    borderRadius: radii.pill,
     paddingVertical: 13,
-    paddingHorizontal: 16,
+    paddingHorizontal: 24,
+    boxShadow: shadows.float,
   },
-  primaryOn: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#f3b6c8' },
-  primaryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  primaryTextOn: { color: '#b0154a' },
+  primaryOn: { backgroundColor: colors.routeSoft, boxShadow: shadows.s1 },
+  primaryText: { color: colors.white, fontWeight: '700', fontSize: 16 },
+  primaryTextOn: { color: colors.routeStrong },
   dim: { opacity: 0.6 },
   reminderBox: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#e3e8ef',
-    padding: 12,
-    gap: 10,
+    backgroundColor: colors.tint4,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: 20,
+    gap: 12,
+    boxShadow: shadows.s1,
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  reminderTitle: { color: INK, fontWeight: '700' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  reminderTitle: { color: INK, fontFamily: fonts.display, fontSize: 20, lineHeight: 26 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
-    minHeight: 38,
+    minHeight: MIN_TOUCH,
     justifyContent: 'center',
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#d5dce6',
+    paddingHorizontal: 16,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
   },
-  chipOn: { backgroundColor: '#eef4ff', borderColor: BLUE },
-  chipText: { color: MUTED, fontWeight: '600' },
-  chipTextOn: { color: BLUE },
-  hint: { color: '#8c96a4', fontSize: 12 },
+  chipOn: { backgroundColor: colors.ink },
+  chipText: { color: INK, fontWeight: '700', fontSize: 14.5 },
+  chipTextOn: { color: colors.white },
+  hint: { color: MUTED, fontSize: 13 },
 });

@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, Check, SlidersHorizontal, X } from 'lucide-react-native';
-import { authColors as colors } from '../../auth/components/AuthLayout';
+import { ArrowLeft, Check, SlidersHorizontal } from 'lucide-react-native';
+import { colors, fonts, MIN_TOUCH, radii, shadows } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
+import { useShell } from '../../theme/ui';
+import RoomPage from '../../theme/RoomPage';
 import { useSession } from '../../login/components/SessionProvider';
 import { getPreferences, savePreferences, type Preferences } from '../api/preferences';
 
@@ -20,6 +23,7 @@ export default function PreferencesScreen() {
 function PreferencesContent() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { desktop, bottomOffset } = useShell();
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,28 +71,31 @@ function PreferencesContent() {
     finally { saving.current = false; setBusy(false); }
   }
 
-  return <View style={[styles.screen, { paddingTop: insets.top }]}>
+  const footerBottom = bottomOffset > 0 ? bottomOffset + 8 : Math.max(insets.bottom, 16);
+
+  return <View style={styles.screen}>
     <StatusBar style="dark" />
-    <View style={styles.panel}>
-      <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to account" disabled={busy} onPress={leave} style={styles.iconButton}><ArrowLeft size={24} color={colors.text} /></Pressable>
-        <Text accessibilityRole="header" style={styles.heading}>Preferences</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close preferences" disabled={busy} onPress={leave} style={styles.iconButton}><X size={24} color={colors.text} /></Pressable>
-      </View>
-      <ScrollView contentContainerStyle={styles.content}>
+    <RoomPage room="you" title="Interests" subtitle="Interests and settings"
+      right={<Pressable accessibilityRole="button" accessibilityLabel="Back to account" disabled={busy} onPress={leave} style={[styles.backButton, busy && styles.disabled]}>
+        <ArrowLeft size={20} color={colors.ink} strokeWidth={2.2} /><Text style={styles.backText}>Account</Text>
+      </Pressable>}>
+      <View style={styles.content}>
         {loading ? <ActivityIndicator color={colors.primary} accessibilityLabel="Loading preferences" /> : !preferences ? <>
           <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
           <Pressable accessibilityRole="button" onPress={() => { setLoading(true); setError(null); setAttempt(value => value + 1); }} style={styles.primary}><Text style={styles.primaryText}>Retry</Text></Pressable>
         </> : <>
           <View style={styles.intro}>
-            <View style={styles.introIcon}><SlidersHorizontal size={30} color={colors.primary} /></View>
-            <Text accessibilityRole="header" style={styles.title}>Your interests</Text>
-            <Text style={styles.description}>Choose what you enjoy. All questions are optional, and you can change your answers anytime.</Text>
+            <View style={styles.introIcon}><SlidersHorizontal size={28} color={colors.ink} strokeWidth={2.2} /></View>
+            <View style={styles.introBody}>
+              <Text accessibilityRole="header" style={styles.title}>Your interests</Text>
+              <Text style={styles.description}>Choose what you enjoy. All questions are optional, and you can change your answers anytime.</Text>
+            </View>
           </View>
           {preferences.questions.length === 0 && <Text style={styles.description}>No preference questions are available yet.</Text>}
+          <View style={styles.questions}>
           {preferences.questions.map(question => {
             const count = question.options.filter(option => selected.includes(option.id)).length;
-            return <View key={question.id} style={styles.question}>
+            return <View key={question.id} style={[styles.question, desktop && styles.questionWide]}>
               <Text accessibilityRole="header" style={styles.questionTitle}>{question.title}</Text>
               <Text style={styles.hint}>Select all that apply · {count} selected</Text>
               <View style={styles.options}>
@@ -97,30 +104,34 @@ function PreferencesContent() {
                   return <Pressable key={option.id} accessibilityRole="checkbox" accessibilityLabel={option.label}
                     accessibilityState={{ checked, disabled: busy }} aria-checked={checked} aria-disabled={busy} disabled={busy} onPress={() => toggle(option.id)}
                     style={({ pressed }) => [styles.option, checked && styles.optionSelected, pressed && styles.pressed, busy && styles.disabled]}>
-                    <View style={[styles.checkbox, checked && styles.checkboxSelected]}>{checked && <Check size={15} color="#fff" strokeWidth={3} />}</View>
+                    <View style={[styles.checkbox, checked && styles.checkboxSelected]}>{checked && <Check size={15} color={colors.onPrimary} strokeWidth={3} />}</View>
                     <Text style={[styles.optionText, checked && styles.optionTextSelected]}>{option.label}</Text>
                   </Pressable>;
                 })}
               </View>
             </View>;
           })}
+          </View>
           <Pressable accessibilityRole="button" disabled={busy || selected.length === 0} onPress={() => { setSelected([]); setSaved(false); setError(null); }} style={[styles.clearButton, (busy || selected.length === 0) && styles.disabled]}>
             <Text style={styles.link}>Clear selections</Text>
           </Pressable>
+          <View style={styles.footerSpacer} />
         </>}
-      </ScrollView>
-      {preferences && <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+      </View>
+    </RoomPage>
+    {preferences && <View pointerEvents="box-none" style={[styles.footerWrap, { bottom: footerBottom }]}>
+      <View style={styles.footer}>
         {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
-        {saved && <View accessibilityLiveRegion="polite" style={styles.success}><Check size={18} color={colors.primary} /><Text style={styles.link}>Preferences saved.</Text></View>}
+        {saved && <View accessibilityLiveRegion="polite" style={styles.success}><Check size={18} color={colors.safeInk} /><Text style={styles.successText}>Preferences saved.</Text></View>}
         <View style={styles.actions}>
           <Pressable accessibilityRole="button" disabled={busy || !dirty} onPress={cancel} style={[styles.cancel, (busy || !dirty) && styles.disabled]}><Text style={styles.link}>Cancel</Text></Pressable>
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || !dirty, busy }} disabled={busy || !dirty} onPress={() => void save()} style={[styles.primary, (busy || !dirty) && styles.disabled]}>
-            {busy && <ActivityIndicator color="#fff" />}
+            {busy && <ActivityIndicator color={colors.onPrimary} />}
             <Text style={styles.primaryText}>{busy ? 'Saving…' : 'Save preferences'}</Text>
           </Pressable>
         </View>
-      </View>}
-    </View>
+      </View>
+    </View>}
     <Modal transparent visible={confirmLeave} animationType="fade" onRequestClose={() => setConfirmLeave(false)}>
       <View style={styles.backdrop}><View style={styles.dialog}>
         <Text accessibilityRole="header" style={styles.heading}>Discard your changes?</Text>
@@ -133,39 +144,44 @@ function PreferencesContent() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
-  panel: { flex: 1, width: '100%', maxWidth: 560, backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderBottomWidth: 1, borderColor: '#eef0f3' },
-  heading: { fontSize: 20, fontWeight: '700', color: colors.text },
-  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
-  content: { padding: 20, gap: 28 },
-  intro: { alignItems: 'center', gap: 12 },
-  introIcon: { width: 64, height: 64, borderRadius: 20, backgroundColor: colors.blueTint, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 26, fontWeight: '700', color: colors.text },
-  description: { fontSize: 15, lineHeight: 23, color: colors.muted, textAlign: 'center' },
-  question: { gap: 10 },
-  questionTitle: { fontSize: 18, lineHeight: 26, fontWeight: '700', color: colors.text },
-  hint: { fontSize: 13, color: colors.muted },
+  screen: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+  backButton: { minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, borderRadius: radii.pill, backgroundColor: colors.surface, boxShadow: shadows.s1 } as ViewStyle,
+  backText: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  heading: { fontFamily: fonts.display, fontSize: 24, color: colors.ink },
+  content: { gap: 20, minWidth: 0 },
+  intro: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 20, borderRadius: radii.card, borderCurve: 'continuous', backgroundColor: colors.tint4, boxShadow: shadows.s1 } as ViewStyle,
+  introIcon: { width: 56, height: 56, borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' } as ViewStyle,
+  introBody: { flex: 1, minWidth: 0, gap: 4 },
+  title: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: colors.ink },
+  description: { fontSize: 15, lineHeight: 23, color: colors.ink },
+  questions: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  question: { flexGrow: 1, flexBasis: '100%', minWidth: 0, gap: 10, padding: 20, borderRadius: radii.card, borderCurve: 'continuous', backgroundColor: colors.surface, boxShadow: shadows.s1 } as ViewStyle,
+  questionWide: { flexBasis: 380 },
+  questionTitle: { fontSize: 18, lineHeight: 26, fontWeight: '700', color: colors.ink },
+  hint: { fontSize: 13, color: colors.ink2 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, maxWidth: '100%', paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 14 },
-  optionSelected: { borderColor: colors.primary, backgroundColor: colors.blueTint },
-  optionText: { fontSize: 15, color: colors.text, flexShrink: 1 },
-  optionTextSelected: { color: colors.primary, fontWeight: '600' },
-  checkbox: { width: 20, height: 20, borderRadius: 6, borderWidth: 1, borderColor: '#767d87', alignItems: 'center', justifyContent: 'center' },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: MIN_TOUCH, maxWidth: '100%', paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1.5, borderColor: colors.line, borderRadius: radii.pill, backgroundColor: colors.bg },
+  optionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  optionText: { fontSize: 15, color: colors.ink, flexShrink: 1 },
+  optionTextSelected: { color: colors.primary, fontWeight: '700' },
+  checkbox: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: colors.ink2, alignItems: 'center', justifyContent: 'center' },
   checkboxSelected: { borderColor: colors.primary, backgroundColor: colors.primary },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.5 },
-  clearButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: 10 },
-  link: { color: colors.primary, fontSize: 15, fontWeight: '600' },
-  footer: { padding: 16, borderTopWidth: 1, borderColor: colors.border, gap: 12 },
+  clearButton: { minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', padding: 10 },
+  link: { color: colors.primary, fontSize: 15, fontWeight: '700' },
+  footerSpacer: { height: 96 },
+  footerWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 16 },
+  footer: { width: '100%', maxWidth: 720, padding: 14, gap: 12, borderRadius: radii.card, borderCurve: 'continuous', backgroundColor: colors.surface, boxShadow: shadows.s3 } as ViewStyle,
   actions: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
-  primary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 14, backgroundColor: colors.primary },
-  primaryText: { color: '#fff', fontSize: 15, fontWeight: '600' },
-  cancel: { minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 18, borderRadius: 14, borderWidth: 1, borderColor: colors.border },
-  success: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  error: { color: '#a60000', backgroundColor: '#fff5f5', padding: 12, borderRadius: 12, fontSize: 14, lineHeight: 21 },
-  backdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.35)' },
-  dialog: { width: '100%', maxWidth: 380, padding: 24, gap: 20, backgroundColor: '#fff', borderRadius: 24 },
-  discard: { color: '#a60000', fontSize: 15, fontWeight: '600' },
+  primary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52, paddingHorizontal: 24, paddingVertical: 12, borderRadius: radii.pill, backgroundColor: colors.primary },
+  primaryText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
+  cancel: { minHeight: 52, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, borderRadius: radii.pill, backgroundColor: colors.primarySoft },
+  success: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.safeBg, padding: 12, borderRadius: radii.small },
+  successText: { color: colors.safeInk, fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  error: { color: colors.danger, backgroundColor: colors.dangerBg, padding: 12, borderRadius: radii.small, overflow: 'hidden', fontSize: 14, lineHeight: 21 },
+  backdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: colors.scrim },
+  dialog: { width: '100%', maxWidth: 380, padding: 28, gap: 20, backgroundColor: colors.bg, borderRadius: radii.sheet, borderCurve: 'continuous', boxShadow: shadows.s3 } as ViewStyle,
+  discard: { color: colors.danger, fontSize: 15, fontWeight: '700' },
 });

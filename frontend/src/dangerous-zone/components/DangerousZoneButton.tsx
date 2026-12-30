@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, type ViewStyle } from 'react-native';
 import { AlertTriangle } from 'lucide-react-native';
+import { colors, MIN_TOUCH, radii, shadows } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
 export type DangerousZoneButtonProps = {
     onPress: () => void;
@@ -18,7 +20,7 @@ export default function DangerousZoneButton({ onPress }: DangerousZoneButtonProp
             onPress={onPress}
             style={({ pressed }) => [styles.tool, pressed && styles.dim]}
         >
-            <AlertTriangle size={21} color="#d93838" />
+            <AlertTriangle size={22} color={colors.danger} strokeWidth={2.2} />
             {hovered && <Text style={styles.tooltip}>Report Danger</Text>}
         </Pressable>
     );
@@ -26,30 +28,33 @@ export default function DangerousZoneButton({ onPress }: DangerousZoneButtonProp
 
 const styles = StyleSheet.create({
     tool: {
-        width: 48,
-        height: 48,
+        width: 52,
+        height: 52,
+        minWidth: MIN_TOUCH,
+        minHeight: MIN_TOUCH,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: '#dce2e9',
-        backgroundColor: '#ffffff',
+        borderRadius: radii.pill,
+        borderCurve: 'continuous',
+        backgroundColor: colors.dangerBg,
+        boxShadow: shadows.float,
         marginTop: 8,
-    },
+    } as ViewStyle,
     dim: {
-        opacity: 0.55,
+        opacity: 0.7,
     },
     tooltip: {
         position: 'absolute',
-        right: 52,
-        backgroundColor: '#ffffff',
-        color: '#363d47',
-        padding: 8,
-        borderRadius: 4,
-        width: 110,
+        right: 60,
+        backgroundColor: colors.hud,
+        color: colors.white,
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: radii.small,
+        width: 120,
         fontSize: 12,
-        borderWidth: 1,
-        borderColor: '#dce2e9',
+        fontWeight: '700',
         textAlign: 'center',
+        overflow: 'hidden',
     },
 });

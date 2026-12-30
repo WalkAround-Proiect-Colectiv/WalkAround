@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image, Platform, StyleSheet, View } from 'react-native';
 import { UsersRound } from 'lucide-react-native';
 import { getGroupInvitePicture, getTripGroupPicture } from '../api/tripGroups';
+import { colors } from '../../theme/tokens';
 
 interface Props {
   groupId?: string;
@@ -45,10 +46,10 @@ export default function GroupPicture({ groupId, inviteToken, size }: Props) {
   return <View style={[styles.frame, { width: size, height: size, borderRadius: Math.round(size * 0.3) }]}>
     {uri ? <Image source={{ uri }} resizeMode="cover" accessibilityLabel="Group photo"
       style={{ width: size, height: size, borderRadius: Math.round(size * 0.3) }} />
-      : <UsersRound size={Math.round(size * 0.48)} color="#0065EB" />}
+      : <UsersRound size={Math.round(size * 0.48)} color={colors.primary} />}
   </View>;
 }
 
 const styles = StyleSheet.create({
-  frame: { backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  frame: { backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderCurve: 'continuous' },
 });

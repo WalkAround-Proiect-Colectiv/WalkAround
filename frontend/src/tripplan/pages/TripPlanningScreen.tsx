@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Linking, Pressable, StyleSheet, View,
 } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeft, ArrowRight, BedDouble, BookmarkCheck, BookmarkPlus, CalendarDays, Check, Compass, ExternalLink, MapPin,
-  BusFront, Plane, Search, Sparkles, Ticket, TrainFront, UsersRound, Wallet,
+  BusFront, Plane, Search, Ticket, TrainFront, UsersRound, Wallet,
 } from 'lucide-react-native';
 import { useSession } from '../../login/components/SessionProvider';
+import { colors, fonts, MIN_TOUCH, radii, shadows } from '../../theme/tokens';
+import { Text, TextInput } from '../../theme/typography';
+import { Button, useShell } from '../../theme/ui';
+import RoomPage from '../../theme/RoomPage';
 import { type CreatedTripGroup } from '../api/tripGroups';
 import CalendarPicker from '../components/CalendarPicker';
 import GroupPicture from '../components/GroupPicture';
@@ -30,10 +33,6 @@ import {
   type PlaceCategory, type PlaceRecommendationPage,
   type SavedTripPlan, type TicketOption, type TrainItinerary,
 } from '../api/tripPlanning';
-
-const BLUE = '#0065EB';
-const PURPLE = '#23012C';
-const INK = '#202632';
 
 const PLACE_CATEGORIES: { id: PlaceCategory; label: string }[] = [
   { id: 'attractions', label: 'Tourist attractions' },
@@ -93,7 +92,7 @@ function CityPicker({
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeading}>
-        <View style={styles.iconBubble}><MapPin size={20} color={BLUE} /></View>
+        <View style={styles.iconBubble}><MapPin size={20} color={colors.primary} /></View>
         <View style={styles.headingCopy}>
           <Text style={styles.sectionTitle}>{label}</Text>
           <Text style={styles.helper}>{hint}</Text>
@@ -106,7 +105,7 @@ function CityPicker({
             <Text style={styles.selectedName}>{selected.name}</Text>
             <Text style={styles.helper}>{selected.country} · {selected.countryCode}</Text>
           </View>
-          <Check size={20} color={BLUE} />
+          <Check size={20} color={colors.primary} />
           <Pressable accessibilityRole="button" onPress={() => {
             onChange();
             setQuery('');
@@ -132,14 +131,14 @@ function CityPicker({
               }}
               onSubmitEditing={() => searchCity()}
               placeholder="Type a city name"
-              placeholderTextColor="#8892A2"
+              placeholderTextColor={colors.placeholder}
               returnKeyType="search"
               style={styles.searchInput}
               value={query}
             />
             <Pressable accessibilityRole="button" accessibilityLabel={`Search ${label.toLowerCase()} cities`}
               disabled={busy} onPress={() => searchCity()} style={[styles.searchButton, busy && styles.disabled]}>
-              {busy ? <ActivityIndicator color="#fff" size="small" /> : <Search size={19} color="#fff" />}
+              {busy ? <ActivityIndicator color={colors.onPrimary} size="small" /> : <Search size={19} color={colors.onPrimary} />}
               <Text style={styles.searchButtonText}>Search</Text>
             </Pressable>
           </View>
@@ -152,12 +151,12 @@ function CityPicker({
                   <Pressable key={`${city.name}-${city.countryCode}-${city.latitude}-${index}`}
                     accessibilityRole="button" accessibilityLabel={`Select ${city.name}, ${city.country}`}
                     onPress={() => choose(city)} style={styles.suggestionRow}>
-                    <View style={styles.suggestionIcon}><MapPin size={17} color={BLUE} /></View>
+                    <View style={styles.suggestionIcon}><MapPin size={17} color={colors.primary} /></View>
                     <View style={styles.suggestionCopy}>
                       <Text style={styles.suggestionName}>{city.name}</Text>
                       <Text style={styles.helper}>{city.country}</Text>
                     </View>
-                    <ArrowRight size={17} color="#7E8999" />
+                    <ArrowRight size={17} color={colors.ink2} />
                   </Pressable>
                 ))}
             </View>
@@ -191,7 +190,7 @@ function NumberField({
     <View style={[styles.fieldInputWrap, focused && styles.fieldInputFocused]}>
       <TextInput accessibilityLabel={label} keyboardType={suffix ? 'decimal-pad' : 'number-pad'}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onChangeText={handleChange}
-        placeholder={placeholder} placeholderTextColor="#8892A2" style={styles.fieldInput} value={value} />
+        placeholder={placeholder} style={styles.fieldInput} value={value} />
       {suffix && <Text style={styles.fieldSuffix}>{suffix}</Text>}
     </View>
   </View>;
@@ -220,13 +219,13 @@ function DateTimeFields({
     <View style={styles.dateRow}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Choose ${label.toLowerCase()} date`}
         onPress={() => setCalendarOpen(true)} style={[styles.fieldInputWrap, styles.dateInputWrap]}>
-        <CalendarDays size={17} color="#7E8999" />
+        <CalendarDays size={17} color={colors.primary} />
         <Text style={[styles.dateValue, !date && styles.datePlaceholder]}>{date || 'Choose date'}</Text>
       </Pressable>
       <View style={[styles.fieldInputWrap, styles.timeInputWrap, timeFocused && styles.fieldInputFocused]}>
         <TextInput accessibilityLabel={`${label} time`} keyboardType="number-pad"
           onFocus={() => setTimeFocused(true)} onBlur={() => setTimeFocused(false)}
-          onChangeText={handleTime} placeholder="HH:MM" placeholderTextColor="#8892A2"
+          onChangeText={handleTime} placeholder="HH:MM"
           style={styles.fieldInput} value={time} maxLength={5} />
       </View>
     </View>
@@ -306,7 +305,7 @@ function TicketCard({ ticket, index, selected, onSelect }: {
     <Pressable accessibilityRole="button" accessibilityLabel={`${selected ? 'Hide' : 'Show'} details for ticket ${index + 1}, ${price}`}
       accessibilityState={{ expanded: selected }}
       onPress={onSelect} style={styles.ticketHeader}>
-      <View style={styles.ticketNumber}><Ticket size={18} color={BLUE} /></View>
+      <View style={styles.ticketNumber}><Ticket size={18} color={colors.primary} /></View>
       <View style={styles.ticketMain}>
         <Text style={styles.ticketEyebrow}>OPTION {index + 1} · {ticket.ticketOption === 'ROUND_TRIP' ? 'ROUND TRIP' : 'TWO ONE-WAY'}</Text>
         <Text style={styles.ticketRoute}>{outbound[0]?.departureAirport || 'Origin'} → {outbound[outbound.length - 1]?.arrivalAirport || 'Destination'}</Text>
@@ -327,7 +326,7 @@ function TicketCard({ ticket, index, selected, onSelect }: {
       <Text style={styles.linkNote}>Google Flights opens the matching search. Prices and availability may change.</Text>
       {urls.map((url, urlIndex) => <Pressable key={`${url}-${urlIndex}`} accessibilityRole="link"
         onPress={() => openFlight(url)} style={styles.linkButton}>
-        <ExternalLink size={16} color="#fff" />
+        <ExternalLink size={16} color={colors.onPrimary} />
         <Text style={styles.linkButtonText}>{urls.length > 1 ? `View ${urlIndex === 0 ? 'outbound' : 'return'} on Google Flights` : 'View on Google Flights'}</Text>
       </Pressable>)}
       {urls.length === 0 && <Text style={styles.helper}>No Google Flights link is available for this ticket.</Text>}
@@ -342,7 +341,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
   onGroupPlanSaved?: (plan: SavedTripPlan) => void;
 }) {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const { desktop } = useShell();
   const { session, ready } = useSession();
   const airportRequestId = useRef(0);
   const flightRequestId = useRef(0);
@@ -1034,37 +1033,44 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
     }
   }
 
-  if (!ready) return <View style={styles.center}><ActivityIndicator color={BLUE} /></View>;
+  if (!ready) return <View style={styles.center}><ActivityIndicator color={colors.primary} /></View>;
   if (!session) return <Redirect href="/login" />;
 
-  return <View style={styles.screen}>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll, { paddingTop: Math.max(insets.top, 16), paddingBottom: Math.max(insets.bottom, 24) + 28 }]}>
-      <View style={styles.content}>
-        <View style={styles.topBar}>
-          <Pressable accessibilityRole="button" accessibilityLabel={group ? 'Back to group' : 'Back to map'}
-            onPress={() => group ? router.replace({ pathname: '/trip-groups', params: { groupId: group.id } })
-              : router.push('/map')} style={styles.backButton}>
-            <ArrowLeft size={21} color={INK} />
-          </Pressable>
-          <Text style={styles.brand}>WalkAround</Text>
-          <View style={styles.topSpacer} />
-        </View>
+  const transportNoun = transport === 'PLANE' ? 'flights' : transport === 'BUS' ? 'buses' : 'trains';
+  const TransportIcon = transport === 'PLANE' ? Plane : transport === 'BUS' ? BusFront : TrainFront;
 
-        <View style={styles.hero}>
-          <View style={styles.heroDecorOne} /><View style={styles.heroDecorTwo} />
-          <View style={styles.heroBadge}><Sparkles size={15} color="#fff" /><Text style={styles.heroBadgeText}>YOUR NEXT ADVENTURE</Text></View>
-          <Text accessibilityRole="header" style={styles.heroTitle}>Where to next?</Text>
-          <Text style={styles.heroSubtitle}>A few choices, and your trip starts taking shape.</Text>
-          <View style={styles.heroRoute}><View style={styles.routeDot} /><View style={styles.routeLine} />
-            {transport === 'PLANE' ? <Plane size={22} color="#fff" />
-              : transport === 'BUS' ? <BusFront size={22} color="#fff" />
-                : <TrainFront size={22} color="#fff" />}
-          </View>
-        </View>
+  const destinationInfo = <>
+    <DestinationWeatherCard key={`weather-${destinationCity?.lookupName}-${destinationCity?.countryCode}`}
+      city={destinationCity} weather={weather} busy={weatherBusy} error={weatherError}
+      history={history} historyBusy={historyBusy} historyError={historyError}
+      checkInDate={checkInDate} stayingNights={nights} onLoad={() => { void loadWeather(); }}
+      onLoadHistory={() => { void loadHistory(); }} />
 
+    <CountryHotlinesCard key={destinationCity?.countryCode || 'none'}
+      city={destinationCity} data={hotlines} busy={hotlinesBusy}
+      error={hotlinesError} onRetry={() => { if (destinationCity) void loadHotlines(destinationCity); }} />
+
+    <SafetyInformationCard key={`safety-${destinationCity?.lookupName}-${destinationCity?.countryCode}`}
+      city={destinationCity} safety={safety} busy={safetyBusy}
+      error={safetyError} onCheck={checkSafety} />
+  </>;
+
+  const newsCard = <DestinationNewsCard key={`news-${destinationCity?.lookupName}-${destinationCity?.countryCode}`}
+    city={destinationCity} articles={news} busy={newsBusy}
+    error={newsError} onLoad={() => { void loadNews(); }} />;
+
+  return <RoomPage room="trips" title="Where to next?" subtitle="A few choices, and your trip starts taking shape.">
+    <View style={[styles.content, !desktop && styles.contentMobile]}>
+      <Button label={group ? 'Back to group' : 'Back to map'} kind="soft" size="sm" icon={ArrowLeft}
+        style={styles.backButton}
+        onPress={() => group ? router.replace({ pathname: '/trip-groups', params: { groupId: group.id } })
+          : router.push('/map')} />
+
+      <View style={[styles.columns, desktop && styles.columnsDesktop]}>
+        <View style={[styles.mainColumn, desktop && styles.mainColumnDesktop]}>
         {group ? <View style={styles.groupCard}>
-          {group.pictureUrl ? <GroupPicture groupId={group.id} size={42} />
-            : <View style={styles.groupIcon}><UsersRound size={22} color={BLUE} /></View>}
+          {group.pictureUrl ? <GroupPicture groupId={group.id} size={44} />
+            : <View style={styles.groupIcon}><UsersRound size={22} color={colors.primary} /></View>}
           <View style={styles.groupCopy}>
             <Text style={styles.sectionTitle}>{group.name}</Text>
             <Text style={styles.helper}>{initialPlan
@@ -1072,7 +1078,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
               : 'Search together and save a preset for this group.'}</Text>
           </View>
         </View> : <View style={styles.groupCard}>
-          <View style={styles.groupIcon}><UsersRound size={22} color={BLUE} /></View>
+          <View style={styles.groupIcon}><UsersRound size={22} color={colors.primary} /></View>
           <View style={styles.groupCopy}>
             <Text style={styles.sectionTitle}>Planning with others?</Text>
             <Text style={styles.helper}>Create a space for your trip group.</Text>
@@ -1092,14 +1098,14 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
 
           {departureCity && transport === 'PLANE' && <View style={styles.airportSection}>
             <Text style={styles.fieldLabel}>Choose your airport</Text>
-            {airportsBusy ? <View style={styles.loadingRow}><ActivityIndicator color={BLUE} /><Text style={styles.helper}>Finding nearby airports…</Text></View> : null}
+            {airportsBusy ? <View style={styles.loadingRow}><ActivityIndicator color={colors.primary} /><Text style={styles.helper}>Finding nearby airports…</Text></View> : null}
             {airportsError && <Text accessibilityRole="alert" style={styles.errorText}>{airportsError}</Text>}
             {!airportsBusy && !airportsError && airports.length === 0 && <Text style={styles.emptyText}>No airports are listed for this city. Try another departure city.</Text>}
             {airports.map((candidate) => <Pressable key={candidate.id} accessibilityRole="radio"
               accessibilityState={{ selected: airport?.id === candidate.id, disabled: !candidate.iataCode }}
               disabled={!candidate.iataCode} onPress={() => { setAirport(candidate); clearTickets(); }}
               style={[styles.airportOption, airport?.id === candidate.id && styles.airportSelected, !candidate.iataCode && styles.disabled]}>
-              <View style={[styles.airportIcon, airport?.id === candidate.id && styles.airportIconSelected]}><Plane size={18} color={airport?.id === candidate.id ? '#fff' : BLUE} /></View>
+              <View style={[styles.airportIcon, airport?.id === candidate.id && styles.airportIconSelected]}><Plane size={18} color={airport?.id === candidate.id ? colors.onPrimary : colors.primary} /></View>
               <View style={styles.airportCopy}>
                 <Text style={styles.airportName}>{candidate.name}</Text>
                 <Text style={styles.helper}>
@@ -1111,52 +1117,38 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
                   {' · '}{candidate.distanceKm.toFixed(1)} km from city center
                 </Text>
               </View>
-              <View style={[styles.radio, airport?.id === candidate.id && styles.radioSelected]}>{airport?.id === candidate.id && <Check size={13} color="#fff" />}</View>
+              <View style={[styles.radio, airport?.id === candidate.id && styles.radioSelected]}>              {airport?.id === candidate.id && <Check size={13} color={colors.onPrimary} />}</View>
             </Pressable>)}
           </View>}
 
           <View style={styles.routeDivider}><View style={styles.dividerLine} />
-            {transport === 'PLANE' ? <Plane size={17} color={PURPLE} />
-              : transport === 'BUS' ? <BusFront size={17} color={PURPLE} />
-                : <TrainFront size={17} color={PURPLE} />}
+                          <TransportIcon size={17} color={colors.routeStrong} />
             <View style={styles.dividerLine} />
           </View>
           <CityPicker label="Going to" hint="Choose your destination city"
             selected={destinationCity} onSelect={selectDestination} onChange={changeDestination} />
         </View>
 
-        <DestinationWeatherCard key={`weather-${destinationCity?.lookupName}-${destinationCity?.countryCode}`}
-          city={destinationCity} weather={weather} busy={weatherBusy} error={weatherError}
-          history={history} historyBusy={historyBusy} historyError={historyError}
-          checkInDate={checkInDate} stayingNights={nights} onLoad={() => { void loadWeather(); }}
-          onLoadHistory={() => { void loadHistory(); }} />
-
-        <CountryHotlinesCard key={destinationCity?.countryCode || 'none'}
-          city={destinationCity} data={hotlines} busy={hotlinesBusy}
-          error={hotlinesError} onRetry={() => { if (destinationCity) void loadHotlines(destinationCity); }} />
-
-        <SafetyInformationCard key={`safety-${destinationCity?.lookupName}-${destinationCity?.countryCode}`}
-          city={destinationCity} safety={safety} busy={safetyBusy}
-          error={safetyError} onCheck={checkSafety} />
+                      {!desktop && destinationInfo}
 
         <View style={styles.card}>
           <View style={styles.stepRow}><Text style={styles.stepNumber}>02</Text><Text style={styles.stepLabel}>MAKE IT YOURS</Text></View>
-          <View style={styles.sectionHeading}><View style={styles.iconBubble}><Wallet size={20} color={BLUE} /></View><View style={styles.headingCopy}><Text style={styles.sectionTitle}>Your travel details</Text><Text style={styles.helper}>Set your budget and dates</Text></View></View>
+                        <View style={styles.sectionHeading}><View style={styles.iconBubble}><Wallet size={20} color={colors.primary} /></View><View style={styles.headingCopy}><Text style={styles.sectionTitle}>Your travel details</Text><Text style={styles.helper}>Set your budget and dates</Text></View></View>
           <Text style={styles.fieldLabel}>Travel by</Text>
           <View style={styles.optionRow}>
             <Pressable accessibilityRole="radio" accessibilityState={{ selected: transport === 'PLANE' }}
               onPress={() => { setTransport('PLANE'); clearTickets(); }} style={[styles.option, transport === 'PLANE' && styles.optionSelected]}>
-              <Plane size={19} color={transport === 'PLANE' ? BLUE : INK} />
+                            <Plane size={19} color={transport === 'PLANE' ? colors.primary : colors.ink} />
               <Text style={[styles.optionTitle, transport === 'PLANE' && styles.optionTitleSelected]}>Plane</Text>
             </Pressable>
             <Pressable accessibilityRole="radio" accessibilityState={{ selected: transport === 'BUS' }}
               onPress={() => { setTransport('BUS'); clearTickets(); }} style={[styles.option, transport === 'BUS' && styles.optionSelected]}>
-              <BusFront size={19} color={transport === 'BUS' ? BLUE : INK} />
+                            <BusFront size={19} color={transport === 'BUS' ? colors.primary : colors.ink} />
               <Text style={[styles.optionTitle, transport === 'BUS' && styles.optionTitleSelected]}>Bus</Text>
             </Pressable>
             <Pressable accessibilityRole="radio" accessibilityState={{ selected: transport === 'TRAIN' }}
               onPress={() => { setTransport('TRAIN'); clearTickets(); }} style={[styles.option, transport === 'TRAIN' && styles.optionSelected]}>
-              <TrainFront size={19} color={transport === 'TRAIN' ? BLUE : INK} />
+                            <TrainFront size={19} color={transport === 'TRAIN' ? colors.primary : colors.ink} />
               <Text style={[styles.optionTitle, transport === 'TRAIN' && styles.optionTitleSelected]}>Train</Text>
             </Pressable>
           </View>
@@ -1190,17 +1182,17 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
           {formError && <Text accessibilityRole="alert" style={styles.errorText}>{formError}</Text>}
           <Pressable accessibilityRole="button" disabled={searchBusy} onPress={submit}
             style={[styles.primaryButton, searchBusy && styles.disabled]}>
-            {searchBusy ? <ActivityIndicator color="#fff" /> : <Search size={20} color="#fff" />}
-            <Text style={styles.primaryButtonText}>{searchBusy ? `Finding ${transport === 'PLANE' ? 'flights' : transport === 'BUS' ? 'buses' : 'trains'}…` : `Find ${transport === 'PLANE' ? 'flights' : transport === 'BUS' ? 'buses' : 'trains'}`}</Text>
-            {!searchBusy && <ArrowRight size={19} color="#fff" />}
+            {searchBusy ? <ActivityIndicator color={colors.onPrimary} /> : <Search size={20} color={colors.onPrimary} />}
+            <Text style={styles.primaryButtonText}>{searchBusy ? `Finding ${transportNoun}…` : `Find ${transportNoun}`}</Text>
+            {!searchBusy && <ArrowRight size={19} color={colors.onPrimary} />}
           </Pressable>
         </View>
 
         {(searchBusy || tickets || trainTickets || busTickets) && <View style={styles.results}>
           <Text style={styles.stepLabel}>{transport === 'PLANE' ? 'FLIGHT' : transport === 'BUS' ? 'BUS' : 'TRAIN'} OPTIONS</Text>
-          <Text style={styles.resultsTitle}>{transport === 'PLANE' ? 'Flights' : transport === 'BUS' ? 'Buses' : 'Trains'} for your trip</Text>
+          <Text accessibilityRole="header" style={styles.resultsTitle}>{transport === 'PLANE' ? 'Flights' : transport === 'BUS' ? 'Buses' : 'Trains'} for your trip</Text>
           <Text style={styles.helper}>{transport === 'PLANE' ? airport?.iataCode : departureCity?.name} to {destinationCity?.name} · {nights} night{nights === '1' ? '' : 's'} · {adults} adult{adults === '1' ? '' : 's'}</Text>
-          {searchBusy && <View style={styles.searchingPanel}><ActivityIndicator color={BLUE} /><Text style={styles.searchingText}>Searching available {transport === 'PLANE' ? 'flights' : transport === 'BUS' ? 'buses' : 'trains'}…</Text><Text style={styles.helper}>This can take a little while.</Text></View>}
+          {searchBusy && <View style={styles.searchingPanel}><ActivityIndicator color={colors.primary} /><Text style={styles.searchingText}>Searching available {transportNoun}…</Text><Text style={styles.helper}>This can take a little while.</Text></View>}
           {tickets?.length === 0 && <View style={styles.searchingPanel}><Text style={styles.emptyTitle}>No flights found just yet</Text><Text style={styles.helper}>Try a wider departure period or a larger budget.</Text></View>}
           {trainTickets?.length === 0 && <View style={styles.searchingPanel}><Text style={styles.emptyTitle}>No trains found just yet</Text><Text style={styles.helper}>Try a wider departure period or a larger budget.</Text></View>}
           {busTickets?.length === 0 && <View style={styles.searchingPanel}><Text style={styles.emptyTitle}>No buses found just yet</Text><Text style={styles.helper}>Try a wider departure period or a larger budget.</Text></View>}
@@ -1215,7 +1207,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
         <View style={styles.card}>
           <View style={styles.stepRow}><Text style={styles.stepNumber}>03</Text><Text style={styles.stepLabel}>FIND YOUR STAY</Text></View>
           <View style={styles.sectionHeading}>
-            <View style={styles.iconBubble}><BedDouble size={20} color={BLUE} /></View>
+            <View style={styles.iconBubble}><BedDouble size={20} color={colors.primary} /></View>
             <View style={styles.headingCopy}>
               <Text style={styles.sectionTitle}>A place to stay</Text>
               <Text style={styles.helper}>{destinationCity ? `In ${destinationCity.name}, ${destinationCity.country}` : 'Choose a destination city above'}</Text>
@@ -1226,7 +1218,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
             <Text style={styles.fieldLabel}>Check-in date · first night</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Choose accommodation check-in date"
               onPress={() => setCheckInCalendarOpen(true)} style={[styles.fieldInputWrap, styles.checkInInput]}>
-              <CalendarDays size={18} color={BLUE} />
+              <CalendarDays size={18} color={colors.primary} />
               <Text style={[styles.dateValue, !checkInDate && styles.datePlaceholder]}>{checkInDate || 'Choose a date'}</Text>
               <Text style={styles.dateAction}>Change</Text>
             </Pressable>
@@ -1246,18 +1238,18 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
           {accommodationError && <Text accessibilityRole="alert" style={styles.errorText}>{accommodationError}</Text>}
           <Pressable accessibilityRole="button" disabled={accommodationBusy} onPress={submitAccommodations}
             style={[styles.primaryButton, accommodationBusy && styles.disabled]}>
-            {accommodationBusy ? <ActivityIndicator color="#fff" /> : <Search size={20} color="#fff" />}
+            {accommodationBusy ? <ActivityIndicator color={colors.onPrimary} /> : <Search size={20} color={colors.onPrimary} />}
             <Text style={styles.primaryButtonText}>{accommodationBusy ? 'Finding stays…' : 'Find stays'}</Text>
-            {!accommodationBusy && <ArrowRight size={19} color="#fff" />}
+            {!accommodationBusy && <ArrowRight size={19} color={colors.onPrimary} />}
           </Pressable>
         </View>
 
-        {(accommodationBusy || accommodations) && <View style={styles.results}>
+        {(accommodationBusy || accommodations) && <View style={[styles.results, styles.resultsStay]}>
           <Text style={styles.stepLabel}>STAY OPTIONS</Text>
-          <Text style={styles.resultsTitle}>Stays in {destinationCity?.name}</Text>
+          <Text accessibilityRole="header" style={styles.resultsTitle}>Stays in {destinationCity?.name}</Text>
           <Text style={styles.helper}>{checkInDate} · {nights} night{nights === '1' ? '' : 's'} · {adults} adult{adults === '1' ? '' : 's'}</Text>
           {accommodationBusy && <View style={styles.searchingPanel}>
-            <ActivityIndicator color={BLUE} />
+            <ActivityIndicator color={colors.primary} />
             <Text style={styles.searchingText}>Finding places to stay…</Text>
             <Text style={styles.helper}>Checking full-stay prices and available details.</Text>
           </View>}
@@ -1272,7 +1264,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
         <View style={styles.card}>
           <View style={styles.stepRow}><Text style={styles.stepNumber}>04</Text><Text style={styles.stepLabel}>KEEP YOUR PLAN</Text></View>
           <View style={styles.sectionHeading}>
-            <View style={styles.iconBubble}><BookmarkPlus size={20} color={BLUE} /></View>
+            <View style={styles.iconBubble}><BookmarkPlus size={20} color={colors.primary} /></View>
             <View style={styles.headingCopy}>
               <Text style={styles.sectionTitle}>{group ? 'Save a group plan' : 'Save this trip'}</Text>
               <Text style={styles.helper}>Keep your search choices for another day</Text>
@@ -1284,7 +1276,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
             <TextInput accessibilityLabel="Plan title" autoCapitalize="sentences" maxLength={120}
               onFocus={() => setTitleFocused(true)} onBlur={() => setTitleFocused(false)}
               onChangeText={(value) => { setPlanTitle(value); clearSavedPlan(); }}
-              placeholder="e.g. Weekend in Paris" placeholderTextColor="#8892A2"
+              placeholder="e.g. Weekend in Paris"
               style={[styles.saveInput, titleFocused && styles.saveInputFocused]} value={planTitle} />
           </View>
           <View style={styles.field}>
@@ -1293,18 +1285,18 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
               onFocus={() => setDescriptionFocused(true)} onBlur={() => setDescriptionFocused(false)}
               onChangeText={(value) => { setPlanDescription(value); clearSavedPlan(); }}
               placeholder={group ? 'Add a note for your group' : 'Add a note for your future self'}
-              placeholderTextColor="#8892A2" style={[styles.saveInput, styles.saveDescription, descriptionFocused && styles.saveInputFocused]}
+              style={[styles.saveInput, styles.saveDescription, descriptionFocused && styles.saveInputFocused]}
               textAlignVertical="top" value={planDescription} />
           </View>
           {saveError && <Text accessibilityRole="alert" style={styles.errorText}>{saveError}</Text>}
           {savedPlan && <View style={styles.savedNotice}>
-            <BookmarkCheck size={20} color={BLUE} />
+            <BookmarkCheck size={20} color={colors.safeInk} />
             <Text accessibilityLiveRegion="polite" style={styles.savedText}>“{savedPlan.title}” was saved.</Text>
           </View>}
           {hasSavedBefore && !savedPlan && <Text style={styles.helper}>Saving these changes will create another plan.</Text>}
           <Pressable accessibilityRole="button" disabled={saveBusy || Boolean(savedPlan)} onPress={savePlan}
             style={[styles.primaryButton, (saveBusy || Boolean(savedPlan)) && styles.disabled]}>
-            {saveBusy ? <ActivityIndicator color="#fff" /> : savedPlan ? <BookmarkCheck size={20} color="#fff" /> : <BookmarkPlus size={20} color="#fff" />}
+            {saveBusy ? <ActivityIndicator color={colors.onPrimary} /> : savedPlan ? <BookmarkCheck size={20} color={colors.onPrimary} /> : <BookmarkPlus size={20} color={colors.onPrimary} />}
             <Text style={styles.primaryButtonText}>{saveBusy ? 'Saving trip…' : savedPlan ? 'Trip saved' : hasSavedBefore ? 'Save as new plan' : 'Save trip plan'}</Text>
           </Pressable>
         </View>
@@ -1312,7 +1304,7 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
         <View style={styles.card}>
           <View style={styles.stepRow}><Text style={styles.stepNumber}>05</Text><Text style={styles.stepLabel}>EXPLORE YOUR DESTINATION</Text></View>
           <View style={styles.sectionHeading}>
-            <View style={styles.iconBubble}><Compass size={20} color={BLUE} /></View>
+            <View style={styles.iconBubble}><Compass size={20} color={colors.primary} /></View>
             <View style={styles.headingCopy}>
               <Text style={styles.sectionTitle}>Places to explore</Text>
               <Text style={styles.helper}>{destinationCity
@@ -1332,11 +1324,11 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
             {!placesBusy && !placesError && !placesByCategory[placeCategory] &&
               <Pressable accessibilityRole="button" onPress={() => { void loadPlaces(destinationCity, placeCategory); }}
                 style={styles.placeLoadMore}>
-                <Search size={17} color={BLUE} />
+                <Search size={17} color={colors.primary} />
                 <Text style={styles.placeLoadMoreText}>Find {PLACE_CATEGORIES.find((item) => item.id === placeCategory)?.label.toLowerCase()}</Text>
               </Pressable>}
             {placesBusy && loadingPlacePage === 0 && <View accessibilityLiveRegion="polite" style={styles.placeStatus}>
-              <ActivityIndicator color={BLUE} />
+              <ActivityIndicator color={colors.primary} />
               <Text style={styles.helper}>Finding places around {destinationCity.name}…</Text>
             </View>}
             {placesError && <View style={styles.placeStatus}>
@@ -1356,159 +1348,158 @@ export default function TripPlanningScreen({ group, initialPlan, onGroupPlanSave
                   if (nextPage != null) loadPlaces(destinationCity, placeCategory, nextPage);
                 }}
                 style={[styles.placeLoadMore, placesBusy && styles.disabled]}>
-                {placesBusy ? <ActivityIndicator color={BLUE} size="small" /> : <ArrowRight size={17} color={BLUE} />}
+                {placesBusy ? <ActivityIndicator color={colors.primary} size="small" /> : <ArrowRight size={17} color={colors.primary} />}
                 <Text style={styles.placeLoadMoreText}>{placesBusy ? 'Loading more places…' : 'Load more places'}</Text>
               </Pressable>}
             <Text style={styles.helper}>Recommendations can include nearby places. Check opening times and details before visiting.</Text>
           </>}
         </View>
 
-        <DestinationNewsCard key={`news-${destinationCity?.lookupName}-${destinationCity?.countryCode}`}
-          city={destinationCity} articles={news} busy={newsBusy}
-          error={newsError} onLoad={() => { void loadNews(); }} />
+        {!desktop && newsCard}
+        </View>
+
+        {desktop && <View style={styles.sideColumn}>
+          {destinationInfo}
+          {newsCard}
+        </View>}
       </View>
-    </ScrollView>
-  </View>;
+    </View>
+  </RoomPage>;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F4F7FB' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scroll: { paddingHorizontal: 16 },
-  content: { width: '100%', maxWidth: 680, alignSelf: 'center', gap: 18 },
-  topBar: { height: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  backButton: { width: 42, height: 42, backgroundColor: '#fff', borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  brand: { color: BLUE, fontSize: 18, fontWeight: '800', letterSpacing: -0.5 },
-  topSpacer: { width: 42 },
-  hero: { backgroundColor: BLUE, borderRadius: 28, padding: 24, minHeight: 216, overflow: 'hidden' },
-  heroDecorOne: { position: 'absolute', width: 190, height: 190, borderRadius: 95, backgroundColor: '#3D8BFA', right: -55, top: -70, opacity: 0.58 },
-  heroDecorTwo: { position: 'absolute', width: 115, height: 115, borderRadius: 60, borderWidth: 22, borderColor: '#8CC0FF', right: 55, bottom: -75, opacity: 0.26 },
-  heroBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#FFFFFF25', paddingHorizontal: 11, paddingVertical: 7, borderRadius: 18 },
-  heroBadgeText: { color: '#fff', fontWeight: '800', fontSize: 10, letterSpacing: 1.2 },
-  heroTitle: { color: '#fff', fontSize: 34, fontWeight: '800', letterSpacing: -1.2, marginTop: 22 },
-  heroSubtitle: { color: '#E8F2FF', fontSize: 15, lineHeight: 21, marginTop: 6, maxWidth: 270 },
-  heroRoute: { position: 'absolute', right: 25, bottom: 30, width: 105, flexDirection: 'row', alignItems: 'center' },
-  groupCard: { backgroundColor: '#fff', borderRadius: 22, borderWidth: 1, borderColor: '#E9EEF4', padding: 16,
-    flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
-  groupIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+  content: { width: '100%', gap: 20 },
+  contentMobile: { maxWidth: 720, alignSelf: 'center' },
+  columns: { gap: 20 },
+  columnsDesktop: { flexDirection: 'row', alignItems: 'flex-start', gap: 28 },
+  mainColumn: { gap: 20 },
+  mainColumnDesktop: { flex: 1.35, minWidth: 0 },
+  sideColumn: { flex: 1, minWidth: 0, gap: 20 },
+  backButton: { alignSelf: 'flex-start' },
+  groupCard: { backgroundColor: colors.tint4, borderRadius: radii.card, borderCurve: 'continuous', padding: 18,
+    flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 14, boxShadow: shadows.s1 },
+  groupIcon: { width: 46, height: 46, borderRadius: 18, borderCurve: 'continuous', backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   groupCopy: { flex: 1, minWidth: 160 },
   groupActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  groupButton: { minHeight: 42, borderRadius: 13, backgroundColor: BLUE, paddingHorizontal: 15,
+  groupButton: { minHeight: MIN_TOUCH, borderRadius: radii.pill, backgroundColor: colors.primary, paddingHorizontal: 18,
     alignItems: 'center', justifyContent: 'center' },
-  groupButtonText: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  groupSecondaryButton: { minHeight: 42, borderRadius: 13, borderWidth: 1, borderColor: '#B5D1FA',
-    paddingHorizontal: 15, alignItems: 'center', justifyContent: 'center' },
-  groupSecondaryText: { color: BLUE, fontWeight: '800', fontSize: 13 },
-  routeDot: { width: 12, height: 12, borderWidth: 3, borderColor: '#fff', borderRadius: 6 },
-  routeLine: { flex: 1, borderTopWidth: 2, borderStyle: 'dashed', borderColor: '#fff', marginHorizontal: 8 },
-  card: { backgroundColor: '#fff', borderRadius: 26, padding: 20, gap: 17, borderWidth: 1, borderColor: '#E9EEF4' },
-  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  stepNumber: { color: BLUE, fontWeight: '800', fontSize: 12, letterSpacing: 1 },
-  stepLabel: { color: '#7A8595', fontWeight: '800', fontSize: 11, letterSpacing: 1.2 },
-  section: { gap: 13 },
+  groupButtonText: { color: colors.onPrimary, fontWeight: '700', fontSize: 14 },
+  groupSecondaryButton: { minHeight: MIN_TOUCH, borderRadius: radii.pill, borderWidth: 1.5, borderColor: colors.lineStrong,
+    paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  groupSecondaryText: { color: colors.primary, fontWeight: '700', fontSize: 14 },
+  card: { backgroundColor: colors.surface, borderRadius: radii.card, borderCurve: 'continuous', padding: 22, gap: 18, boxShadow: shadows.s1 },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  stepNumber: { color: colors.primary, backgroundColor: colors.primarySoft, fontWeight: '800', fontSize: 12, letterSpacing: 1,
+    paddingHorizontal: 10, paddingVertical: 4, borderRadius: radii.pill, overflow: 'hidden' },
+  stepLabel: { color: colors.ink2, fontWeight: '800', fontSize: 11.5, letterSpacing: 1.2 },
+  section: { gap: 14 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  iconBubble: { width: 43, height: 43, borderRadius: 15, backgroundColor: '#EAF3FF', justifyContent: 'center', alignItems: 'center' },
+  iconBubble: { width: 46, height: 46, borderRadius: 18, borderCurve: 'continuous', backgroundColor: colors.primarySoft, justifyContent: 'center', alignItems: 'center' },
   headingCopy: { flex: 1 },
-  sectionTitle: { color: INK, fontSize: 18, fontWeight: '800' },
-  helper: { color: '#7A8595', fontSize: 13, lineHeight: 19 },
+  sectionTitle: { color: colors.ink, fontFamily: fonts.display, fontSize: 20, lineHeight: 25 },
+  helper: { color: colors.ink2, fontSize: 13.5, lineHeight: 20 },
   searchRow: { flexDirection: 'row', gap: 8 },
-  searchInput: { flex: 1, minWidth: 0, height: 50, borderRadius: 14, borderWidth: 1, borderColor: '#DBE3ED', paddingHorizontal: 14, color: INK, fontSize: 15, backgroundColor: '#FBFCFE' },
-  searchButton: { minWidth: 92, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 14, backgroundColor: BLUE, paddingHorizontal: 11 },
-  searchButtonText: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  disabled: { opacity: 0.48 },
-  errorText: { color: '#C51B2D', fontSize: 13, lineHeight: 19 },
-  suggestions: { backgroundColor: '#F8FAFD', borderWidth: 1, borderColor: '#E4EAF2', borderRadius: 16, paddingHorizontal: 13, paddingTop: 13 },
-  suggestionsTitle: { color: '#7A8595', fontWeight: '800', fontSize: 10, letterSpacing: 1, marginBottom: 5 },
-  suggestionRow: { minHeight: 62, borderTopWidth: 1, borderColor: '#E9EDF3', flexDirection: 'row', alignItems: 'center', gap: 10 },
-  suggestionIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
+  searchInput: { flex: 1, minWidth: 0, height: 52, borderRadius: radii.input, borderCurve: 'continuous', borderWidth: 1.5, borderColor: colors.lineStrong, paddingHorizontal: 16, color: colors.ink, fontSize: 15, backgroundColor: colors.bg, outlineWidth: 0 },
+  searchButton: { minWidth: 100, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radii.pill, backgroundColor: colors.primary, paddingHorizontal: 16 },
+  searchButtonText: { color: colors.onPrimary, fontWeight: '700', fontSize: 14 },
+  disabled: { opacity: 0.5 },
+  errorText: { color: colors.danger, backgroundColor: colors.dangerBg, fontSize: 13.5, lineHeight: 20, fontWeight: '600', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden' },
+  suggestions: { backgroundColor: colors.bg, borderRadius: 22, borderCurve: 'continuous', paddingHorizontal: 14, paddingTop: 14 },
+  suggestionsTitle: { color: colors.ink2, fontWeight: '800', fontSize: 11, letterSpacing: 1, marginBottom: 5 },
+  suggestionRow: { minHeight: 64, borderTopWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  suggestionIcon: { width: 36, height: 36, borderRadius: 14, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   suggestionCopy: { flex: 1 },
-  suggestionName: { color: INK, fontWeight: '700', fontSize: 15 },
-  emptyText: { color: '#697587', fontSize: 14, lineHeight: 21, paddingVertical: 12 },
-  selectedRow: { borderRadius: 16, borderWidth: 1, borderColor: '#A9CAFC', backgroundColor: '#F1F7FF', padding: 13, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  suggestionName: { color: colors.ink, fontWeight: '700', fontSize: 15 },
+  emptyText: { color: colors.ink2, fontSize: 14, lineHeight: 21, paddingVertical: 12 },
+  selectedRow: { borderRadius: 22, borderCurve: 'continuous', backgroundColor: colors.primarySoft, padding: 14, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 8 },
   selectedCopy: { flex: 1 },
-  selectedName: { color: INK, fontWeight: '800', fontSize: 16 },
-  textButton: { padding: 7 },
-  textButtonLabel: { color: BLUE, fontWeight: '800', fontSize: 13 },
-  airportSection: { gap: 9 },
-  fieldLabel: { color: INK, fontWeight: '700', fontSize: 14 },
+  selectedName: { color: colors.ink, fontWeight: '800', fontSize: 16 },
+  textButton: { minHeight: MIN_TOUCH, paddingHorizontal: 10, justifyContent: 'center' },
+  textButtonLabel: { color: colors.primary, fontWeight: '800', fontSize: 14 },
+  airportSection: { gap: 10 },
+  fieldLabel: { color: colors.ink, fontWeight: '700', fontSize: 14 },
   loadingRow: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12 },
-  airportOption: { minHeight: 70, borderWidth: 1, borderColor: '#E1E7EF', borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 11 },
-  airportSelected: { borderColor: BLUE, backgroundColor: '#F4F8FF' },
-  airportIcon: { width: 39, height: 39, borderRadius: 14, backgroundColor: '#ECF4FF', alignItems: 'center', justifyContent: 'center' },
-  airportIconSelected: { backgroundColor: BLUE },
+  airportOption: { minHeight: 72, borderWidth: 1.5, borderColor: colors.line, borderRadius: 22, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, backgroundColor: colors.bg },
+  airportSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  airportIcon: { width: 42, height: 42, borderRadius: 16, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  airportIconSelected: { backgroundColor: colors.primary },
   airportCopy: { flex: 1 },
-  airportName: { color: INK, fontWeight: '700', fontSize: 14 },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: '#A8B2C1', alignItems: 'center', justifyContent: 'center' },
-  radioSelected: { backgroundColor: BLUE, borderColor: BLUE },
-  routeDivider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 1 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: '#E8ECF2' },
+  airportName: { color: colors.ink, fontWeight: '700', fontSize: 14.5 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: colors.ink3, alignItems: 'center', justifyContent: 'center' },
+  radioSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
+  routeDivider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 2 },
+  dividerLine: { flex: 1, height: 1.5, borderRadius: 1, backgroundColor: colors.routeSoft },
   field: { gap: 8 },
-  fieldInputWrap: { height: 50, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderWidth: 1, borderColor: '#DBE3ED', borderRadius: 14, backgroundColor: '#FBFCFE' },
-  fieldInputFocused: { borderColor: BLUE, backgroundColor: '#fff' },
-  fieldInput: { flex: 1, minWidth: 0, color: INK, fontSize: 15, paddingVertical: 0, outlineWidth: 0 },
-  saveInput: { minHeight: 50, borderWidth: 1, borderColor: '#DBE3ED', borderRadius: 14, backgroundColor: '#FBFCFE', color: INK, fontSize: 15, paddingHorizontal: 14, outlineWidth: 0 },
-  saveInputFocused: { borderColor: BLUE, backgroundColor: '#fff' },
-  saveDescription: { minHeight: 92, paddingTop: 13, paddingBottom: 13 },
-  optionalLabel: { color: '#7A8595', fontWeight: '400' },
-  savedNotice: { borderRadius: 14, backgroundColor: '#EAF3FF', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13 },
-  savedText: { color: '#184B94', fontSize: 14, fontWeight: '700', flex: 1 },
-  fieldSuffix: { color: '#697587', fontWeight: '800', fontSize: 13 },
+  fieldInputWrap: { height: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, borderWidth: 1.5, borderColor: colors.lineStrong, borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: colors.bg },
+  fieldInputFocused: { borderColor: colors.primary, backgroundColor: colors.surface },
+  fieldInput: { flex: 1, minWidth: 0, color: colors.ink, fontSize: 15, paddingVertical: 0, outlineWidth: 0 },
+  saveInput: { minHeight: 52, borderWidth: 1.5, borderColor: colors.lineStrong, borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: colors.bg, color: colors.ink, fontSize: 15, paddingHorizontal: 16, outlineWidth: 0 },
+  saveInputFocused: { borderColor: colors.primary, backgroundColor: colors.surface },
+  saveDescription: { minHeight: 100, paddingTop: 14, paddingBottom: 14 },
+  optionalLabel: { color: colors.ink2, fontWeight: '400' },
+  savedNotice: { borderRadius: 20, borderCurve: 'continuous', backgroundColor: colors.safeBg, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 },
+  savedText: { color: colors.safeInk, fontSize: 14, fontWeight: '700', flex: 1 },
+  fieldSuffix: { color: colors.ink2, fontWeight: '800', fontSize: 13 },
   dateRow: { flexDirection: 'row', gap: 8 },
   dateInputWrap: { flex: 1.55, minWidth: 0 },
   checkInInput: { justifyContent: 'flex-start' },
-  dateValue: { color: INK, fontSize: 14, fontWeight: '600' },
-  datePlaceholder: { color: '#8892A2', fontWeight: '400' },
-  dateAction: { marginLeft: 'auto', color: BLUE, fontSize: 12, fontWeight: '800' },
-  sourceHint: { color: '#66758A', fontSize: 12, lineHeight: 18 },
+  dateValue: { color: colors.ink, fontSize: 14, fontWeight: '600' },
+  datePlaceholder: { color: colors.placeholder, fontWeight: '400' },
+  dateAction: { marginLeft: 'auto', color: colors.primary, fontSize: 13, fontWeight: '800' },
+  sourceHint: { color: colors.ink2, fontSize: 12.5, lineHeight: 18 },
   timeInputWrap: { flex: 0.85, minWidth: 0 },
   optionRow: { flexDirection: 'row', gap: 8 },
-  option: { flex: 1, borderWidth: 1, borderColor: '#DBE3ED', borderRadius: 15, padding: 13, gap: 4 },
-  optionSelected: { borderColor: BLUE, backgroundColor: '#F1F7FF' },
-  optionTitle: { color: INK, fontWeight: '800', fontSize: 14 },
-  optionTitleSelected: { color: BLUE },
-  optionHelp: { color: '#7A8595', fontSize: 12 },
-  primaryButton: { height: 54, marginTop: 3, borderRadius: 16, backgroundColor: BLUE, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10 },
-  primaryButtonText: { color: '#fff', fontWeight: '800', fontSize: 16 },
-  results: { gap: 12, paddingTop: 10 },
-  resultsTitle: { color: INK, fontSize: 25, fontWeight: '800', letterSpacing: -0.5 },
-  searchingPanel: { backgroundColor: '#fff', borderRadius: 22, padding: 26, alignItems: 'center', gap: 10, borderWidth: 1, borderColor: '#E9EEF4' },
-  searchingText: { color: INK, fontSize: 15, fontWeight: '700' },
-  emptyTitle: { color: INK, fontSize: 18, fontWeight: '800' },
-  ticketCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#E3EAF2', borderRadius: 20, overflow: 'hidden' },
-  ticketSelected: { borderColor: BLUE, borderWidth: 1.5 },
-  ticketHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 15 },
-  ticketNumber: { width: 38, height: 38, borderRadius: 13, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
+  option: { flex: 1, minHeight: 56, borderWidth: 1.5, borderColor: colors.line, borderRadius: 22, borderCurve: 'continuous', padding: 14, gap: 4, backgroundColor: colors.bg },
+  optionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  optionTitle: { color: colors.ink, fontWeight: '800', fontSize: 14 },
+  optionTitleSelected: { color: colors.primary },
+  optionHelp: { color: colors.ink2, fontSize: 12.5 },
+  primaryButton: { minHeight: 56, marginTop: 4, borderRadius: radii.pill, backgroundColor: colors.primary, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, paddingHorizontal: 24, boxShadow: shadows.float },
+  primaryButtonText: { color: colors.onPrimary, fontWeight: '700', fontSize: 16 },
+  results: { gap: 12, padding: 18, borderRadius: radii.card, borderCurve: 'continuous', backgroundColor: colors.tint3 },
+  resultsStay: { backgroundColor: colors.tint2 },
+  resultsTitle: { color: colors.ink, fontFamily: fonts.display, fontSize: 26, lineHeight: 30 },
+  searchingPanel: { backgroundColor: colors.surface, borderRadius: 24, borderCurve: 'continuous', padding: 26, alignItems: 'center', gap: 10, boxShadow: shadows.s1 },
+  searchingText: { color: colors.ink, fontSize: 15, fontWeight: '700' },
+  emptyTitle: { color: colors.ink, fontSize: 18, fontWeight: '800' },
+  ticketCard: { backgroundColor: colors.surface, borderWidth: 2, borderColor: 'transparent', borderRadius: 26, borderCurve: 'continuous', overflow: 'hidden', boxShadow: shadows.s1 },
+  ticketSelected: { borderColor: colors.primary },
+  ticketHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 },
+  ticketNumber: { width: 40, height: 40, borderRadius: 15, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   ticketMain: { flex: 1 },
-  ticketEyebrow: { color: '#7A8595', fontWeight: '800', fontSize: 10, letterSpacing: 0.6 },
-  ticketRoute: { color: INK, fontWeight: '800', fontSize: 17, marginTop: 3 },
+  ticketEyebrow: { color: colors.ink2, fontWeight: '800', fontSize: 10.5, letterSpacing: 0.6 },
+  ticketRoute: { color: colors.ink, fontWeight: '800', fontSize: 17, marginTop: 3 },
   ticketPriceWrap: { alignItems: 'flex-end' },
-  ticketPrice: { color: BLUE, fontWeight: '800', fontSize: 21 },
-  ticketPriceHint: { color: '#7A8595', fontSize: 11 },
-  ticketSummary: { borderTopWidth: 1, borderColor: '#EDF1F5', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 15, paddingVertical: 11, gap: 4 },
-  ticketSummaryText: { color: '#697587', fontSize: 12 },
-  ticketDetailsToggle: { color: BLUE, fontSize: 12, fontWeight: '700' },
-  ticketDetails: { borderTopWidth: 1, borderColor: '#EDF1F5', padding: 15, gap: 15 },
+  ticketPrice: { color: colors.primary, fontWeight: '800', fontSize: 21 },
+  ticketPriceHint: { color: colors.ink2, fontSize: 11.5 },
+  ticketSummary: { minHeight: MIN_TOUCH, borderTopWidth: 1, borderColor: colors.line, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 11, gap: 4 },
+  ticketSummaryText: { color: colors.ink2, fontSize: 12.5 },
+  ticketDetailsToggle: { color: colors.primary, fontSize: 12.5, fontWeight: '700' },
+  ticketDetails: { borderTopWidth: 1, borderColor: colors.line, padding: 16, gap: 16 },
   segmentGroup: { gap: 9 },
-  segmentGroupTitle: { color: PURPLE, fontWeight: '800', fontSize: 11, letterSpacing: 1 },
+  segmentGroupTitle: { color: colors.routeStrong, fontWeight: '800', fontSize: 11.5, letterSpacing: 1 },
   segment: { flexDirection: 'row', gap: 11 },
   segmentRail: { width: 12, alignItems: 'center', paddingTop: 4 },
-  railDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: PURPLE },
-  railLine: { height: 31, width: 2, backgroundColor: '#D3C4D8' },
+  railDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.routeStrong },
+  railLine: { height: 31, width: 2, backgroundColor: colors.routeSoft },
   segmentBody: { flex: 1, paddingBottom: 8 },
-  segmentRoute: { color: INK, fontSize: 15, fontWeight: '800' },
-  segmentTime: { color: '#566276', fontSize: 12, marginTop: 3 },
-  segmentAirline: { color: '#7A8595', fontSize: 12, marginTop: 3 },
-  linkNote: { color: '#697587', fontSize: 12, lineHeight: 18 },
-  linkButton: { minHeight: 44, borderRadius: 13, backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 12 },
-  linkButtonText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  segmentRoute: { color: colors.ink, fontSize: 15, fontWeight: '800' },
+  segmentTime: { color: colors.ink2, fontSize: 12.5, marginTop: 3 },
+  segmentAirline: { color: colors.ink2, fontSize: 12.5, marginTop: 3 },
+  linkNote: { color: colors.ink2, fontSize: 12.5, lineHeight: 18 },
+  linkButton: { minHeight: MIN_TOUCH, borderRadius: radii.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
+  linkButtonText: { color: colors.onPrimary, fontWeight: '700', fontSize: 13.5 },
   placeCategories: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  placeCategory: { borderRadius: 18, borderWidth: 1, borderColor: '#DCE5F0', paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#F8FAFD' },
-  placeCategorySelected: { borderColor: BLUE, backgroundColor: '#EAF3FF' },
-  placeCategoryText: { color: '#566276', fontSize: 13, fontWeight: '700' },
-  placeCategoryTextSelected: { color: BLUE },
+  placeCategory: { minHeight: MIN_TOUCH, justifyContent: 'center', borderRadius: radii.pill, paddingHorizontal: 16, backgroundColor: colors.bg, borderWidth: 1.5, borderColor: colors.line },
+  placeCategorySelected: { borderColor: colors.ink, backgroundColor: colors.ink },
+  placeCategoryText: { color: colors.ink, fontSize: 14, fontWeight: '700' },
+  placeCategoryTextSelected: { color: colors.white },
   placeStatus: { gap: 11, paddingVertical: 10, alignItems: 'flex-start' },
-  placeRetry: { minHeight: 40, borderRadius: 12, borderWidth: 1, borderColor: '#B5D1FA', justifyContent: 'center', paddingHorizontal: 14 },
-  placeRetryText: { color: BLUE, fontSize: 13, fontWeight: '800' },
-  placeLoadMore: { minHeight: 46, borderRadius: 14, borderWidth: 1, borderColor: '#B5D1FA', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  placeLoadMoreText: { color: BLUE, fontSize: 14, fontWeight: '800' },
+  placeRetry: { minHeight: MIN_TOUCH, borderRadius: radii.pill, borderWidth: 1.5, borderColor: colors.lineStrong, justifyContent: 'center', paddingHorizontal: 18 },
+  placeRetryText: { color: colors.primary, fontSize: 14, fontWeight: '800' },
+  placeLoadMore: { minHeight: 50, borderRadius: radii.pill, borderWidth: 1.5, borderColor: colors.lineStrong, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 18 },
+  placeLoadMoreText: { color: colors.primary, fontSize: 14.5, fontWeight: '800' },
 });
+
+

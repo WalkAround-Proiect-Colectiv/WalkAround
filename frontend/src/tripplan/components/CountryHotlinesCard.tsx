@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { ChevronDown, ExternalLink, Phone, ShieldPlus } from 'lucide-react-native';
 import type { CitySuggestion, CountryHotline, CountryHotlines, HotlineNumber } from '../api/tripPlanning';
+import { colors, radii, shadows } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
-const BLUE = '#0065EB';
-const PURPLE = '#23012C';
-const INK = '#202632';
+const BLUE = colors.primary;
+const PURPLE = colors.ink;
+const INK = colors.ink;
 
 const CHANNEL_LABELS: Record<HotlineNumber['type'], string> = {
   voice: 'Call',
@@ -143,32 +145,32 @@ export default function CountryHotlinesCard({ city, data, busy, error, onRetry }
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderRadius: 26, borderWidth: 1, borderColor: '#E5E7F0', padding: 20, gap: 14 },
+  card: { backgroundColor: colors.surface, borderRadius: radii.card, borderCurve: 'continuous', padding: 22, gap: 14, boxShadow: shadows.s1 },
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  icon: { width: 43, height: 43, borderRadius: 15, backgroundColor: '#F3ECF6', alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 46, height: 46, borderRadius: 16, borderCurve: 'continuous', backgroundColor: colors.tint5, alignItems: 'center', justifyContent: 'center' },
   headingCopy: { flex: 1, gap: 3 },
-  eyebrow: { color: PURPLE, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  eyebrow: { color: PURPLE, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   title: { color: INK, fontSize: 19, fontWeight: '800' },
-  helper: { color: '#7A8595', fontSize: 13, lineHeight: 19 },
+  helper: { color: colors.ink2, fontSize: 13, lineHeight: 19 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   errorRow: { gap: 5 },
-  error: { color: '#C51B2D', fontSize: 13 },
+  error: { color: colors.danger, fontSize: 13 },
   action: { color: BLUE, fontSize: 13, fontWeight: '800' },
-  generalPanel: { backgroundColor: '#F1F7FF', borderRadius: 15, padding: 14, gap: 9 },
-  generalTitle: { color: PURPLE, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
+  generalPanel: { backgroundColor: colors.dangerBg, borderRadius: radii.input, borderCurve: 'continuous', padding: 16, gap: 10 },
+  generalTitle: { color: colors.danger, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
   numberRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  generalNumber: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#fff', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
+  generalNumber: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, backgroundColor: colors.surface, borderRadius: radii.pill, paddingVertical: 10, paddingHorizontal: 16 },
   generalNumberText: { color: BLUE, fontSize: 20, fontWeight: '800' },
-  expandButton: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  expandButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   chevronOpen: { transform: [{ rotate: '180deg' }] },
   list: { gap: 10 },
-  hotline: { borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 15, padding: 13, gap: 5 },
+  hotline: { backgroundColor: colors.surface2, borderRadius: radii.input, borderCurve: 'continuous', padding: 16, gap: 5 },
   category: { color: PURPLE, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
   hotlineTitle: { color: INK, fontSize: 15, fontWeight: '800' },
-  detail: { color: '#455267', fontSize: 13, lineHeight: 19 },
-  numberPill: { backgroundColor: '#F1F7FF', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10, gap: 2 },
-  numberType: { color: '#66758A', fontSize: 10, fontWeight: '700' },
+  detail: { color: colors.ink2, fontSize: 13, lineHeight: 19 },
+  numberPill: { backgroundColor: colors.surface, borderRadius: radii.small, paddingVertical: 8, paddingHorizontal: 12, gap: 2 },
+  numberType: { color: colors.ink3, fontSize: 11, fontWeight: '700' },
   numberText: { color: BLUE, fontSize: 15, fontWeight: '800' },
-  meta: { color: '#7A8595', fontSize: 11, lineHeight: 17 },
-  website: { alignSelf: 'flex-start', minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  meta: { color: colors.ink3, fontSize: 11.5, lineHeight: 17 },
+  website: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5 },
 });

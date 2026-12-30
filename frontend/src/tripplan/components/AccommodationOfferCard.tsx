@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { BedDouble, CalendarDays, ExternalLink, MapPin, Star } from 'lucide-react-native';
 import type { AccommodationOffer } from '../api/tripPlanning';
+import { colors, radii, shadows } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
-const BLUE = '#0065EB';
-const INK = '#202632';
+const BLUE = colors.primary;
+const INK = colors.ink;
 
 function priceLabel(amount: number, currency: string): string {
   return new Intl.NumberFormat('en-US', {
@@ -67,7 +69,7 @@ export default function AccommodationOfferCard({ offer, index, adults }: {
         <Text style={styles.detailText}>{offer.address}</Text>
       </View>}
       {offer.overallRating != null && <View style={styles.detailRow}>
-        <Star size={17} color="#E9A51B" fill="#E9A51B" />
+        <Star size={17} color={colors.warnInk} fill={colors.tint4} />
         <Text style={styles.detailText}>{Number(offer.overallRating).toFixed(1)} rating{offer.reviews != null ? ` · ${offer.reviews.toLocaleString()} reviews` : ''}</Text>
       </View>}
     </View>
@@ -99,7 +101,7 @@ export default function AccommodationOfferCard({ offer, index, adults }: {
           <Text style={styles.bookingSource}>{option.source || 'Booking site'}</Text>
           <Text style={styles.bookingPrice}>{priceLabel(option.totalPrice, option.currency)} total</Text>
         </View>
-        <ExternalLink size={17} color="#fff" />
+        <ExternalLink size={17} color={colors.onPrimary} />
       </Pressable>) : <Text style={styles.note}>No direct booking link was provided for this offer.</Text>}
       {offer.propertyWebsiteUrl && <Pressable accessibilityRole="link" accessibilityLabel={`Visit ${offer.name} website`}
         onPress={() => openLink(offer.propertyWebsiteUrl!)} style={styles.websiteButton}>
@@ -114,31 +116,31 @@ export default function AccommodationOfferCard({ offer, index, adults }: {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#E3EAF2', borderRadius: 20, padding: 16, gap: 16 },
-  topRow: { flexDirection: 'row', gap: 11, alignItems: 'flex-start' },
-  icon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
+  card: { backgroundColor: colors.surface, borderRadius: radii.card, borderCurve: 'continuous', padding: 20, gap: 16, boxShadow: shadows.s1 },
+  topRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  icon: { width: 46, height: 46, borderRadius: 16, borderCurve: 'continuous', backgroundColor: colors.tint3, alignItems: 'center', justifyContent: 'center' },
   nameColumn: { flex: 1, gap: 4 },
-  eyebrow: { color: '#7A8595', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
+  eyebrow: { color: colors.ink3, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
   name: { color: INK, fontSize: 19, fontWeight: '800', lineHeight: 24 },
-  priceRow: { borderRadius: 15, backgroundColor: '#F1F7FF', padding: 13 },
-  price: { color: BLUE, fontSize: 23, fontWeight: '800' },
-  priceHelp: { color: '#66758A', fontSize: 12, marginTop: 3, lineHeight: 18 },
+  priceRow: { borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: colors.primarySoft, padding: 14 },
+  price: { color: BLUE, fontSize: 24, fontWeight: '800' },
+  priceHelp: { color: colors.ink2, fontSize: 12.5, marginTop: 3, lineHeight: 18 },
   detailList: { gap: 10 },
   detailRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
-  detailText: { flex: 1, color: '#3E495A', fontSize: 14, lineHeight: 20 },
-  description: { color: '#566276', fontSize: 14, lineHeight: 21 },
+  detailText: { flex: 1, color: colors.ink, fontSize: 14, lineHeight: 20 },
+  description: { color: colors.ink2, fontSize: 14, lineHeight: 21 },
   group: { gap: 9 },
-  groupTitle: { color: '#23012C', fontSize: 11, fontWeight: '800', letterSpacing: 0.9 },
+  groupTitle: { color: colors.ink, fontSize: 11, fontWeight: '800', letterSpacing: 0.9 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  chip: { borderRadius: 11, backgroundColor: '#F4F7FB', borderWidth: 1, borderColor: '#E8EDF3', paddingHorizontal: 10, paddingVertical: 7 },
-  chipText: { color: '#455267', fontSize: 12 },
-  note: { color: '#7A8595', fontSize: 12, lineHeight: 18 },
-  bookingGroup: { gap: 9, borderTopWidth: 1, borderColor: '#EDF1F5', paddingTop: 15 },
-  bookingButton: { minHeight: 55, borderRadius: 13, backgroundColor: BLUE, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 9 },
+  chip: { borderRadius: radii.pill, backgroundColor: colors.surface2, paddingHorizontal: 12, paddingVertical: 7 },
+  chipText: { color: colors.ink, fontSize: 12.5 },
+  note: { color: colors.ink3, fontSize: 12, lineHeight: 18 },
+  bookingGroup: { gap: 9, borderTopWidth: 1, borderColor: colors.line, paddingTop: 16 },
+  bookingButton: { minHeight: 55, borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: BLUE, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 9 },
   bookingCopy: { flex: 1, gap: 2 },
-  bookingSource: { color: '#fff', fontSize: 14, fontWeight: '800' },
-  bookingPrice: { color: '#EAF3FF', fontSize: 12 },
-  websiteButton: { minHeight: 44, borderRadius: 13, borderWidth: 1, borderColor: '#B5D1FA', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 13 },
+  bookingSource: { color: colors.onPrimary, fontSize: 14, fontWeight: '800' },
+  bookingPrice: { color: colors.primarySoft, fontSize: 12.5 },
+  websiteButton: { minHeight: 44, borderRadius: radii.pill, borderWidth: 1.5, borderColor: colors.lineStrong, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
   websiteText: { color: BLUE, fontWeight: '800', fontSize: 13 },
-  error: { color: '#C51B2D', fontSize: 13 },
+  error: { color: colors.danger, fontSize: 13 },
 });

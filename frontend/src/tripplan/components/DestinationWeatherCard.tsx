@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
   ArrowRight, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain,
   CloudSnow, CloudSun, Droplets, RefreshCw, Sun, Wind, type LucideIcon,
 } from 'lucide-react-native';
 import type { CitySuggestion, DestinationWeather, HistoricalWeather, WeatherDay } from '../api/tripPlanning';
+import { colors, radii, shadows } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
-const BLUE = '#0065EB';
-const PURPLE = '#23012C';
-const INK = '#202632';
+const BLUE = colors.primary;
+const PURPLE = colors.ink;
+const INK = colors.ink;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function condition(code: number | null): { label: string; Icon: LucideIcon } {
@@ -107,7 +109,7 @@ export default function DestinationWeatherCard({
 
     {city && <Pressable accessibilityRole="button" disabled={busy} onPress={onLoad}
       style={[styles.loadButton, busy && styles.disabled]}>
-      {busy ? <ActivityIndicator color="#fff" /> : weather ? <RefreshCw size={17} color="#fff" /> : <ArrowRight size={17} color="#fff" />}
+      {busy ? <ActivityIndicator color={colors.onPrimary} /> : weather ? <RefreshCw size={17} color={colors.onPrimary} /> : <ArrowRight size={17} color={colors.onPrimary} />}
       <Text style={styles.loadText}>{busy ? 'Checking forecast…' : weather ? 'Refresh forecast' : 'Show 14-day forecast'}</Text>
     </Pressable>}
     {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -119,17 +121,17 @@ export default function DestinationWeatherCard({
             <Text style={styles.featuredDay}>{dayLabel(selected.date)}</Text>
             <Text style={styles.featuredCondition}>{selectedCondition.label}</Text>
           </View>
-          <SelectedIcon size={43} color="#fff" strokeWidth={1.7} />
+          <SelectedIcon size={43} color={colors.onPrimary} strokeWidth={1.7} />
         </View>
         <Text style={styles.featuredTemperature}>
           {temperature(selected.temperatureMaxC)} <Text style={styles.featuredLow}>/ {temperature(selected.temperatureMinC)}</Text>
         </Text>
         <View style={styles.featuredMetrics}>
-          <View style={styles.metric}><Droplets size={15} color="#fff" />
+          <View style={styles.metric}><Droplets size={15} color={colors.onPrimary} />
             <Text style={styles.metricText}>{measure(selected.precipitationProbabilityPercent, '%')} rain chance</Text></View>
-          <View style={styles.metric}><Wind size={15} color="#fff" />
+          <View style={styles.metric}><Wind size={15} color={colors.onPrimary} />
             <Text style={styles.metricText}>{measure(selected.windSpeedMaxKmh, 'km/h')} wind</Text></View>
-          <View style={styles.metric}><Droplets size={15} color="#fff" />
+          <View style={styles.metric}><Droplets size={15} color={colors.onPrimary} />
             <Text style={styles.metricText}>{precipitation(selected.precipitationMm)} precipitation</Text></View>
         </View>
       </View>
@@ -145,7 +147,7 @@ export default function DestinationWeatherCard({
             accessibilityState={{ selected: active }} onPress={() => setSelectedDate(day.date)}
             style={[styles.dayTile, active && styles.dayTileActive, duringStay && styles.dayTileTrip]}>
             <Text style={[styles.dayName, active && styles.dayTextActive]}>{dayLabel(day.date)}</Text>
-            <Icon size={25} color={active ? '#fff' : BLUE} />
+            <Icon size={25} color={active ? colors.onPrimary : BLUE} />
             <Text style={[styles.dayTemperature, active && styles.dayTextActive]}>{temperature(day.temperatureMaxC)}</Text>
             <Text style={[styles.dayLow, active && styles.dayTextActive]}>{temperature(day.temperatureMinC)}</Text>
             {duringStay && <View style={[styles.tripDot, active && styles.tripDotActive]} />}
@@ -227,57 +229,57 @@ export default function DestinationWeatherCard({
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderRadius: 26, borderWidth: 1, borderColor: '#E5E7F0', padding: 20, gap: 15 },
+  card: { backgroundColor: colors.surface, borderRadius: radii.card, borderCurve: 'continuous', padding: 22, gap: 15, boxShadow: shadows.s1 },
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   headingCopy: { flex: 1, gap: 4 },
-  eyebrow: { color: PURPLE, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  eyebrow: { color: PURPLE, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   title: { color: INK, fontSize: 19, fontWeight: '800' },
-  helper: { color: '#7A8595', fontSize: 13, lineHeight: 19 },
-  loadButton: { minHeight: 46, borderRadius: 14, backgroundColor: BLUE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  loadText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  helper: { color: colors.ink2, fontSize: 13, lineHeight: 19 },
+  loadButton: { minHeight: 48, borderRadius: radii.pill, backgroundColor: BLUE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  loadText: { color: colors.onPrimary, fontSize: 14, fontWeight: '800' },
   disabled: { opacity: 0.55 },
-  error: { color: '#C51B2D', fontSize: 13, lineHeight: 19 },
-  featured: { backgroundColor: BLUE, borderRadius: 21, padding: 18, gap: 10, overflow: 'hidden' },
+  error: { color: colors.danger, fontSize: 13, lineHeight: 19 },
+  featured: { backgroundColor: BLUE, borderRadius: radii.input, borderCurve: 'continuous', padding: 20, gap: 10, overflow: 'hidden' },
   featuredTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   featuredCopy: { gap: 3 },
-  featuredDay: { color: '#D9E8FF', fontSize: 13, fontWeight: '700' },
-  featuredCondition: { color: '#fff', fontSize: 17, fontWeight: '800' },
-  featuredTemperature: { color: '#fff', fontSize: 41, fontWeight: '800', letterSpacing: -1 },
-  featuredLow: { color: '#D9E8FF', fontSize: 23, fontWeight: '600' },
+  featuredDay: { color: colors.primarySoft, fontSize: 13, fontWeight: '700' },
+  featuredCondition: { color: colors.onPrimary, fontSize: 17, fontWeight: '800' },
+  featuredTemperature: { color: colors.onPrimary, fontSize: 41, fontWeight: '800', letterSpacing: -1 },
+  featuredLow: { color: colors.primarySoft, fontSize: 23, fontWeight: '600' },
   featuredMetrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   metric: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  metricText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  metricText: { color: colors.onPrimary, fontSize: 12, fontWeight: '700' },
   sectionLabel: { color: PURPLE, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
   days: { gap: 8, paddingRight: 4 },
-  dayTile: { width: 76, minHeight: 122, borderRadius: 15, backgroundColor: '#F2F6FC', paddingVertical: 11, alignItems: 'center', gap: 5 },
+  dayTile: { width: 76, minHeight: 122, borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: colors.tint3, paddingVertical: 11, alignItems: 'center', gap: 5 },
   dayTileActive: { backgroundColor: BLUE },
   dayTileTrip: { borderWidth: 2, borderColor: PURPLE },
-  dayName: { color: INK, fontSize: 11, fontWeight: '800' },
-  dayTextActive: { color: '#fff' },
+  dayName: { color: INK, fontSize: 11.5, fontWeight: '800' },
+  dayTextActive: { color: colors.onPrimary },
   dayTemperature: { color: INK, fontSize: 17, fontWeight: '800' },
-  dayLow: { color: '#7A8595', fontSize: 12 },
+  dayLow: { color: colors.ink2, fontSize: 12 },
   tripDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: PURPLE },
-  tripDotActive: { backgroundColor: '#fff' },
-  tripNote: { color: '#455267', fontSize: 12, lineHeight: 18 },
-  source: { color: '#7A8595', fontSize: 11 },
+  tripDotActive: { backgroundColor: colors.onPrimary },
+  tripNote: { color: colors.ink2, fontSize: 12.5, lineHeight: 18 },
+  source: { color: colors.ink3, fontSize: 11.5 },
   sourceLink: { color: BLUE, fontSize: 12, fontWeight: '800' },
-  historySection: { borderTopWidth: 1, borderTopColor: '#E5E7F0', paddingTop: 17, gap: 12 },
+  historySection: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 18, gap: 12 },
   historyHeading: { gap: 4 },
   historyTitle: { color: INK, fontSize: 16, fontWeight: '800' },
-  historyButton: { minHeight: 43, borderRadius: 13, borderWidth: 1, borderColor: BLUE,
+  historyButton: { minHeight: 46, borderRadius: radii.pill, borderWidth: 1.5, borderColor: colors.lineStrong,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   historyButtonText: { color: BLUE, fontSize: 13, fontWeight: '800' },
   historyTabs: { gap: 8, paddingRight: 4 },
-  historyTab: { minWidth: 68, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18,
-    backgroundColor: '#F2F6FC', alignItems: 'center' },
+  historyTab: { minWidth: 68, minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 9, borderRadius: radii.pill,
+    backgroundColor: colors.tint3, alignItems: 'center' },
   historyTabActive: { backgroundColor: PURPLE },
-  historyTabText: { color: PURPLE, fontSize: 12, fontWeight: '800' },
-  historyTabTextActive: { color: '#fff' },
-  historySummary: { backgroundColor: '#F2F6FC', borderRadius: 15, padding: 13, gap: 6 },
-  historyRange: { color: INK, fontSize: 12, fontWeight: '800' },
+  historyTabText: { color: PURPLE, fontSize: 12.5, fontWeight: '800' },
+  historyTabTextActive: { color: colors.onPrimary },
+  historySummary: { backgroundColor: colors.surface2, borderRadius: radii.input, borderCurve: 'continuous', padding: 14, gap: 6 },
+  historyRange: { color: INK, fontSize: 12.5, fontWeight: '800' },
   historyStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  historyStat: { color: '#455267', fontSize: 12, fontWeight: '700' },
-  historyDayTile: { minWidth: 100, borderRadius: 15, backgroundColor: '#F2F6FC',
+  historyStat: { color: colors.ink2, fontSize: 12.5, fontWeight: '700' },
+  historyDayTile: { minWidth: 100, borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: colors.tint3,
     paddingVertical: 11, paddingHorizontal: 9, alignItems: 'center', gap: 5 },
-  historyDayMetric: { color: '#455267', fontSize: 10 },
+  historyDayMetric: { color: colors.ink2, fontSize: 11 },
 });

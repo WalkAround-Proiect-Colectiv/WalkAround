@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getGroupChatImageUrl } from '../api/groupChat';
+import { colors, radii } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
 export interface PreviewImage {
   uri: string;
@@ -58,7 +60,7 @@ export default function GroupChatImagePreview({ image, onClose }: Props) {
         <Text style={styles.title}>Image preview</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Close image preview"
           onPress={onClose} style={styles.close}>
-          <X size={22} color="#253043" />
+          <X size={22} color={colors.ink} />
         </Pressable>
       </View>
       <View style={styles.imageArea}>
@@ -73,12 +75,12 @@ export default function GroupChatImagePreview({ image, onClose }: Props) {
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: '#101A2B', paddingHorizontal: 16 },
+  overlay: { flex: 1, backgroundColor: colors.hud, paddingHorizontal: 16 },
   header: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { color: '#fff', fontSize: 17, fontWeight: '800' },
-  close: { width: 42, height: 42, borderRadius: 15, backgroundColor: '#fff',
+  title: { color: colors.white, fontSize: 17, fontWeight: '800' },
+  close: { width: 44, height: 44, borderRadius: radii.pill, backgroundColor: colors.surface,
     alignItems: 'center', justifyContent: 'center' },
   imageArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  hint: { color: '#E4EAF3', fontSize: 12, textAlign: 'center', paddingVertical: 8 },
-  error: { color: '#E4EAF3', fontSize: 14 },
+  hint: { color: colors.primarySoft, fontSize: 12.5, textAlign: 'center', paddingVertical: 8 },
+  error: { color: colors.primarySoft, fontSize: 14 },
 });

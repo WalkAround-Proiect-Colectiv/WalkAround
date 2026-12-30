@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { AlertTriangle, ChevronDown, ExternalLink, MapPin, RefreshCw, ShieldAlert } from 'lucide-react-native';
 import type {
   CitySuggestion, DestinationSafety, SafetyAlert, SafetyConflict,
 } from '../api/tripPlanning';
+import { colors, radii, shadows } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
-const BLUE = '#0065EB';
-const RED = '#FF0000';
-const PURPLE = '#23012C';
-const INK = '#202632';
+const BLUE = colors.primary;
+const RED = colors.danger;
+const PURPLE = colors.ink;
+const INK = colors.ink;
 
 function eventDate(value: string | null): string | null {
   return value ? value.replace('T', ' ').slice(0, 16) : null;
@@ -97,7 +99,7 @@ export default function SafetyInformationCard({ city, safety, busy, error, onChe
 
     {city && <Pressable accessibilityRole="button" disabled={busy} onPress={onCheck}
       style={[styles.checkButton, busy && styles.disabled]}>
-      {busy ? <ActivityIndicator size="small" color="#fff" /> : <RefreshCw size={17} color="#fff" />}
+      {busy ? <ActivityIndicator size="small" color={colors.onPrimary} /> : <RefreshCw size={17} color={colors.onPrimary} />}
       <Text style={styles.checkButtonText}>{busy ? 'Checking safety…' : safety ? 'Refresh safety' : 'Check safety'}</Text>
     </Pressable>}
 
@@ -164,7 +166,7 @@ export default function SafetyInformationCard({ city, safety, busy, error, onChe
         {safety.conflictsPartial && <Text style={styles.caution}>More conflict reports may exist than shown; this nearby list may be incomplete.</Text>}
       </View>
 
-      <View style={styles.noteRow}><MapPin size={15} color="#66758A" />
+      <View style={styles.noteRow}><MapPin size={15} color={colors.ink3} />
         <Text style={styles.note}>Nearby reports use available coordinates and may omit unlocated events. Check official sources before travel.</Text>
       </View>
       {linkError && <Text accessibilityRole="alert" style={styles.error}>{linkError}</Text>}
@@ -174,40 +176,40 @@ export default function SafetyInformationCard({ city, safety, busy, error, onChe
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderRadius: 26, borderWidth: 1, borderColor: '#E5E7F0', padding: 20, gap: 16 },
+  card: { backgroundColor: colors.surface, borderRadius: radii.card, borderCurve: 'continuous', padding: 22, gap: 16, boxShadow: shadows.s1 },
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  icon: { width: 43, height: 43, borderRadius: 15, backgroundColor: '#F3ECF6', alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 46, height: 46, borderRadius: 16, borderCurve: 'continuous', backgroundColor: colors.tint1, alignItems: 'center', justifyContent: 'center' },
   headingCopy: { flex: 1, gap: 3 },
-  eyebrow: { color: PURPLE, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  eyebrow: { color: PURPLE, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   title: { color: INK, fontSize: 19, fontWeight: '800' },
-  helper: { color: '#7A8595', fontSize: 13, lineHeight: 19 },
-  checkButton: { minHeight: 47, borderRadius: 14, backgroundColor: BLUE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  checkButtonText: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  helper: { color: colors.ink2, fontSize: 13, lineHeight: 19 },
+  checkButton: { minHeight: 48, borderRadius: radii.pill, backgroundColor: BLUE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  checkButtonText: { color: colors.onPrimary, fontWeight: '800', fontSize: 14 },
   disabled: { opacity: 0.55 },
-  error: { color: '#C51B2D', fontSize: 13, lineHeight: 19 },
-  meta: { color: '#7A8595', fontSize: 12, lineHeight: 18 },
-  summary: { borderRadius: 15, backgroundColor: '#F5F7FC', padding: 13, gap: 4 },
+  error: { color: colors.danger, fontSize: 13, lineHeight: 19 },
+  meta: { color: colors.ink3, fontSize: 12.5, lineHeight: 18 },
+  summary: { borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: colors.primarySoft, padding: 16, gap: 4 },
   summaryLevel: { color: BLUE, fontSize: 14, fontWeight: '800' },
-  detailsButton: { minHeight: 43, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  detailsButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   detailsButtonText: { color: BLUE, fontSize: 13, fontWeight: '800' },
   chevronOpen: { transform: [{ rotate: '180deg' }] },
   group: { gap: 9 },
   groupTitle: { color: PURPLE, fontWeight: '800', fontSize: 11, letterSpacing: 0.8 },
-  advisory: { backgroundColor: '#F1F7FF', borderRadius: 15, padding: 13, gap: 10 },
-  advisoryHigh: { backgroundColor: '#FFF1F1' },
+  advisory: { backgroundColor: colors.surface2, borderRadius: radii.input, borderCurve: 'continuous', padding: 16, gap: 10 },
+  advisoryHigh: { backgroundColor: colors.dangerBg },
   advisoryTitle: { color: BLUE, fontWeight: '800', fontSize: 15 },
-  advisoryTitleHigh: { color: '#C51B2D' },
-  agency: { borderTopWidth: 1, borderColor: '#E2E8F0', paddingTop: 9, gap: 3 },
+  advisoryTitleHigh: { color: colors.danger },
+  agency: { borderTopWidth: 1, borderColor: colors.line, paddingTop: 9, gap: 3 },
   agencyTitle: { color: INK, fontWeight: '700', fontSize: 13 },
-  detail: { color: '#455267', fontSize: 13, lineHeight: 19 },
-  empty: { color: '#66758A', fontSize: 13, lineHeight: 19 },
-  report: { borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 15, padding: 13, gap: 6 },
+  detail: { color: colors.ink2, fontSize: 13, lineHeight: 19 },
+  empty: { color: colors.ink2, fontSize: 13, lineHeight: 19 },
+  report: { backgroundColor: colors.surface2, borderRadius: radii.input, borderCurve: 'continuous', padding: 16, gap: 6 },
   reportHeading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
   reportTitle: { color: INK, fontSize: 14, fontWeight: '800', flex: 1 },
   severity: { fontSize: 12, fontWeight: '800' },
-  sourceLink: { alignSelf: 'flex-start', minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  sourceLinkText: { color: BLUE, fontSize: 12, fontWeight: '800' },
-  caution: { color: '#B13A00', fontSize: 12, lineHeight: 18 },
+  sourceLink: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sourceLinkText: { color: BLUE, fontSize: 12.5, fontWeight: '800' },
+  caution: { color: colors.warnInk, fontSize: 12.5, lineHeight: 18 },
   noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 7 },
-  note: { color: '#66758A', fontSize: 12, lineHeight: 18, flex: 1 },
+  note: { color: colors.ink3, fontSize: 12.5, lineHeight: 18, flex: 1 },
 });

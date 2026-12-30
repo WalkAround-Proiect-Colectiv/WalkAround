@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -10,10 +10,12 @@ import {
   CAPTION_MAX_LENGTH, deletePoiImage, listPoiImages, uploadPoiImage, type PoiImage,
 } from '../api/poiImages';
 import { isSafeImageUrl } from '../limits';
+import { colors, MIN_TOUCH, radii } from '../../theme/tokens';
+import { Text, TextInput } from '../../theme/typography';
 
-const BLUE = '#0065EB';
-const INK = '#363d47';
-const MUTED = '#626b78';
+const BLUE = colors.primary;
+const INK = colors.ink;
+const MUTED = colors.ink2;
 
 function message(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
@@ -29,7 +31,7 @@ function Thumbnail({ photo, onOpen }: { photo: PoiImage; onOpen(): void }) {
                onPress={onOpen} style={styles.thumb}>
       {safe && !failed
         ? <Image source={{ uri: photo.thumbnailUrl }} style={styles.thumbImage} onError={() => setFailed(true)} accessibilityIgnoresInvertColors />
-        : <Camera size={20} color="#9aa3ae" />}
+        : <Camera size={20} color={colors.ink2} />}
     </Pressable>
   );
 }
@@ -60,7 +62,7 @@ function PhotoViewer({ photo, onClose, onDeleted }: { photo: PoiImage; onClose()
       <View style={styles.viewerBackdrop}>
         <View style={styles.viewer} accessibilityViewIsModal>
           <Pressable accessibilityRole="button" accessibilityLabel="Close photo" onPress={onClose} style={styles.viewerClose}>
-            <X size={22} color="#ffffff" />
+            <X size={22} color={colors.white} />
           </Pressable>
           <View style={[styles.viewerImageBox, { aspectRatio: photo.width / photo.height }]}>
             {!error && (
@@ -68,7 +70,7 @@ function PhotoViewer({ photo, onClose, onDeleted }: { photo: PoiImage; onClose()
                      onLoad={() => setLoaded(true)} onError={() => setError('Could not load the photo. Close it and try again.')}
                      accessibilityIgnoresInvertColors />
             )}
-            {!loaded && !error && <ActivityIndicator color="#ffffff" accessibilityLabel="Loading photo" style={styles.viewerSpinner} />}
+            {!loaded && !error && <ActivityIndicator color={colors.white} accessibilityLabel="Loading photo" style={styles.viewerSpinner} />}
           </View>
           {!!photo.caption && <Text style={styles.viewerCaption}>{photo.caption}</Text>}
           <Text style={styles.viewerMeta}>Added by {photo.uploadedByName} · {added}</Text>
@@ -85,7 +87,7 @@ function PhotoViewer({ photo, onClose, onDeleted }: { photo: PoiImage; onClose()
             </View>
           ) : (
             <Pressable accessibilityRole="button" onPress={() => setConfirming(true)} style={styles.row}>
-              <Trash2 size={16} color="#ff8a80" /><Text style={styles.deleteLink}>Delete photo</Text>
+              <Trash2 size={16} color={colors.dangerBg} /><Text style={styles.deleteLink}>Delete photo</Text>
             </Pressable>
           ))}
         </View>
@@ -211,39 +213,39 @@ export default function PoiPhotos({ poiId, poiName }: { poiId: string; poiName: 
 }
 
 const styles = StyleSheet.create({
-  section: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderColor: '#eef1f5', gap: 8 },
+  section: { marginTop: 10, paddingTop: 12, borderTopWidth: 1, borderColor: colors.line, gap: 8 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: 14, fontWeight: '700', color: INK },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  addButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: '#cfe0fb' },
-  addText: { color: BLUE, fontWeight: '600', fontSize: 13 },
+  addButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: MIN_TOUCH, paddingHorizontal: 16, borderRadius: radii.pill, backgroundColor: colors.primarySoft },
+  addText: { color: BLUE, fontWeight: '700', fontSize: 13 },
   strip: { gap: 8 },
-  thumb: { width: 72, height: 72, borderRadius: 10, overflow: 'hidden', backgroundColor: '#eef4ff', alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: 76, height: 76, borderRadius: radii.small + 4, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.tint3, alignItems: 'center', justifyContent: 'center' },
   thumbImage: { width: '100%', height: '100%' },
   empty: { color: MUTED, fontSize: 13 },
   loading: { alignSelf: 'flex-start' },
-  error: { color: '#b42318', fontSize: 13 },
-  link: { color: BLUE, fontWeight: '600', fontSize: 13 },
+  error: { color: colors.danger, fontSize: 13 },
+  link: { color: BLUE, fontWeight: '700', fontSize: 13, paddingVertical: 12 },
   pending: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  pendingPreview: { width: 72, height: 72, borderRadius: 10, backgroundColor: '#eef4ff' },
+  pendingPreview: { width: 76, height: 76, borderRadius: radii.small + 4, borderCurve: 'continuous', backgroundColor: colors.tint3 },
   pendingBody: { flex: 1, gap: 8 },
-  captionInput: { borderWidth: 1, borderColor: '#d5dce6', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14, color: INK },
-  primaryButton: { backgroundColor: BLUE, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 14 },
-  primaryText: { color: '#ffffff', fontWeight: '700' },
-  plainButton: { paddingVertical: 8, paddingHorizontal: 10 },
-  plainText: { color: '#ffffff', fontWeight: '600' },
+  captionInput: { borderWidth: 1, borderColor: colors.line, borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: colors.surface, minHeight: MIN_TOUCH, paddingHorizontal: 14, paddingVertical: 8, fontSize: 14, color: INK },
+  primaryButton: { backgroundColor: BLUE, borderRadius: radii.pill, minHeight: MIN_TOUCH, justifyContent: 'center', paddingHorizontal: 20 },
+  primaryText: { color: colors.onPrimary, fontWeight: '700' },
+  plainButton: { minHeight: MIN_TOUCH, justifyContent: 'center', paddingHorizontal: 14 },
+  plainText: { color: colors.white, fontWeight: '700' },
   mutedText: { color: MUTED },
   dim: { opacity: 0.6 },
-  viewerBackdrop: { flex: 1, backgroundColor: 'rgba(10, 14, 20, 0.92)', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  viewerBackdrop: { flex: 1, backgroundColor: 'rgba(8, 16, 40, 0.92)', alignItems: 'center', justifyContent: 'center', padding: 16 },
   viewer: { width: '100%', maxWidth: 900, alignItems: 'center', gap: 10 },
-  viewerClose: { alignSelf: 'flex-end', padding: 8 },
+  viewerClose: { alignSelf: 'flex-end', width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: radii.pill, backgroundColor: 'rgba(255, 255, 255, 0.16)', alignItems: 'center', justifyContent: 'center' },
   viewerImageBox: { width: '100%', maxHeight: 640, alignItems: 'center', justifyContent: 'center' },
   viewerImage: { width: '100%', height: '100%' },
   viewerSpinner: { position: 'absolute' },
-  viewerCaption: { color: '#ffffff', fontSize: 16, fontWeight: '600', textAlign: 'center' },
-  viewerMeta: { color: '#c3cad4', fontSize: 13 },
-  viewerError: { color: '#ff8a80', fontSize: 13 },
-  deleteLink: { color: '#ff8a80', fontWeight: '600' },
-  dangerButton: { backgroundColor: '#d93838', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 14 },
-  dangerText: { color: '#ffffff', fontWeight: '700' },
+  viewerCaption: { color: colors.white, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  viewerMeta: { color: colors.surface2, fontSize: 13 },
+  viewerError: { color: colors.dangerBg, fontSize: 13 },
+  deleteLink: { color: colors.dangerBg, fontWeight: '700' },
+  dangerButton: { backgroundColor: colors.danger, borderRadius: radii.pill, minHeight: MIN_TOUCH, justifyContent: 'center', paddingHorizontal: 18 },
+  dangerText: { color: colors.white, fontWeight: '700' },
 });

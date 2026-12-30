@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, ImagePlus, ListChecks, MessageCircle, Plus, Reply, Send, Smile, X } from 'lucide-react-native';
@@ -19,8 +19,11 @@ import { closeGroupChatPoll, getGroupChatEventCursor, getGroupChatEvents,
   getGroupChatMessages, getGroupChatTicket, sendGroupChatImage, sendGroupChatMessage, voteInGroupChatPoll,
   type GroupChatMessage } from '../api/groupChat';
 import type { CreatedTripGroup } from '../api/tripGroups';
+import { colors, fonts, MIN_TOUCH, radii, shadows } from '../../theme/tokens';
+import { Text, TextInput } from '../../theme/typography';
+import { useShell } from '../../theme/ui';
 
-const BLUE = '#0065EB';
+const BLUE = colors.primary;
 const PAGE_SIZE = 50;
 const RECONNECT_DELAY_MS = 3000;
 const CATCH_UP_INTERVAL_MS = 3000;
@@ -101,6 +104,7 @@ function socketUrl(token: string): string | null {
 export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { desktop, topOffset, bottomOffset } = useShell();
   const { session } = useSession();
   const signedInUserId = session?.user.id;
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
@@ -388,14 +392,15 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
   }
 
   return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    style={[styles.screen, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-    <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) }]}>
+    style={[styles.screen, desktop && styles.screenDesktop,
+      { paddingBottom: Math.max(bottomOffset, insets.bottom, 12) }]}>
+    <View style={[styles.header, { paddingTop: desktop ? topOffset + 12 : Math.max(insets.top, 12) }]}>
       <View style={styles.headerTop}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back to group"
           onPress={() => router.replace({ pathname: '/trip-groups', params: { groupId: group.id } })}
-          style={styles.back}><ArrowLeft size={20} color="#202632" /></Pressable>
+          style={styles.back}><ArrowLeft size={20} color={colors.ink} /></Pressable>
         <Text style={styles.pageTitle}>Messages</Text>
-        <View style={styles.headerBadge}><MessageCircle size={14} color="#23012C" />
+        <View style={styles.headerBadge}><MessageCircle size={14} color={colors.ink} />
           <Text style={styles.headerBadgeText}>GROUP</Text></View>
       </View>
       <View style={styles.groupBanner}>
@@ -484,29 +489,30 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
     {replyTarget && <View style={styles.replyComposer}>
       <View style={styles.replyComposerPreview}><GroupChatQuote reply={replyTarget} /></View>
       <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply" style={styles.cancelReply} onPress={() => setReplyTarget(null)}>
-        <X size={20} color="#65758B" />
+        <X size={20} color={colors.ink3} />
       </Pressable>
     </View>}
     {pollOpen && <View style={styles.pollComposer}>
       <View style={styles.pollHeading}><ListChecks size={19} color={BLUE} />
         <Text style={styles.pollHeadingText}>Create a poll</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Cancel poll"
-          onPress={() => setPollOpen(false)}><X size={19} color="#78869A" /></Pressable>
+          onPress={() => setPollOpen(false)} style={styles.iconTouch}><X size={19} color={colors.ink3} /></Pressable>
       </View>
       <TextInput accessibilityLabel="Poll question" placeholder="What should the group decide?"
-        placeholderTextColor="#8A96A6" maxLength={2000} value={pollQuestion}
+        maxLength={2000} value={pollQuestion}
         onChangeText={setPollQuestion} style={styles.pollInput} />
       <ScrollView style={styles.pollChoiceList} keyboardShouldPersistTaps="always">
         {pollOptions.map((option, index) => <View key={index} style={styles.pollOptionRow}>
           <TextInput accessibilityLabel={`Poll choice ${index + 1}`} placeholder={`Choice ${index + 1}`}
-            placeholderTextColor="#8A96A6" maxLength={100} value={option}
+            maxLength={100} value={option}
             onChangeText={(value) => setPollOptions((current) =>
               current.map((item, position) => position === index ? value : item))}
             style={styles.pollOptionInput} />
           {pollOptions.length > 2 && <Pressable accessibilityRole="button"
             accessibilityLabel={`Remove choice ${index + 1}`}
+            style={styles.iconTouch}
             onPress={() => setPollOptions((current) => current.filter((_, position) => position !== index))}>
-            <X size={17} color="#8A96A6" />
+            <X size={17} color={colors.ink3} />
           </Pressable>}
         </View>)}
       </ScrollView>
@@ -529,7 +535,7 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
         <Text style={styles.previewText}>Tap to preview image</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Remove selected image"
-        onPress={() => setImageAsset(null)}><X size={19} color="#65758B" /></Pressable>
+        onPress={() => setImageAsset(null)} style={styles.iconTouch}><X size={19} color={colors.ink3} /></Pressable>
     </View>}
     <GroupChatImagePreview key={previewImage?.messageId ?? (previewImage ? 'local' : 'none')}
       image={previewImage} onClose={() => setPreviewImage(null)} />
@@ -568,121 +574,120 @@ export default function GroupChatScreen({ group }: { group: CreatedTripGroup }) 
           setPollOpen(false);
           setShowEmojis((open) => !open);
         }} style={[styles.emojiToggle, showEmojis && styles.emojiToggleActive]}>
-        <Smile size={21} color={showEmojis ? BLUE : '#7D8B9E'} />
+        <Smile size={21} color={showEmojis ? BLUE : colors.ink3} />
       </Pressable>
       <TextInput ref={composerRef} accessibilityLabel={imageAsset ? 'Image caption' : 'Group message'} multiline maxLength={2000}
-        placeholder={imageAsset ? 'Add a caption (optional)' : 'Message your group'} placeholderTextColor="#8A96A6"
+        placeholder={imageAsset ? 'Add a caption (optional)' : 'Message your group'}
         style={styles.input} value={draft} onChangeText={setDraft} selection={selection}
         onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
         onFocus={() => setShowEmojis(false)} />
       <Pressable accessibilityRole="button" accessibilityLabel="Send message"
         disabled={sending || Boolean(pending) || (!draft.trim() && !imageAsset)} onPress={submit}
         style={[styles.sendButton, (sending || Boolean(pending) || (!draft.trim() && !imageAsset)) && styles.disabled]}>
-        <Send size={19} color="#fff" />
+        <Send size={19} color={colors.onPrimary} />
       </Pressable>
     </View>
   </KeyboardAvoidingView>;
 }
 
 const styles = StyleSheet.create({
-  replyAction: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingHorizontal: 8 },
+  replyAction: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: MIN_TOUCH, paddingHorizontal: 8 },
   ownReplyAction: { alignSelf: 'flex-end' },
   pollReplyAction: { alignSelf: 'center', width: '100%', maxWidth: 450 },
   replyActionText: { color: BLUE, fontSize: 12, fontWeight: '600' },
   replyComposer: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8 },
   replyComposerPreview: { flex: 1, minWidth: 0 },
-  cancelReply: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  screen: { flex: 1, backgroundColor: '#F6F8FC' },
-  header: { paddingHorizontal: 16, paddingBottom: 15, backgroundColor: '#fff', gap: 15,
-    borderBottomWidth: 1, borderBottomColor: '#E5EAF2' },
+  cancelReply: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
+  iconTouch: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
+  screen: { flex: 1, backgroundColor: colors.bg },
+  screenDesktop: { width: '100%', maxWidth: 920, alignSelf: 'center' },
+  header: { paddingHorizontal: 16, paddingBottom: 15, backgroundColor: colors.surface, gap: 15,
+    borderBottomLeftRadius: radii.card, borderBottomRightRadius: radii.card, borderCurve: 'continuous',
+    boxShadow: shadows.s1 },
   headerTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  back: { width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#F3F6FA' },
-  pageTitle: { flex: 1, color: '#202632', fontSize: 19, fontWeight: '800' },
-  headerBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10,
-    paddingVertical: 7, borderRadius: 20, backgroundColor: '#F4EDF6' },
-  headerBadgeText: { color: '#23012C', fontSize: 10, fontWeight: '800', letterSpacing: 0.7 },
+  back: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.primarySoft },
+  pageTitle: { flex: 1, color: colors.ink, fontSize: 22, fontFamily: fonts.display },
+  headerBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12,
+    paddingVertical: 7, borderRadius: radii.pill, backgroundColor: colors.tint5 },
+  headerBadgeText: { color: colors.ink, fontSize: 10, fontWeight: '800', letterSpacing: 0.7 },
   groupBanner: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 11,
-    borderRadius: 19, backgroundColor: '#F5F8FF', borderWidth: 1, borderColor: '#E4EDFB' },
-  icon: { width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#E3EFFF' },
+    borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: colors.tint4 },
+  icon: { width: 46, height: 46, borderRadius: 16, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.surface },
   heading: { flex: 1 },
-  title: { color: '#202632', fontSize: 16, fontWeight: '800' },
-  subtitle: { color: '#78869A', fontSize: 11, marginTop: 2 },
-  connectionPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9,
-    paddingVertical: 6, borderRadius: 14, backgroundColor: '#EDF1F6' },
-  connectionPillLive: { backgroundColor: '#E7F7EF' },
-  connectionDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#9AA6B5' },
-  connectionDotLive: { backgroundColor: '#22A76B' },
-  status: { color: '#687587', fontSize: 10, fontWeight: '700' },
-  statusLive: { color: '#168457' },
+  title: { color: colors.ink, fontSize: 16, fontWeight: '800' },
+  subtitle: { color: colors.ink2, fontSize: 11, marginTop: 2 },
+  connectionPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10,
+    paddingVertical: 6, borderRadius: radii.pill, backgroundColor: colors.surface },
+  connectionPillLive: { backgroundColor: colors.safeBg },
+  connectionDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.ink3 },
+  connectionDotLive: { backgroundColor: colors.safeInk },
+  status: { color: colors.ink2, fontSize: 10, fontWeight: '700' },
+  statusLive: { color: colors.safeInk },
   messages: { flex: 1 },
   messageContent: { paddingHorizontal: 16, paddingVertical: 20, gap: 10,
     flexGrow: 1, justifyContent: 'flex-end' },
   dayRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 10 },
-  dayLine: { flex: 1, height: 1, backgroundColor: '#E4EAF2' },
-  dayText: { color: '#8895A6', fontSize: 11, fontWeight: '700' },
-  bubble: { maxWidth: '84%', borderRadius: 20, paddingHorizontal: 15, paddingVertical: 10, gap: 5 },
-  ownBubble: { alignSelf: 'flex-end', backgroundColor: BLUE, borderBottomRightRadius: 6,
-    shadowColor: BLUE, shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
-  otherBubble: { alignSelf: 'flex-start', backgroundColor: '#fff', borderWidth: 1,
-    borderColor: '#E7ECF4', borderBottomLeftRadius: 6,
-    shadowColor: '#33415C', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
-  sender: { color: '#23012C', fontWeight: '800', fontSize: 11 },
-  ownText: { color: '#fff', fontSize: 14, lineHeight: 21 },
-  messageText: { color: '#253043', fontSize: 14, lineHeight: 21 },
-  ownTime: { color: '#D9E9FF', fontSize: 10, alignSelf: 'flex-end' },
-  time: { color: '#8793A3', fontSize: 10, alignSelf: 'flex-end' },
+  dayLine: { flex: 1, height: 1, backgroundColor: colors.line },
+  dayText: { color: colors.ink3, fontSize: 11, fontWeight: '700' },
+  bubble: { maxWidth: '84%', borderRadius: 22, borderCurve: 'continuous', paddingHorizontal: 15, paddingVertical: 10, gap: 5 },
+  ownBubble: { alignSelf: 'flex-end', backgroundColor: BLUE, borderBottomRightRadius: 6, boxShadow: shadows.s1 },
+  otherBubble: { alignSelf: 'flex-start', backgroundColor: colors.surface, borderBottomLeftRadius: 6,
+    boxShadow: shadows.s1 },
+  sender: { color: colors.routeStrong, fontWeight: '800', fontSize: 11 },
+  ownText: { color: colors.onPrimary, fontSize: 14, lineHeight: 21 },
+  messageText: { color: colors.ink, fontSize: 14, lineHeight: 21 },
+  ownTime: { color: colors.primarySoft, fontSize: 10, alignSelf: 'flex-end' },
+  time: { color: colors.ink3, fontSize: 10, alignSelf: 'flex-end' },
   emptyCard: { alignSelf: 'center', alignItems: 'center', gap: 8, maxWidth: 270, marginTop: 36 },
-  emptyIcon: { width: 54, height: 54, borderRadius: 20, backgroundColor: '#E5F0FF',
+  emptyIcon: { width: 58, height: 58, borderRadius: 22, borderCurve: 'continuous', backgroundColor: colors.tint3,
     alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  emptyTitle: { color: '#253043', fontSize: 16, fontWeight: '800', textAlign: 'center' },
-  empty: { color: '#7D8B9E', fontSize: 13, lineHeight: 19, textAlign: 'center' },
-  older: { alignSelf: 'center', padding: 8 },
+  emptyTitle: { color: colors.ink, fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  empty: { color: colors.ink2, fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  older: { alignSelf: 'center', minHeight: MIN_TOUCH, justifyContent: 'center', padding: 8 },
   olderText: { color: BLUE, fontWeight: '700', fontSize: 13 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginHorizontal: 12,
-    padding: 7, paddingLeft: 8, backgroundColor: '#fff', borderRadius: 22,
-    borderWidth: 1, borderColor: '#E3EAF3',
-    shadowColor: '#253043', shadowOpacity: 0.08, shadowRadius: 12,
-    shadowOffset: { width: 0, height: 3 }, elevation: 3 },
-  toolsRow: { flexDirection: 'row', gap: 7, marginHorizontal: 14, marginBottom: 7 },
-  toolButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 10, borderRadius: 11, backgroundColor: '#EAF3FF' },
-  toolButtonActive: { backgroundColor: '#D7E9FF' },
-  toolText: { color: BLUE, fontSize: 11, fontWeight: '800' },
-  pollComposer: { marginHorizontal: 12, marginBottom: 8, padding: 14, borderRadius: 20,
-    backgroundColor: '#fff', borderWidth: 1, borderColor: '#DDE8F7', gap: 9 },
+    padding: 7, paddingLeft: 8, backgroundColor: colors.surface, borderRadius: radii.card, borderCurve: 'continuous',
+    boxShadow: shadows.s2 },
+  toolsRow: { flexDirection: 'row', gap: 8, marginHorizontal: 14, marginBottom: 8 },
+  toolButton: { minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 6,
+    paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: colors.primarySoft },
+  toolButtonActive: { backgroundColor: colors.tint3 },
+  toolText: { color: BLUE, fontSize: 12, fontWeight: '800' },
+  pollComposer: { marginHorizontal: 12, marginBottom: 8, padding: 16, borderRadius: radii.card, borderCurve: 'continuous',
+    backgroundColor: colors.surface, boxShadow: shadows.s1, gap: 9 },
   pollHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pollHeadingText: { flex: 1, color: '#253043', fontSize: 15, fontWeight: '800' },
-  pollInput: { minHeight: 44, borderRadius: 12, backgroundColor: '#F5F7FB',
-    paddingHorizontal: 12, color: '#253043', fontSize: 13, outlineWidth: 0 },
+  pollHeadingText: { flex: 1, color: colors.ink, fontSize: 15, fontWeight: '800' },
+  pollInput: { minHeight: MIN_TOUCH, borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: colors.surface2,
+    paddingHorizontal: 14, color: colors.ink, fontSize: 13, outlineWidth: 0 },
   pollChoiceList: { flexGrow: 0, maxHeight: 160 },
   pollOptionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 7 },
-  pollOptionInput: { flex: 1, minHeight: 39, borderRadius: 11, backgroundColor: '#F5F7FB',
-    paddingHorizontal: 12, color: '#253043', fontSize: 13, outlineWidth: 0 },
+  pollOptionInput: { flex: 1, minHeight: MIN_TOUCH, borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: colors.surface2,
+    paddingHorizontal: 14, color: colors.ink, fontSize: 13, outlineWidth: 0 },
   pollActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  addChoice: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 8 },
+  addChoice: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: MIN_TOUCH },
   addChoiceText: { color: BLUE, fontSize: 12, fontWeight: '700' },
-  createPollButton: { minHeight: 38, borderRadius: 12, backgroundColor: BLUE,
-    paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  createPollText: { color: '#fff', fontSize: 12, fontWeight: '800' },
-  pendingType: { color: '#D9E9FF', fontSize: 10, fontWeight: '800' },
-  pendingImage: { width: 180, height: 130, borderRadius: 12 },
+  createPollButton: { minHeight: MIN_TOUCH, borderRadius: radii.pill, backgroundColor: BLUE,
+    paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  createPollText: { color: colors.onPrimary, fontSize: 13, fontWeight: '800' },
+  pendingType: { color: colors.primarySoft, fontSize: 10, fontWeight: '800' },
+  pendingImage: { width: 180, height: 130, borderRadius: radii.small },
   imagePreview: { flexDirection: 'row', alignItems: 'center', gap: 10,
-    marginHorizontal: 14, marginBottom: 8, padding: 8, borderRadius: 14,
-    backgroundColor: '#EAF3FF' },
-  previewOpen: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  previewImage: { width: 42, height: 42, borderRadius: 9 },
-  previewText: { color: '#253043', fontSize: 12, fontWeight: '700' },
-  emojiToggle: { width: 43, height: 43, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  emojiToggleActive: { backgroundColor: '#E5F0FF' },
-  input: { flex: 1, maxHeight: 110, minHeight: 43, borderRadius: 15, backgroundColor: '#F5F7FB',
-    color: '#202632', paddingHorizontal: 14, paddingVertical: 11, fontSize: 14, outlineWidth: 0 },
-  sendButton: { width: 43, height: 43, borderRadius: 15, backgroundColor: BLUE,
+    marginHorizontal: 14, marginBottom: 8, padding: 8, borderRadius: radii.input, borderCurve: 'continuous',
+    backgroundColor: colors.tint4 },
+  previewOpen: { flex: 1, minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  previewImage: { width: 42, height: 42, borderRadius: 10 },
+  previewText: { color: colors.ink, fontSize: 12, fontWeight: '700' },
+  emojiToggle: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+  emojiToggleActive: { backgroundColor: colors.primarySoft },
+  input: { flex: 1, maxHeight: 110, minHeight: MIN_TOUCH, borderRadius: 22, borderCurve: 'continuous', backgroundColor: colors.surface2,
+    color: colors.ink, paddingHorizontal: 16, paddingVertical: 12, fontSize: 14, outlineWidth: 0 },
+  sendButton: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: radii.pill, backgroundColor: BLUE,
     alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.5 },
-  error: { color: '#C51B2D', fontSize: 12, paddingHorizontal: 16, paddingTop: 8 },
-  retryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 },
-  retryText: { color: BLUE, fontWeight: '700' },
-  discardText: { color: '#C51B2D', fontWeight: '700' },
+  error: { color: colors.danger, fontSize: 12, paddingHorizontal: 16, paddingTop: 8 },
+  retryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16 },
+  retryText: { color: BLUE, fontWeight: '700', minHeight: MIN_TOUCH, textAlignVertical: 'center', lineHeight: MIN_TOUCH },
+  discardText: { color: colors.danger, fontWeight: '700', minHeight: MIN_TOUCH, textAlignVertical: 'center', lineHeight: MIN_TOUCH },
 });

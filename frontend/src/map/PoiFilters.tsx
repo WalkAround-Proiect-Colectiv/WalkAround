@@ -1,5 +1,8 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
+import { colors, fonts, MIN_TOUCH, radii, shadows } from '../theme/tokens';
+import { Text } from '../theme/typography';
 import type { EventTypeFilter, PoiFilter } from './filters';
 
 type Props = {
@@ -12,6 +15,7 @@ type Props = {
 };
 
 export default function PoiFilters({ visible, poiFilter, eventType, signedIn, onChange, onClose }: Props) {
+  const insets = useSafeAreaInsets();
   function option(label: string, selected: boolean, onPress: () => void) {
     return <Pressable key={label} accessibilityRole="radio" accessibilityState={{ checked: selected }} aria-checked={selected}
       onPress={onPress} style={[styles.option, selected && styles.selected]}>
@@ -20,11 +24,11 @@ export default function PoiFilters({ visible, poiFilter, eventType, signedIn, on
   }
 
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-    <View style={styles.overlay}>
+    <View style={[styles.overlay, { paddingTop: Math.max(insets.top, 20), paddingBottom: Math.max(insets.bottom, 20) }]}>
       <View style={styles.panel} accessibilityViewIsModal>
         <View style={styles.header}>
           <Text accessibilityRole="header" style={styles.title}>Map filters</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close map filters" onPress={onClose} style={styles.close}><X size={24} color="#404954" /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close map filters" onPress={onClose} style={styles.close}><X size={22} color={colors.ink} strokeWidth={2.2} /></Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={styles.label}>Show on map</Text>
@@ -51,18 +55,18 @@ export default function PoiFilters({ visible, poiFilter, eventType, signedIn, on
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: '#00000066', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  panel: { width: '100%', maxWidth: 440, maxHeight: '90%', backgroundColor: '#fff', borderRadius: 24, padding: 20 },
+  overlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 },
+  panel: { width: '100%', maxWidth: 440, maxHeight: '100%', backgroundColor: colors.bg, borderRadius: radii.sheet, borderCurve: 'continuous', padding: 24, boxShadow: shadows.s3 } as ViewStyle,
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: '#26313e' },
-  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  title: { fontFamily: fonts.display, fontSize: 26, color: colors.ink },
+  close: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: radii.pill, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   content: { gap: 14 },
-  label: { fontSize: 16, fontWeight: '600', color: '#26313e' },
+  label: { fontSize: 16, fontWeight: '700', color: colors.ink },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  option: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: '#dce0e5' },
-  optionText: { color: '#0065EB', fontSize: 15, fontWeight: '600' },
-  selected: { backgroundColor: '#0065EB', borderColor: '#0065EB' },
-  selectedText: { color: '#fff', fontSize: 15, fontWeight: '600' },
-  hint: { color: '#626d7a', fontSize: 13, lineHeight: 20 },
-  done: { marginTop: 16, minHeight: 48, borderRadius: 14, backgroundColor: '#0065EB', alignItems: 'center', justifyContent: 'center' },
+  option: { minHeight: MIN_TOUCH, justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 10, borderRadius: radii.pill, backgroundColor: colors.surface, boxShadow: shadows.s1 } as ViewStyle,
+  optionText: { color: colors.ink, fontSize: 15, fontWeight: '700' },
+  selected: { backgroundColor: colors.ink },
+  selectedText: { color: colors.white, fontSize: 15, fontWeight: '700' },
+  hint: { color: colors.ink2, fontSize: 13, lineHeight: 20 },
+  done: { marginTop: 16, minHeight: 54, borderRadius: radii.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
 });

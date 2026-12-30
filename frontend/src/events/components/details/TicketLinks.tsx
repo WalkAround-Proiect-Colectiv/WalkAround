@@ -1,11 +1,13 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { ExternalLink, Ticket } from 'lucide-react-native';
 import type { TicketLinkGroups } from '../../details';
 import { isSafeLink } from '../../format';
+import { Text } from '../../../theme/typography';
+import { colors, fonts, MIN_TOUCH, radii, shadows } from '../../../theme/tokens';
 
-const BLUE = '#0065EB';
-const INK = '#202632';
-const MUTED = '#5f6b7a';
+const BLUE = colors.primary;
+const INK = colors.ink;
+const MUTED = colors.ink2;
 
 export interface TicketLinksProps {
   ticketGroups: TicketLinkGroups;
@@ -41,9 +43,9 @@ export default function TicketLinks({
             onPress={() => onOpenLink(ticket.url)}
             style={styles.buyButton}
           >
-            <Ticket size={18} color="#fff" />
+            <Ticket size={18} color={colors.onPrimary} />
             <Text style={styles.buyButtonText}>{label}</Text>
-            <ExternalLink size={16} color="#fff" />
+            <ExternalLink size={16} color={colors.onPrimary} />
           </Pressable>
         );
       })}
@@ -88,39 +90,38 @@ export default function TicketLinks({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#e3e8ef',
-    padding: 14,
-    gap: 10,
+    backgroundColor: colors.tint2,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: 20,
+    gap: 12,
+    boxShadow: shadows.s1,
   },
-  heading: { color: INK, fontSize: 15, fontWeight: '700' },
+  heading: { color: INK, fontFamily: fonts.display, fontSize: 22, lineHeight: 28 },
   buyButton: {
-    minHeight: 46,
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 10,
     backgroundColor: BLUE,
-    borderRadius: 12,
-    paddingHorizontal: 14,
+    borderRadius: radii.pill,
+    paddingHorizontal: 20,
     paddingVertical: 11,
+    boxShadow: shadows.float,
   },
-  buyButtonText: { color: '#fff', fontSize: 15, fontWeight: '700', flexShrink: 1 },
+  buyButtonText: { color: colors.onPrimary, fontSize: 15.5, fontWeight: '700', flexShrink: 1 },
   infoRow: {
-    minHeight: 44,
+    minHeight: MIN_TOUCH,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#d5dce6',
-    backgroundColor: '#f8fafc',
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
   },
-  infoRowText: { color: BLUE, fontSize: 14, fontWeight: '600', flexShrink: 1 },
-  emptyBlock: { gap: 8 },
-  emptyText: { color: MUTED, fontSize: 14, lineHeight: 20 },
+  infoRowText: { color: BLUE, fontSize: 14.5, fontWeight: '700', flexShrink: 1 },
+  emptyBlock: { gap: 10 },
+  emptyText: { color: MUTED, fontSize: 15, lineHeight: 21 },
 });

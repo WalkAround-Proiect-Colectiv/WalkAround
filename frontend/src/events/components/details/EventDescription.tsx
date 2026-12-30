@@ -1,8 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
+import { Text } from '../../../theme/typography';
+import { colors, fonts, radii, shadows } from '../../../theme/tokens';
 
-const BLUE = '#0065EB';
-const INK = '#202632';
+const BLUE = colors.primary;
+const INK = colors.ink;
 const COLLAPSE_CHAR_THRESHOLD = 260;
 
 export interface EventDescriptionProps {
@@ -48,15 +50,15 @@ export default function EventDescription({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#e3e8ef',
-    padding: 14,
-    gap: 8,
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: 20,
+    gap: 10,
+    boxShadow: shadows.s1,
   },
-  heading: { color: INK, fontSize: 15, fontWeight: '700' },
-  body: { color: INK, fontSize: 15, lineHeight: 22 },
+  heading: { color: INK, fontFamily: fonts.display, fontSize: 22, lineHeight: 28 },
+  body: { color: INK, fontSize: 15.5, lineHeight: 23 },
   toggleButton: {
     flexDirection: 'row',
     alignItems: 'center',

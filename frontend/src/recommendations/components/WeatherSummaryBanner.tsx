@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import {
   Cloud,
   CloudFog,
@@ -9,9 +9,20 @@ import {
   AlertCircle,
 } from 'lucide-react-native';
 import type { WeatherBucket } from '../recommendations.types';
+import { Text } from '../../theme/typography';
+import { colors, radii, shadows } from '../../theme/tokens';
 
-const BLUE = '#0065EB';
-const INK = '#202632';
+const BLUE = colors.primary;
+const INK = colors.ink;
+
+const BUCKET_TINT: Record<WeatherBucket, string> = {
+  CLEAR: colors.tint4,
+  RAIN: colors.tint3,
+  STORM: colors.tint5,
+  SNOW: colors.tint3,
+  FOG: colors.surface2,
+  CLOUDY: colors.tint3,
+};
 
 export interface WeatherSummaryBannerProps {
   weatherBucket: WeatherBucket;
@@ -24,18 +35,18 @@ export interface WeatherSummaryBannerProps {
 function WeatherIcon({ bucket }: { bucket: WeatherBucket }) {
   switch (bucket) {
     case 'CLEAR':
-      return <Sun size={26} color="#E9A51B" />;
+      return <Sun size={28} color={colors.warnInk} />;
     case 'RAIN':
-      return <CloudRain size={26} color={BLUE} />;
+      return <CloudRain size={28} color={BLUE} />;
     case 'STORM':
-      return <CloudLightning size={26} color="#C51B2D" />;
+      return <CloudLightning size={28} color={colors.danger} />;
     case 'SNOW':
-      return <CloudSnow size={26} color={BLUE} />;
+      return <CloudSnow size={28} color={BLUE} />;
     case 'FOG':
-      return <CloudFog size={26} color="#566276" />;
+      return <CloudFog size={28} color={colors.ink2} />;
     case 'CLOUDY':
     default:
-      return <Cloud size={26} color={BLUE} />;
+      return <Cloud size={28} color={BLUE} />;
   }
 }
 
@@ -49,7 +60,10 @@ export default function WeatherSummaryBanner({
   const showDegradedNotice = degraded || isStale;
 
   return (
-    <View style={styles.banner} accessibilityRole="summary">
+    <View
+      style={[styles.banner, { backgroundColor: BUCKET_TINT[weatherBucket] ?? colors.tint3 }]}
+      accessibilityRole="summary"
+    >
       <View style={styles.iconCircle}>
         <WeatherIcon bucket={weatherBucket} />
       </View>
@@ -64,7 +78,7 @@ export default function WeatherSummaryBanner({
         </View>
         {showDegradedNotice ? (
           <View style={styles.staleRow}>
-            <AlertCircle size={14} color="#9A5B00" />
+            <AlertCircle size={15} color={colors.warnInk} />
             <Text style={styles.staleText}>
               {degraded
                 ? 'Live weather unavailable · showing general recommendations'
@@ -85,18 +99,17 @@ const styles = StyleSheet.create({
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    padding: 16,
-    borderRadius: 18,
-    backgroundColor: '#EAF3FF',
-    borderWidth: 1,
-    borderColor: '#C9DDFB',
+    gap: 16,
+    padding: 20,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    boxShadow: shadows.s1,
   },
   iconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    backgroundColor: '#ffffff',
+    width: 56,
+    height: 56,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -113,23 +126,23 @@ const styles = StyleSheet.create({
   summary: {
     flex: 1,
     color: INK,
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '800',
   },
   tempPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: '#ffffff',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
   },
   tempText: {
     color: BLUE,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
   },
   subtext: {
-    color: '#455267',
-    fontSize: 13,
+    color: colors.ink2,
+    fontSize: 14,
   },
   staleRow: {
     flexDirection: 'row',
@@ -139,8 +152,8 @@ const styles = StyleSheet.create({
   },
   staleText: {
     flex: 1,
-    color: '#9A5B00',
-    fontSize: 12,
+    color: colors.warnInk,
+    fontSize: 13,
     fontWeight: '600',
   },
 });

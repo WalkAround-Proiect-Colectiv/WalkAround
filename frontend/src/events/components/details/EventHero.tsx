@@ -1,9 +1,8 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { CalendarDays, Clock } from 'lucide-react-native';
 import { isSafeLink } from '../../format';
-
-const BLUE = '#0065EB';
-const INK = '#202632';
+import { Text } from '../../../theme/typography';
+import { colors, fonts, radii, rooms } from '../../../theme/tokens';
 
 export interface EventHeroProps {
   title: string;
@@ -18,34 +17,34 @@ export default function EventHero({ title, imageUrl, past }: EventHeroProps) {
         <Image source={{ uri: imageUrl }} style={styles.image} accessibilityIgnoresInvertColors />
       ) : (
         <View style={[styles.image, styles.placeholder]}>
-          <CalendarDays size={36} color={BLUE} />
+          <CalendarDays size={40} color={rooms.explore.stamp} />
         </View>
       )}
       {past && (
         <View style={styles.pastBadge}>
-          <Clock size={14} color="#6b7280" />
+          <Clock size={14} color={colors.ink2} />
           <Text style={styles.pastBadgeText}>Past event</Text>
         </View>
       )}
-      <Text style={styles.title}>{title}</Text>
+      <Text accessibilityRole="header" style={styles.title}>{title}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 10 },
-  image: { width: '100%', height: 190, borderRadius: 16, backgroundColor: '#eef4ff' },
+  container: { gap: 14 },
+  image: { width: '100%', height: 230, borderRadius: radii.card, borderCurve: 'continuous', backgroundColor: colors.tint1 },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
   pastBadge: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: '#e5e7eb',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface2,
   },
-  pastBadgeText: { color: '#374151', fontSize: 12, fontWeight: '700' },
-  title: { color: INK, fontSize: 22, fontWeight: '800', lineHeight: 28 },
+  pastBadgeText: { color: colors.ink, fontSize: 12.5, fontWeight: '700' },
+  title: { color: colors.ink, fontFamily: fonts.display, fontSize: 30, lineHeight: 36 },
 });

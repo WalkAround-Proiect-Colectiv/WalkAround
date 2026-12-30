@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Search, X } from 'lucide-react-native';
 import catalog from '../data/emojiCatalog.json';
+import { colors, radii, shadows } from '../../theme/tokens';
+import { Text, TextInput } from '../../theme/typography';
 
 type EmojiEntry = [glyph: string, name: string, groupIndex: number];
 
@@ -32,12 +34,12 @@ export default function EmojiPicker({ onClose, onSelect }: Props) {
         <Text style={styles.subtitle}>Browse the full emoji collection</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Close emoji palette"
-        onPress={onClose} style={styles.closeButton}><X size={18} color="#4D5A6B" /></Pressable>
+        onPress={onClose} style={styles.closeButton}><X size={18} color={colors.ink} /></Pressable>
     </View>
     <View style={styles.searchBox}>
-      <Search size={17} color="#8693A5" />
+      <Search size={17} color={colors.ink2} />
       <TextInput accessibilityLabel="Search emojis" value={search} onChangeText={setSearch}
-        placeholder="Search emojis" placeholderTextColor="#8A96A6" style={styles.searchInput} />
+        placeholder="Search emojis" placeholderTextColor={colors.placeholder} style={styles.searchInput} />
     </View>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}
       keyboardShouldPersistTaps="always" contentContainerStyle={styles.categories}>
@@ -64,28 +66,26 @@ export default function EmojiPicker({ onClose, onSelect }: Props) {
 
 const styles = StyleSheet.create({
   panel: { alignSelf: 'center', width: '94%', maxWidth: 600, marginBottom: 8,
-    padding: 12, borderRadius: 22,
-    backgroundColor: '#fff', borderWidth: 1, borderColor: '#E3EAF3',
-    shadowColor: '#253043', shadowOpacity: 0.09, shadowRadius: 14,
-    shadowOffset: { width: 0, height: -2 }, elevation: 4 },
+    padding: 14, borderRadius: radii.card, borderCurve: 'continuous',
+    backgroundColor: colors.surface, boxShadow: shadows.s2 },
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  title: { color: '#253043', fontSize: 15, fontWeight: '800' },
-  subtitle: { color: '#8390A2', fontSize: 11, marginTop: 2 },
-  closeButton: { width: 32, height: 32, borderRadius: 11, backgroundColor: '#F2F5F9',
+  title: { color: colors.ink, fontSize: 15, fontWeight: '800' },
+  subtitle: { color: colors.ink3, fontSize: 12, marginTop: 2 },
+  closeButton: { width: 44, height: 44, borderRadius: radii.pill, backgroundColor: colors.surface2,
     alignItems: 'center', justifyContent: 'center' },
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 39, paddingHorizontal: 11,
-    borderRadius: 13, backgroundColor: '#F4F7FB' },
-  searchInput: { flex: 1, color: '#253043', fontSize: 13, outlineWidth: 0 },
-  categoryScroll: { flexGrow: 0, maxHeight: 50 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 14,
+    borderRadius: radii.pill, backgroundColor: colors.surface2 },
+  searchInput: { flex: 1, color: colors.ink, fontSize: 14, outlineWidth: 0 },
+  categoryScroll: { flexGrow: 0, maxHeight: 56 },
   categories: { gap: 6, paddingVertical: 10 },
-  category: { paddingHorizontal: 11, height: 30, borderRadius: 15, backgroundColor: '#F3F6FA',
+  category: { paddingHorizontal: 14, height: 36, borderRadius: radii.pill, backgroundColor: colors.surface2,
     alignItems: 'center', justifyContent: 'center' },
-  activeCategory: { backgroundColor: '#E5F0FF' },
-  categoryText: { color: '#687587', fontSize: 11, fontWeight: '700' },
-  activeCategoryText: { color: '#0065EB' },
+  activeCategory: { backgroundColor: colors.primary },
+  categoryText: { color: colors.ink2, fontSize: 12, fontWeight: '700' },
+  activeCategoryText: { color: colors.onPrimary },
   list: { flex: 1 },
   grid: { paddingBottom: 8 },
-  emojiButton: { width: '12.5%', height: 42, alignItems: 'center', justifyContent: 'center' },
+  emojiButton: { width: '12.5%', height: 44, alignItems: 'center', justifyContent: 'center' },
   emoji: { fontSize: 25 },
-  noResults: { color: '#8390A2', fontSize: 12, textAlign: 'center', marginTop: 30 },
+  noResults: { color: colors.ink3, fontSize: 12.5, textAlign: 'center', marginTop: 30 },
 });

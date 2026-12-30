@@ -1,10 +1,11 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Building2, MapPin, Trees } from 'lucide-react-native';
 import type { ActivityRecommendationItem } from '../recommendations.types';
+import { Text } from '../../theme/typography';
+import { colors, radii, shadows } from '../../theme/tokens';
 
-const BLUE = '#0065EB';
-const PURPLE = '#23012C';
-const INK = '#202632';
+const BLUE = colors.primary;
+const INK = colors.ink;
 
 export interface ActivityCardProps {
   item: ActivityRecommendationItem;
@@ -27,8 +28,8 @@ export default function ActivityCard({ item }: ActivityCardProps) {
       style={styles.card}
     >
       <View style={styles.headerRow}>
-        <View style={styles.iconBox}>
-          <MapPin size={19} color={BLUE} />
+        <View style={[styles.iconBox, item.indoor ? styles.indoorBox : styles.outdoorBox]}>
+          <MapPin size={20} color={BLUE} />
         </View>
         <View style={styles.titleColumn}>
           <View style={styles.badgesRow}>
@@ -42,9 +43,9 @@ export default function ActivityCard({ item }: ActivityCardProps) {
               ]}
             >
               {item.indoor ? (
-                <Building2 size={12} color={PURPLE} />
+                <Building2 size={13} color={colors.ink} />
               ) : (
-                <Trees size={12} color="#0D6832" />
+                <Trees size={13} color={colors.safeInk} />
               )}
               <Text
                 style={[
@@ -71,29 +72,34 @@ export default function ActivityCard({ item }: ActivityCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#E3EAF2',
-    borderRadius: 20,
-    padding: 16,
-    gap: 10,
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: 20,
+    gap: 12,
+    boxShadow: shadows.s1,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: 14,
   },
   iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    backgroundColor: '#EAF3FF',
+    width: 46,
+    height: 46,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  indoorBox: {
+    backgroundColor: colors.tint3,
+  },
+  outdoorBox: {
+    backgroundColor: colors.tint2,
+  },
   titleColumn: {
     flex: 1,
-    gap: 6,
+    gap: 8,
   },
   badgesRow: {
     flexDirection: 'row',
@@ -102,59 +108,59 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   categoryChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    backgroundColor: '#EAF3FF',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primarySoft,
   },
   categoryChipText: {
     color: BLUE,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   environmentBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
   },
   indoorBadge: {
-    backgroundColor: '#F3EBF6',
+    backgroundColor: colors.tint3,
   },
   outdoorBadge: {
-    backgroundColor: '#E6F6EC',
+    backgroundColor: colors.safeBg,
   },
   environmentBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   indoorBadgeText: {
-    color: PURPLE,
+    color: colors.ink,
   },
   outdoorBadgeText: {
-    color: '#0D6832',
+    color: colors.safeInk,
   },
   distance: {
     marginLeft: 'auto',
-    color: '#566276',
-    fontSize: 12,
+    color: colors.ink2,
+    fontSize: 13,
     fontWeight: '700',
   },
   name: {
     color: INK,
-    fontSize: 17,
-    lineHeight: 22,
+    fontSize: 18,
+    lineHeight: 23,
     fontWeight: '800',
   },
   reason: {
-    color: '#455267',
-    fontSize: 13,
-    lineHeight: 19,
+    color: colors.ink2,
+    fontSize: 14.5,
+    lineHeight: 21,
   },
   meta: {
-    color: '#626b78',
-    fontSize: 12,
+    color: colors.ink2,
+    fontSize: 13,
   },
 });

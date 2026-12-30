@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { LogIn } from 'lucide-react-native';
+import { Text } from '../../theme/typography';
 import AuthLayout, { authColors, authStyles as styles } from '../../auth/components/AuthLayout';
 import { Link, useRouter } from 'expo-router';
 import GoogleAuthButton from '../../auth/components/GoogleAuthButton';

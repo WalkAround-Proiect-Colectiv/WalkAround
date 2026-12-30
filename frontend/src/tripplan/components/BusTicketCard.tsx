@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { BusFront, ExternalLink } from 'lucide-react-native';
 import type { BusItinerary, BusJourney, BusStop } from '../api/tripPlanning';
+import { colors, radii, shadows } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
-const BLUE = '#0065EB';
-const PURPLE = '#23012C';
+const BLUE = colors.primary;
+const PURPLE = colors.ink;
 const OMIO_SEARCH_URL = 'https://www.omio.com/links/626fa8a9-f982-43d0-ace9-9a13f6b14612';
 
 function omioSearchUrl(journey: BusJourney, returnDate?: string): string | null {
@@ -138,11 +140,11 @@ export default function BusTicketCard({ itinerary, index, selected, onSelect }: 
       <Journey title="RETURN" journey={itinerary.returning} />
       <Text style={styles.note}>Omio opens a search with these cities and dates. Select the offer again there; prices and availability can change.</Text>
       {outboundUrl && <Pressable accessibilityRole="link" onPress={() => { void openOmio(outboundUrl); }} style={styles.link}>
-        <ExternalLink size={16} color="#fff" />
+        <ExternalLink size={16} color={colors.onPrimary} />
         <Text style={styles.linkText}>{itinerary.ticketOption === 'ROUND_TRIP' ? 'Search round trip on Omio' : 'Search outbound on Omio'}</Text>
       </Pressable>}
       {returnUrl && <Pressable accessibilityRole="link" onPress={() => { void openOmio(returnUrl); }} style={styles.link}>
-        <ExternalLink size={16} color="#fff" /><Text style={styles.linkText}>Search return on Omio</Text>
+        <ExternalLink size={16} color={colors.onPrimary} /><Text style={styles.linkText}>Search return on Omio</Text>
       </Pressable>}
       {linkError && <Text accessibilityRole="alert" style={styles.error}>Could not open Omio. Please try again.</Text>}
     </View>}
@@ -150,27 +152,27 @@ export default function BusTicketCard({ itinerary, index, selected, onSelect }: 
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#E3EAF2', borderRadius: 20, overflow: 'hidden' },
-  header: { flexDirection: 'row', alignItems: 'center', padding: 15, gap: 10 },
-  icon: { width: 36, height: 36, borderRadius: 12, backgroundColor: '#EDF5FF', alignItems: 'center', justifyContent: 'center' },
+  card: { backgroundColor: colors.surface, borderRadius: radii.card, borderCurve: 'continuous', overflow: 'hidden', boxShadow: shadows.s1 },
+  header: { flexDirection: 'row', alignItems: 'center', padding: 18, gap: 12 },
+  icon: { width: 40, height: 40, borderRadius: 14, borderCurve: 'continuous', backgroundColor: colors.tint3, alignItems: 'center', justifyContent: 'center' },
   logo: { width: 30, height: 25 },
   heading: { flex: 1, gap: 4 },
-  label: { fontSize: 11, color: PURPLE, fontWeight: '800', letterSpacing: 0.5 },
-  route: { color: '#202632', fontSize: 14, fontWeight: '800' },
+  label: { fontSize: 11, color: colors.ink, fontWeight: '800', letterSpacing: 0.5 },
+  route: { color: colors.ink, fontSize: 14.5, fontWeight: '800' },
   carrierRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  carrier: { color: '#202632', fontSize: 13, fontWeight: '700' },
-  detail: { color: '#697587', fontSize: 12 },
-  availability: { color: BLUE, fontSize: 12, fontWeight: '700' },
-  price: { color: BLUE, fontSize: 18, fontWeight: '800' },
-  toggle: { borderTopWidth: 1, borderColor: '#EDF1F5', paddingHorizontal: 15, paddingVertical: 10 },
-  toggleText: { color: BLUE, fontSize: 12, fontWeight: '700' },
-  details: { borderTopWidth: 1, borderColor: '#EDF1F5', padding: 15, gap: 15 },
+  carrier: { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  detail: { color: colors.ink2, fontSize: 12.5 },
+  availability: { color: BLUE, fontSize: 12.5, fontWeight: '700' },
+  price: { color: BLUE, fontSize: 19, fontWeight: '800' },
+  toggle: { minHeight: 44, justifyContent: 'center', borderTopWidth: 1, borderColor: colors.line, paddingHorizontal: 18, paddingVertical: 10 },
+  toggleText: { color: BLUE, fontSize: 13, fontWeight: '700' },
+  details: { borderTopWidth: 1, borderColor: colors.line, padding: 18, gap: 16, backgroundColor: colors.surface2 },
   journey: { gap: 6 },
-  leg: { gap: 3, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: '#DDE9FA' },
-  legTitle: { color: '#566276', fontSize: 12, fontWeight: '700' },
-  transfer: { color: PURPLE, fontSize: 12 },
-  note: { color: '#697587', fontSize: 12 },
-  link: { backgroundColor: BLUE, borderRadius: 12, minHeight: 43, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  linkText: { color: '#fff', fontWeight: '800' },
-  error: { color: '#C62626', fontSize: 12 },
+  leg: { gap: 3, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: colors.primarySoft },
+  legTitle: { color: colors.ink2, fontSize: 12.5, fontWeight: '700' },
+  transfer: { color: PURPLE, fontSize: 12.5 },
+  note: { color: colors.ink3, fontSize: 12.5 },
+  link: { backgroundColor: BLUE, borderRadius: radii.pill, minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  linkText: { color: colors.onPrimary, fontWeight: '800' },
+  error: { color: colors.danger, fontSize: 12.5 },
 });

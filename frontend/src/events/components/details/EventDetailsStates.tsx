@@ -1,8 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AlertTriangle, ArrowLeft, CalendarX, Link2Off, RotateCcw } from 'lucide-react-native';
-
-const BLUE = '#0065EB';
-const INK = '#202632';
+import { Text } from '../../../theme/typography';
+import { Button } from '../../../theme/ui';
+import { colors, radii, rooms, shadows } from '../../../theme/tokens';
 
 export function LoadingSkeleton() {
   return (
@@ -26,21 +26,13 @@ export function IncompleteLinkState({ onBack }: { onBack(): void }) {
   return (
     <View style={styles.stateCard}>
       <View style={styles.iconCircle}>
-        <Link2Off size={26} color={BLUE} />
+        <Link2Off size={26} color={rooms.explore.stamp} />
       </View>
       <Text style={styles.stateTitle}>This event link is incomplete</Text>
       <Text style={styles.stateBody}>
         The link is missing the town or event identifier needed to open the event.
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back to events"
-        onPress={onBack}
-        style={styles.primaryButton}
-      >
-        <ArrowLeft size={16} color="#fff" />
-        <Text style={styles.primaryButtonText}>Back to events</Text>
-      </Pressable>
+      <Button label="Back to events" icon={ArrowLeft} size="sm" onPress={onBack} />
     </View>
   );
 }
@@ -49,21 +41,13 @@ export function NotFoundState({ onBack }: { onBack(): void }) {
   return (
     <View style={styles.stateCard}>
       <View style={styles.iconCircle}>
-        <CalendarX size={26} color={BLUE} />
+        <CalendarX size={26} color={rooms.explore.stamp} />
       </View>
       <Text style={styles.stateTitle}>This event is no longer available</Text>
       <Text style={styles.stateBody}>
         It may have already ended or been removed from the upcoming events list.
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back to events"
-        onPress={onBack}
-        style={styles.primaryButton}
-      >
-        <ArrowLeft size={16} color="#fff" />
-        <Text style={styles.primaryButtonText}>Back to events</Text>
-      </Pressable>
+      <Button label="Back to events" icon={ArrowLeft} size="sm" onPress={onBack} />
     </View>
   );
 }
@@ -76,114 +60,91 @@ export function ErrorState({
   onRetry(): void;
 }) {
   return (
-    <View accessibilityRole="alert" style={styles.stateCard}>
+    <View accessibilityRole="alert" style={[styles.stateCard, styles.errorCard]}>
       <View style={[styles.iconCircle, styles.errorIconCircle]}>
-        <AlertTriangle size={26} color="#C51B2D" />
+        <AlertTriangle size={26} color={colors.danger} />
       </View>
       <Text style={styles.stateTitle}>Could not load event details</Text>
       <Text style={styles.stateBody}>{message}</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Retry loading event details"
-        onPress={onRetry}
-        style={styles.primaryButton}
-      >
-        <RotateCcw size={16} color="#fff" />
-        <Text style={styles.primaryButtonText}>Try again</Text>
-      </Pressable>
+      <Button label="Try again" accessibilityLabel="Retry loading event details" icon={RotateCcw} size="sm" onPress={onRetry} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   skeletonWrapper: {
-    padding: 16,
-    gap: 12,
-    maxWidth: 720,
+    gap: 16,
     width: '100%',
-    alignSelf: 'center',
   },
   skeletonHero: {
     width: '100%',
-    height: 190,
-    borderRadius: 16,
-    backgroundColor: '#e6ecf5',
+    height: 220,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    backgroundColor: colors.tint1,
   },
   skeletonTitle: {
     width: '72%',
-    height: 26,
-    borderRadius: 8,
-    backgroundColor: '#e6ecf5',
+    height: 30,
+    borderRadius: radii.small,
+    backgroundColor: colors.surface2,
   },
   skeletonCard: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#e3e8ef',
-    borderRadius: 14,
-    padding: 14,
-    gap: 10,
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: 20,
+    gap: 12,
+    boxShadow: shadows.s1,
   },
   skeletonLine: {
     width: '92%',
     height: 16,
-    borderRadius: 6,
-    backgroundColor: '#eef2f7',
+    borderRadius: 8,
+    backgroundColor: colors.surface2,
   },
   skeletonLineShort: {
     width: '58%',
     height: 16,
-    borderRadius: 6,
-    backgroundColor: '#eef2f7',
+    borderRadius: 8,
+    backgroundColor: colors.surface2,
   },
   stateCard: {
-    margin: 18,
-    padding: 22,
-    borderRadius: 20,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#e3e8ef',
+    padding: 28,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    backgroundColor: rooms.explore.field,
     alignItems: 'center',
     gap: 12,
+    width: '100%',
     maxWidth: 520,
     alignSelf: 'center',
+    boxShadow: shadows.s1,
+  },
+  errorCard: {
+    backgroundColor: colors.dangerBg,
   },
   iconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: '#eaf3ff',
+    width: 60,
+    height: 60,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   errorIconCircle: {
-    backgroundColor: '#fdecee',
+    backgroundColor: colors.surface,
   },
   stateTitle: {
-    color: INK,
-    fontSize: 18,
+    color: colors.ink,
+    fontSize: 19,
     fontWeight: '800',
     textAlign: 'center',
   },
   stateBody: {
-    color: '#5f6b7a',
-    fontSize: 14,
-    lineHeight: 20,
+    color: colors.ink2,
+    fontSize: 15,
+    lineHeight: 22,
     textAlign: 'center',
-  },
-  primaryButton: {
-    minHeight: 44,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: 13,
-    backgroundColor: BLUE,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-  },
-  primaryButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '800',
   },
 });

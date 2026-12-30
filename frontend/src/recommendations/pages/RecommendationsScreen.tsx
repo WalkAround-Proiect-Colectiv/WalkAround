@@ -1,6 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, CloudSun, LocateFixed } from 'lucide-react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { ArrowLeft, LocateFixed } from 'lucide-react-native';
 import {
   useRecommendationsScreen,
   RADIUS_OPTIONS,
@@ -15,9 +14,9 @@ import {
   OfflineBanner,
   PermissionDeniedState,
 } from '../components/RecommendationStates';
-
-const BLUE = '#0065EB';
-const INK = '#202632';
+import RoomPage from '../../theme/RoomPage';
+import { Text } from '../../theme/typography';
+import { colors, MIN_TOUCH, radii, shadows } from '../../theme/tokens';
 
 export type RecommendationsScreenViewModel = ReturnType<typeof useRecommendationsScreen>;
 
@@ -34,7 +33,6 @@ function formatRadiusLabel(radiusMeters: number): string {
 }
 
 export function RecommendationsView({ vm }: { vm: RecommendationsScreenViewModel }) {
-  const insets = useSafeAreaInsets();
   const radiusOptions = vm.radiusOptions ?? RADIUS_OPTIONS;
 
   const weatherBanner = vm.data ? (
@@ -48,59 +46,49 @@ export function RecommendationsView({ vm }: { vm: RecommendationsScreenViewModel
   ) : null;
 
   return (
-    <View style={[styles.screen, { paddingTop: Math.max(insets.top, 12) }]}>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back to map"
-          onPress={vm.navigateBackToMap}
-          style={styles.backButton}
-        >
-          <ArrowLeft size={20} color={BLUE} />
-        </Pressable>
-        <View style={styles.headerTitleGroup}>
-          <View style={styles.titleRow}>
-            <CloudSun size={22} color={BLUE} />
-            <Text style={styles.title}>Weather Activities</Text>
-          </View>
-          <Text style={styles.subtitle}>
-            {vm.locationLabel} · {formatRadiusLabel(vm.radiusMeters)} radius
-          </Text>
+    <RoomPage
+      room="explore"
+      title="Weather activities"
+      subtitle={`${vm.locationLabel} · ${formatRadiusLabel(vm.radiusMeters)} radius`}
+      right={
+        <View style={styles.headerActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back to map"
+            onPress={vm.navigateBackToMap}
+            style={styles.iconButton}
+          >
+            <ArrowLeft size={20} color={colors.ink} strokeWidth={2.2} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Use current location"
+            onPress={vm.refreshLocation}
+            style={styles.iconButton}
+          >
+            <LocateFixed size={20} color={colors.primary} strokeWidth={2.2} />
+          </Pressable>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Use current location"
-          onPress={vm.refreshLocation}
-          style={styles.locateButton}
-        >
-          <LocateFixed size={19} color={BLUE} />
-        </Pressable>
-      </View>
-
-      <View style={styles.controlsBar}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.controlsContent}
-        >
-          {radiusOptions.map((option: (typeof RADIUS_OPTIONS)[number]) => {
-            const selected = option === vm.radiusMeters;
-            return (
-              <Pressable
-                key={option}
-                accessibilityRole="button"
-                accessibilityLabel={`Radius ${option} meters`}
-                accessibilityState={{ selected }}
-                onPress={() => vm.setRadiusMeters(option)}
-                style={[styles.radiusChip, selected && styles.radiusChipSelected]}
-              >
-                <Text style={[styles.radiusChipText, selected && styles.radiusChipTextSelected]}>
-                  {formatRadiusLabel(option)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+      }
+    >
+      <View style={styles.radiusRow}>
+        {radiusOptions.map((option: (typeof RADIUS_OPTIONS)[number]) => {
+          const selected = option === vm.radiusMeters;
+          return (
+            <Pressable
+              key={option}
+              accessibilityRole="button"
+              accessibilityLabel={`Radius ${option} meters`}
+              accessibilityState={{ selected }}
+              onPress={() => vm.setRadiusMeters(option)}
+              style={[styles.radiusChip, selected && styles.radiusChipSelected]}
+            >
+              <Text style={[styles.radiusChipText, selected && styles.radiusChipTextSelected]}>
+                {formatRadiusLabel(option)}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       {vm.isOffline && <OfflineBanner />}
@@ -127,7 +115,7 @@ export function RecommendationsView({ vm }: { vm: RecommendationsScreenViewModel
 
             {vm.fetchStatus === 'error' && (
               <View style={styles.stateContainer}>
-                {weatherBanner && <View style={styles.bannerPadding}>{weatherBanner}</View>}
+                {weatherBanner}
                 <ErrorState
                   message={vm.error ?? 'Could not load activity recommendations.'}
                   onRetry={vm.refetch}
@@ -139,7 +127,7 @@ export function RecommendationsView({ vm }: { vm: RecommendationsScreenViewModel
               <>
                 {vm.data.recommendations.length === 0 ? (
                   <View style={styles.stateContainer}>
-                    {weatherBanner && <View style={styles.bannerPadding}>{weatherBanner}</View>}
+                    {weatherBanner}
                     <EmptyState
                       radiusMeters={vm.radiusMeters}
                       canExpandRadius={vm.canExpandRadius}
@@ -160,7 +148,7 @@ export function RecommendationsView({ vm }: { vm: RecommendationsScreenViewModel
           </>
         )}
       </View>
-    </View>
+    </RoomPage>
   );
 }
 
@@ -170,94 +158,48 @@ export default function RecommendationsScreen({ viewModel }: RecommendationsScre
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#F6F9FC',
-  },
-  header: {
+  headerActions: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 18,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderColor: '#E3EAF2',
-    backgroundColor: '#ffffff',
+    gap: 10,
   },
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    backgroundColor: '#EAF3FF',
+  iconButton: {
+    width: MIN_TOUCH,
+    height: MIN_TOUCH,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
+    boxShadow: shadows.s1,
   },
-  headerTitleGroup: {
-    flex: 1,
-    gap: 2,
-  },
-  titleRow: {
+  radiusRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
-  },
-  title: {
-    color: INK,
-    fontSize: 19,
-    fontWeight: '800',
-  },
-  subtitle: {
-    color: '#566276',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  locateButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: '#DCE5F2',
-    backgroundColor: '#ffffff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  controlsBar: {
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderColor: '#E3EAF2',
-    marginBottom: 12,
-  },
-  controlsContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
+    gap: 10,
   },
   radiusChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: '#EEF3F9',
+    minHeight: MIN_TOUCH,
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
+    boxShadow: shadows.s1,
   },
   radiusChipSelected: {
-    backgroundColor: BLUE,
+    backgroundColor: colors.ink,
   },
   radiusChipText: {
-    color: '#363d47',
-    fontSize: 12,
+    color: colors.ink,
+    fontSize: 14.5,
     fontWeight: '700',
   },
   radiusChipTextSelected: {
-    color: '#ffffff',
+    color: colors.white,
   },
   body: {
-    flex: 1,
+    gap: 16,
   },
   stateContainer: {
-    gap: 14,
-  },
-  bannerPadding: {
-    paddingHorizontal: 18,
+    gap: 16,
   },
 });

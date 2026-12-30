@@ -3,15 +3,59 @@ import { Map, Marker, ScaleControl, setWorkerUrl } from 'maplibre-gl';
 import type { GeoJSONSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './mapCanvas.web.css';
-import { getPoiHitRadiusPixels, MAX_ZOOM, MIN_ZOOM, PLACES, ROMANIA_BOUNDS } from './config';
+import { getPoiHitRadiusPixels, MAX_PITCH, MAX_ZOOM, MIN_ZOOM, PLACES, ROMANIA_BOUNDS, TILT_PITCH } from './config';
 import type { MapCanvasProps, ScreenPoint } from './MapCanvas.types';
 import { selectMapHit, selectMapPois } from './poi';
 import { filterPoiStyle, isPoiLayer } from './filters';
+import { TERRAIN_EXAGGERATION, TERRAIN_SOURCE_ID } from './style';
+import { colors } from '../theme/tokens';
 
 const EMPTY_FEATURE_COLLECTION = {
   type: 'FeatureCollection' as const,
   features: [],
 };
+
+const ROUTE_REVEAL_COLOR = colors.route;
+const ROUTE_HIDDEN_COLOR = 'rgba(232, 51, 143, 0)';
+
+const RELIEF_SOURCE_ID = 'tilt-shade-dem';
+const RELIEF_LAYER_ID = 'tilt-hillshade';
+
+// Terrain, sky and (for flat-coloured basemaps) a soft hillshade so tilted views read as 3D.
+function applyRelief(instance: Map, tilt: boolean) {
+  const spec = instance.getStyle().sources[TERRAIN_SOURCE_ID];
+  if (!spec) return;
+  if (tilt) {
+    instance.setTerrain({ source: TERRAIN_SOURCE_ID, exaggeration: TERRAIN_EXAGGERATION });
+    instance.setSky({
+      'sky-color': '#8FCBEF', 'horizon-color': '#FFF1DA', 'fog-color': '#FFF8EC',
+      'sky-horizon-blend': 0.55, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.2,
+    });
+  } else {
+    instance.setTerrain(null);
+  }
+  const shaded = !!instance.getLayer('terrain-hillshade') || !!instance.getLayer('satellite');
+  const hasRelief = !!instance.getLayer(RELIEF_LAYER_ID);
+  if (tilt && !shaded && !hasRelief) {
+    if (!instance.getSource(RELIEF_SOURCE_ID)) instance.addSource(RELIEF_SOURCE_ID, spec);
+    const anchor = instance.getLayer('aeroway_fill') ? 'aeroway_fill' : instance.getStyle().layers.find(l => l.type === 'symbol')?.id;
+    instance.addLayer({
+      id: RELIEF_LAYER_ID, type: 'hillshade', source: RELIEF_SOURCE_ID,
+      paint: {
+        'hillshade-exaggeration': 0.45, 'hillshade-shadow-color': '#6B6A4C', 'hillshade-highlight-color': '#FFFFFF',
+        'hillshade-accent-color': '#8A8A66', 'hillshade-illumination-direction': 315,
+      },
+    }, anchor);
+  } else if (!tilt && hasRelief) {
+    instance.removeLayer(RELIEF_LAYER_ID);
+  }
+}
+
+function routeGradient(progress: number | null): unknown {
+  if (progress === null || progress >= 1) return ['interpolate', ['linear'], ['line-progress'], 0, ROUTE_REVEAL_COLOR, 1, ROUTE_REVEAL_COLOR];
+  const head = Math.max(0.0001, Math.min(0.9999, progress));
+  return ['step', ['line-progress'], ROUTE_REVEAL_COLOR, head, ROUTE_HIDDEN_COLOR];
+}
 
 function createEventPinImageData(): ImageData | { width: number; height: number; data: Uint8ClampedArray } {
   const width = 56;
@@ -33,10 +77,10 @@ function createEventPinImageData(): ImageData | { width: number; height: number;
       ctx.lineTo(cx, tipY);
       ctx.closePath();
 
-      ctx.fillStyle = '#8FD694';
+      ctx.fillStyle = '#E8782E';
       ctx.fill();
       ctx.lineWidth = 3.5;
-      ctx.strokeStyle = '#4C9F54';
+      ctx.strokeStyle = '#FFFFFF';
       ctx.stroke();
 
       ctx.beginPath();
@@ -76,12 +120,22 @@ export default function MapCanvas({
   onPoiSelect,
   onPress,
   onCoordinateSelect,
+  tilt3d = false,
+  routeProgress = null,
 }: MapCanvasProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<Map | null>(null);
   const locationMarker = useRef<Marker | null>(null);
   const locationElement = useRef<HTMLDivElement | null>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
+  const [styleEpoch, setStyleEpoch] = useState(0);
+  const appliedStyle = useRef(style);
+  const tiltRef = useRef(tilt3d);
+  const progressRef = useRef(routeProgress);
+  useEffect(() => {
+    tiltRef.current = tilt3d;
+    progressRef.current = routeProgress;
+  }, [tilt3d, routeProgress]);
 
   useEffect(() => {
     if (!mapLoaded || !map.current) return;
@@ -90,7 +144,7 @@ export default function MapCanvas({
       map.current.setLayoutProperty(layer.id, 'visibility', layer.layout?.visibility ?? 'visible');
       map.current.setFilter(layer.id, 'filter' in layer ? layer.filter ?? null : null);
     }
-  }, [style, poiFilter, mapLoaded]);
+  }, [style, poiFilter, mapLoaded, styleEpoch]);
 
   const ready = useEffectEvent(onReady);
   const failed = useEffectEvent(onError);
@@ -146,12 +200,12 @@ export default function MapCanvas({
         map.current?.fitBounds(ROMANIA_BOUNDS, {
           padding: 24,
           bearing: 0,
-          pitch: 0,
+          pitch: tiltRef.current ? TILT_PITCH : 0,
           duration: 900,
         });
       },
       goTo: position => {
-        map.current?.flyTo({ ...position, bearing: 0, pitch: 0, duration: 900 });
+        map.current?.flyTo({ ...position, bearing: 0, pitch: tiltRef.current ? TILT_PITCH : 0, duration: 900 });
       },
       zoomBy: delta => {
         if (map.current) {
@@ -161,7 +215,7 @@ export default function MapCanvas({
         }
       },
       resetNorth: () => {
-        map.current?.easeTo({ bearing: 0, pitch: 0 });
+        map.current?.easeTo({ bearing: 0, pitch: tiltRef.current ? TILT_PITCH : 0 });
       },
       startNavigation: (center, bearing) => {
         map.current?.flyTo({
@@ -183,13 +237,13 @@ export default function MapCanvas({
       setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
       instance = new Map({
         container: container.current,
-        style,
-        center: PLACES[0].center,
+        style: appliedStyle.current,
         bounds: ROMANIA_BOUNDS,
         fitBoundsOptions: { padding: 24 },
         minZoom: MIN_ZOOM,
         maxZoom: MAX_ZOOM,
-        maxPitch: 0,
+        maxPitch: MAX_PITCH,
+        canvasContextAttributes: { antialias: true },
         attributionControl: { compact: true },
       });
     } catch {
@@ -198,11 +252,9 @@ export default function MapCanvas({
     }
     map.current = instance;
     instance.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
-    instance.on('load', () => {
-      if (!instance.hasImage('event-pin')) {
-        instance.addImage('event-pin', createEventPinImageData(), { pixelRatio: 2 });
-      }
-
+    const applyTerrain = () => applyRelief(instance, tiltRef.current);
+    instance.on('style.load', () => {
+      instance.addImage('event-pin', createEventPinImageData(), { pixelRatio: 2 });
       if (!instance.getSource('dangerous-zones-source')) {
         instance.addSource('dangerous-zones-source', {
           type: 'geojson',
@@ -238,7 +290,7 @@ export default function MapCanvas({
           type: 'line',
           source: 'dangerous-zones-source',
           paint: {
-            'line-color': '#d93838',
+            'line-color': '#B81F2F',
             'line-width': 1,
             'line-opacity': 0.6,
           },
@@ -248,6 +300,16 @@ export default function MapCanvas({
         instance.addSource('route-source', {
           type: 'geojson',
           data: currentRoute() as any,
+          lineMetrics: true,
+        });
+      }
+      if (!instance.getLayer('route-casing-layer')) {
+        instance.addLayer({
+          id: 'route-casing-layer',
+          type: 'line',
+          source: 'route-source',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#FFFFFF', 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 6, 16, 13], 'line-opacity': 0.95 },
         });
       }
       if (!instance.getLayer('route-layer')) {
@@ -255,7 +317,12 @@ export default function MapCanvas({
           id: 'route-layer',
           type: 'line',
           source: 'route-source',
-          paint: { 'line-color': '#9b59b6', 'line-width': 5 },
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': colors.route,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 8, 3.5, 16, 8],
+            'line-gradient': routeGradient(progressRef.current) as any,
+          },
         });
       }
       if (!instance.getSource('route-points-source')) {
@@ -277,15 +344,15 @@ export default function MapCanvas({
               'match',
               ['get', 'type'],
               'start',
-              '#0065EB',
+              colors.primary,
               'stop',
-              '#9157a2',
+              '#F2A33A',
               'end',
-              '#d93838',
+              colors.routeStrong,
               '#000',
             ],
-            'circle-radius': ['match', ['get', 'type'], 'stop', 4, 6],
-            'circle-stroke-width': 2,
+            'circle-radius': ['match', ['get', 'type'], 'stop', 5, 8],
+            'circle-stroke-width': 3,
             'circle-stroke-color': '#fff',
           },
         });
@@ -314,9 +381,13 @@ export default function MapCanvas({
       instance.addSource('nearby-police-source', { type: 'geojson', data: currentPolicePins() });
       instance.addLayer({
         id: 'nearby-police-layer', type: 'circle', source: 'nearby-police-source',
-        paint: { 'circle-radius': 9, 'circle-color': '#0065EB', 'circle-stroke-width': 3, 'circle-stroke-color': '#ffffff' },
+        paint: { 'circle-radius': 10, 'circle-color': '#0F5E7A', 'circle-stroke-width': 3, 'circle-stroke-color': '#ffffff' },
       });
 
+      applyTerrain();
+      setStyleEpoch(value => value + 1);
+    });
+    instance.once('load', () => {
       instance.on('mouseenter', 'event-pins-layer', () => {
         if (hasPinPressHandler()) {
           instance.getCanvas().style.cursor = 'pointer';
@@ -330,7 +401,7 @@ export default function MapCanvas({
       setMapLoaded(true);
       projectSelectedPin();
     });
-    instance.on('error', () => failed());
+    instance.on('error', () => { if (!instance.loaded()) failed(); });
     instance.on('idle', () => {
       if (instance.areTilesLoaded()) ready();
     });
@@ -475,7 +546,27 @@ export default function MapCanvas({
       map.current = null;
       setMapLoaded(false);
     };
+  }, []);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance || appliedStyle.current === style) return;
+    appliedStyle.current = style;
+    instance.setStyle(style, { diff: false });
   }, [style]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!mapLoaded || !instance || !instance.getSource(TERRAIN_SOURCE_ID)) return;
+    applyRelief(instance, tilt3d);
+    instance.easeTo({ pitch: tilt3d ? TILT_PITCH : 0, duration: 900 });
+  }, [tilt3d, mapLoaded]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!mapLoaded || !instance?.getLayer('route-layer')) return;
+    instance.setPaintProperty('route-layer', 'line-gradient', routeGradient(routeProgress) as never);
+  }, [routeProgress, mapLoaded, styleEpoch]);
 
   useEffect(() => {
     if (mapLoaded && map.current) {
@@ -489,7 +580,7 @@ export default function MapCanvas({
       updateSrc('event-pins-source', eventPinsData || EMPTY_FEATURE_COLLECTION);
       updateSrc('nearby-police-source', policePinsData ?? EMPTY_FEATURE_COLLECTION);
     }
-  }, [dangerousZonesData, routeData, routePointsData, eventPinsData, policePinsData, mapLoaded]);
+  }, [dangerousZonesData, routeData, routePointsData, eventPinsData, policePinsData, mapLoaded, styleEpoch]);
 
   useEffect(() => {
     if (!mapLoaded || !map.current || !map.current.getLayer('event-pins-layer')) {
@@ -502,7 +593,7 @@ export default function MapCanvas({
         ? ['case', ['==', ['get', 'pinId'], selectedEventPinId], 1.12, 0.92]
         : 0.92,
     );
-  }, [selectedEventPinId, mapLoaded]);
+  }, [selectedEventPinId, mapLoaded, styleEpoch]);
 
   useEffect(() => {
     if (!mapLoaded || !map.current) {
@@ -539,14 +630,14 @@ export default function MapCanvas({
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: '50%',
-        backgroundColor: 'rgba(0, 101, 235, 0.18)',
+        backgroundColor: 'rgba(10, 101, 107, 0.2)',
         pointerEvents: 'none',
       });
       Object.assign(dot.style, {
         width: '14px',
         height: '14px',
         borderRadius: '50%',
-        backgroundColor: '#0065EB',
+        backgroundColor: colors.primary,
         border: '3px solid #FFFFFF',
         boxSizing: 'border-box',
         boxShadow: '0 1px 4px rgba(0, 0, 0, 0.45)',
@@ -578,7 +669,7 @@ export default function MapCanvas({
   useEffect(() => {
     if (!map.current || !searchedLocation) return;
 
-    const marker = new Marker({ color: '#0065EB' })
+    const marker = new Marker({ color: colors.routeStrong })
       .setLngLat(searchedLocation)
       .addTo(map.current);
 
@@ -591,7 +682,7 @@ export default function MapCanvas({
     <div
       ref={container}
       className="walkaround-map"
-      aria-label="Map of Romania"
+      aria-label="Interactive map"
       style={{ position: 'absolute', inset: 0 }}
     />
   );

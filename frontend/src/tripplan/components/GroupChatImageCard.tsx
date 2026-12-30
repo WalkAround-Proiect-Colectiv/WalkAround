@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { getGroupChatImageUrl, type GroupChatMessage } from '../api/groupChat';
 import type { PreviewImage } from './GroupChatImagePreview';
 import GroupChatQuote from './GroupChatQuote';
+import { colors } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
 interface Props {
   groupId: string;
@@ -58,15 +60,14 @@ export default function GroupChatImageCard({ groupId, message, own, onPreview }:
 }
 
 const styles = StyleSheet.create({
-  card: { width: '72%', maxWidth: 300, padding: 7, borderRadius: 18, gap: 6 },
-  own: { alignSelf: 'flex-end', backgroundColor: '#0065EB', borderBottomRightRadius: 6 },
-  other: { alignSelf: 'flex-start', backgroundColor: '#fff', borderWidth: 1,
-    borderColor: '#E7ECF4', borderBottomLeftRadius: 6 },
-  sender: { color: '#23012C', fontSize: 11, fontWeight: '800', marginHorizontal: 5 },
-  image: { width: '100%', maxHeight: 320, borderRadius: 13, backgroundColor: '#E8EDF5' },
-  caption: { color: '#253043', fontSize: 14, marginHorizontal: 5 },
-  ownCaption: { color: '#fff', fontSize: 14, marginHorizontal: 5 },
-  missing: { color: '#6C788B', fontSize: 12, margin: 10 },
-  time: { color: '#8793A3', fontSize: 10, alignSelf: 'flex-end', marginHorizontal: 5 },
-  ownTime: { color: '#D9E9FF', fontSize: 10, alignSelf: 'flex-end', marginHorizontal: 5 },
+  card: { width: '72%', maxWidth: 300, padding: 8, borderRadius: 22, borderCurve: 'continuous', gap: 6 },
+  own: { alignSelf: 'flex-end', backgroundColor: colors.primary, borderBottomRightRadius: 8 },
+  other: { alignSelf: 'flex-start', backgroundColor: colors.surface, borderBottomLeftRadius: 8 },
+  sender: { color: colors.routeStrong, fontSize: 11.5, fontWeight: '800', marginHorizontal: 5 },
+  image: { width: '100%', maxHeight: 320, borderRadius: 16, borderCurve: 'continuous', backgroundColor: colors.tint3 },
+  caption: { color: colors.ink, fontSize: 14, marginHorizontal: 5 },
+  ownCaption: { color: colors.onPrimary, fontSize: 14, marginHorizontal: 5 },
+  missing: { color: colors.ink2, fontSize: 12.5, margin: 10 },
+  time: { color: colors.ink3, fontSize: 11, alignSelf: 'flex-end', marginHorizontal: 5 },
+  ownTime: { color: colors.primarySoft, fontSize: 11, alignSelf: 'flex-end', marginHorizontal: 5 },
 });

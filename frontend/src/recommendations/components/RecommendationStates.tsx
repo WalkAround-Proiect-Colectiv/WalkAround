@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import {
   AlertTriangle,
   Compass,
@@ -7,14 +7,14 @@ import {
   Settings,
   WifiOff,
 } from 'lucide-react-native';
-
-const BLUE = '#0065EB';
-const INK = '#202632';
+import { Text } from '../../theme/typography';
+import { Button } from '../../theme/ui';
+import { colors, radii, rooms, shadows } from '../../theme/tokens';
 
 export function OfflineBanner() {
   return (
     <View accessibilityRole="alert" style={styles.offlineBanner}>
-      <WifiOff size={16} color="#9A5B00" />
+      <WifiOff size={18} color={colors.warnInk} />
       <Text style={styles.offlineBannerText}>
         You Appear to Be Offline · Showing cached recommendations if available
       </Text>
@@ -55,7 +55,7 @@ export function EmptyState({
   return (
     <View style={styles.stateCard}>
       <View style={styles.iconCircle}>
-        <Compass size={26} color={BLUE} />
+        <Compass size={26} color={rooms.explore.stamp} />
       </View>
       <Text style={styles.stateTitle}>No activities found nearby</Text>
       <Text style={styles.stateBody}>
@@ -64,24 +64,21 @@ export function EmptyState({
       </Text>
       <View style={styles.buttonRow}>
         {canExpandRadius && (
-          <Pressable
-            accessibilityRole="button"
+          <Button
+            label="Try a larger radius"
             accessibilityLabel="Expand search radius"
+            size="sm"
             onPress={onExpandRadius}
-            style={styles.primaryButton}
-          >
-            <Text style={styles.primaryButtonText}>Try a larger radius</Text>
-          </Pressable>
+          />
         )}
-        <Pressable
-          accessibilityRole="button"
+        <Button
+          label="Refresh"
           accessibilityLabel="Refresh recommendations"
+          kind="white"
+          size="sm"
+          icon={RotateCcw}
           onPress={onRetry}
-          style={styles.secondaryButton}
-        >
-          <RotateCcw size={16} color={BLUE} />
-          <Text style={styles.secondaryButtonText}>Refresh</Text>
-        </Pressable>
+        />
       </View>
     </View>
   );
@@ -94,21 +91,19 @@ export interface ErrorStateProps {
 
 export function ErrorState({ message, onRetry }: ErrorStateProps) {
   return (
-    <View accessibilityRole="alert" style={styles.stateCard}>
-      <View style={[styles.iconCircle, styles.errorIconCircle]}>
-        <AlertTriangle size={26} color="#C51B2D" />
+    <View accessibilityRole="alert" style={[styles.stateCard, styles.errorCard]}>
+      <View style={styles.iconCircle}>
+        <AlertTriangle size={26} color={colors.danger} />
       </View>
       <Text style={styles.stateTitle}>Could not load recommendations</Text>
       <Text style={styles.stateBody}>{message}</Text>
-      <Pressable
-        accessibilityRole="button"
+      <Button
+        label="Try again"
         accessibilityLabel="Retry loading recommendations"
+        size="sm"
+        icon={RotateCcw}
         onPress={onRetry}
-        style={styles.primaryButton}
-      >
-        <RotateCcw size={16} color="#ffffff" />
-        <Text style={styles.primaryButtonText}>Try again</Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -125,7 +120,7 @@ export function PermissionDeniedState({
   return (
     <View style={styles.stateCard}>
       <View style={styles.iconCircle}>
-        <MapPinOff size={26} color={BLUE} />
+        <MapPinOff size={26} color={rooms.explore.stamp} />
       </View>
       <Text style={styles.stateTitle}>Location access is needed</Text>
       <Text style={styles.stateBody}>
@@ -133,24 +128,21 @@ export function PermissionDeniedState({
         activities. Please grant location access in your settings.
       </Text>
       <View style={styles.buttonRow}>
-        <Pressable
-          accessibilityRole="button"
+        <Button
+          label="Open settings"
           accessibilityLabel="Open device settings"
+          size="sm"
+          icon={Settings}
           onPress={onOpenSettings}
-          style={styles.primaryButton}
-        >
-          <Settings size={16} color="#ffffff" />
-          <Text style={styles.primaryButtonText}>Open settings</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
+        />
+        <Button
+          label="Retry"
           accessibilityLabel="Retry location permission"
+          kind="white"
+          size="sm"
+          icon={RotateCcw}
           onPress={onRetry}
-          style={styles.secondaryButton}
-        >
-          <RotateCcw size={16} color={BLUE} />
-          <Text style={styles.secondaryButtonText}>Retry</Text>
-        </Pressable>
+        />
       </View>
     </View>
   );
@@ -166,22 +158,20 @@ export function LocationUnavailableState({
   return (
     <View style={styles.stateCard}>
       <View style={styles.iconCircle}>
-        <MapPinOff size={26} color={BLUE} />
+        <MapPinOff size={26} color={rooms.explore.stamp} />
       </View>
       <Text style={styles.stateTitle}>Location is currently unavailable</Text>
       <Text style={styles.stateBody}>
         We could not determine your current position in time. Check that location services are
         enabled and try again.
       </Text>
-      <Pressable
-        accessibilityRole="button"
+      <Button
+        label="Retry location"
         accessibilityLabel="Retry finding location"
+        size="sm"
+        icon={RotateCcw}
         onPress={onRetry}
-        style={styles.primaryButton}
-      >
-        <RotateCcw size={16} color="#ffffff" />
-        <Text style={styles.primaryButtonText}>Retry location</Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -190,33 +180,29 @@ const styles = StyleSheet.create({
   offlineBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginHorizontal: 18,
-    marginBottom: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: '#FFF6E5',
-    borderWidth: 1,
-    borderColor: '#F5D491',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: radii.input,
+    borderCurve: 'continuous',
+    backgroundColor: colors.warnBg,
   },
   offlineBannerText: {
     flex: 1,
-    color: '#804B00',
-    fontSize: 12,
+    color: colors.warnInk,
+    fontSize: 13.5,
     fontWeight: '700',
   },
   skeletonList: {
-    gap: 12,
-    paddingHorizontal: 18,
+    gap: 16,
   },
   skeletonCard: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#E3EAF2',
-    borderRadius: 20,
-    padding: 16,
-    gap: 10,
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: 20,
+    gap: 12,
+    boxShadow: shadows.s1,
   },
   skeletonBadgeRow: {
     flexDirection: 'row',
@@ -224,59 +210,58 @@ const styles = StyleSheet.create({
   },
   skeletonChip: {
     width: 90,
-    height: 20,
-    borderRadius: 8,
-    backgroundColor: '#EAF3FF',
+    height: 22,
+    borderRadius: radii.pill,
+    backgroundColor: colors.tint1,
   },
   skeletonChipSmall: {
     width: 64,
-    height: 20,
-    borderRadius: 8,
-    backgroundColor: '#EEF2F7',
+    height: 22,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface2,
   },
   skeletonTitle: {
     width: '65%',
     height: 22,
     borderRadius: 8,
-    backgroundColor: '#E6ECF5',
+    backgroundColor: colors.surface2,
   },
   skeletonBody: {
     width: '90%',
     height: 16,
-    borderRadius: 6,
-    backgroundColor: '#EEF2F7',
+    borderRadius: 8,
+    backgroundColor: colors.surface2,
   },
   stateCard: {
-    marginHorizontal: 18,
-    padding: 22,
-    borderRadius: 22,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#E3EAF2',
+    padding: 28,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    backgroundColor: rooms.explore.field,
     alignItems: 'center',
     gap: 12,
+    boxShadow: shadows.s1,
+  },
+  errorCard: {
+    backgroundColor: colors.dangerBg,
   },
   iconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: '#EAF3FF',
+    width: 60,
+    height: 60,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  errorIconCircle: {
-    backgroundColor: '#FDECEE',
-  },
   stateTitle: {
-    color: INK,
-    fontSize: 18,
+    color: colors.ink,
+    fontSize: 19,
     fontWeight: '800',
     textAlign: 'center',
   },
   stateBody: {
-    color: '#566276',
-    fontSize: 14,
-    lineHeight: 20,
+    color: colors.ink2,
+    fontSize: 15,
+    lineHeight: 22,
     textAlign: 'center',
   },
   buttonRow: {
@@ -285,37 +270,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     marginTop: 4,
-  },
-  primaryButton: {
-    minHeight: 44,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: 13,
-    backgroundColor: BLUE,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  primaryButtonText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  secondaryButton: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: '#B5D1FA',
-    backgroundColor: '#ffffff',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  secondaryButtonText: {
-    color: BLUE,
-    fontSize: 14,
-    fontWeight: '800',
   },
 });

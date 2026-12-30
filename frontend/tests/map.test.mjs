@@ -11,7 +11,7 @@ import {
   MAP_STYLE_URL,
   getPoiHitRadiusPixels,
 } from '../src/map/config.ts';
-import { resolveStyleResources, styleMap } from '../src/map/style.ts';
+import { buildMapStyle, resolveStyleResources, SATELLITE_SOURCE_ID, TERRAIN_SOURCE_ID } from '../src/map/style.ts';
 import { commentablePoiId, readPoi, selectMapHit, selectMapPois } from '../src/map/poi.ts';
 
 test('comments require a stable canonical or namespaced OSM POI identity', () => {
@@ -52,27 +52,41 @@ test('POI hit radius scales with zoom and stays bounded', () => {
   assert.equal(getPoiHitRadiusPixels(NaN, NaN), getPoiHitRadiusPixels(PLACES[0].zoom, PLACES[0].center[1]));
 });
 
-test('flat map style removes relief and extrusions without mutating the source', () => {
+test('basemaps recolour or replace the base style without mutating the source', () => {
   const original = {
     version: 8,
-    sources: { base: { type: 'vector', tiles: ['https://example.test/{z}/{x}/{y}.pbf'] }, relief: { type: 'raster-dem', tiles: [] } },
-    terrain: { source: 'relief' },
+    sources: { base: { type: 'vector', tiles: ['https://example.test/{z}/{x}/{y}.pbf'] }, shade: { type: 'raster', tiles: [] } },
     layers: [
       { id: 'background', type: 'background' },
+      { id: 'natural_earth', type: 'raster', source: 'shade' },
       { id: 'water', type: 'fill', source: 'base', 'source-layer': 'water' },
-      { id: 'building', type: 'fill', source: 'base', 'source-layer': 'building', maxzoom: 14 },
       { id: 'building-3d', type: 'fill-extrusion', source: 'base', 'source-layer': 'building' },
-      { id: 'shading', type: 'hillshade', source: 'relief' },
+      { id: 'road_minor', type: 'line', source: 'base', 'source-layer': 'transportation' },
+      { id: 'label_city', type: 'symbol', source: 'base', 'source-layer': 'place', layout: {} },
     ],
   };
-  const styled = styleMap(original);
-  assert.equal(styled.terrain, undefined);
-  assert.equal(styled.sources.relief, undefined);
-  assert.deepEqual(styled.layers.map(layer => layer.id), ['background', 'water', 'building']);
-  assert.equal(styled.layers[1].paint['fill-color'], '#a8d7f0');
-  assert.equal(styled.layers[2].maxzoom, undefined);
-  assert.equal(original.layers.length, 5);
-  assert.equal(original.layers[2].maxzoom, 14);
+  const ids = style => style.layers.map(layer => layer.id);
+
+  const warm = buildMapStyle(original, 'walkaround');
+  assert.deepEqual(ids(warm), ['background', 'water', 'building-3d', 'road_minor', 'label_city']);
+  assert.equal(warm.layers[1].paint['fill-color'], '#A9D8EE');
+  assert.equal(warm.sources.shade, undefined);
+  assert.equal(warm.sources[TERRAIN_SOURCE_ID].type, 'raster-dem');
+
+  const roads = buildMapStyle(original, 'roads');
+  assert.ok(ids(roads).includes('building-3d'));
+  assert.equal(roads.layers[1].paint, undefined);
+
+  const satellite = buildMapStyle(original, 'satellite', 'https://tiles.test/{z}/{x}/{y}.jpg');
+  assert.deepEqual(ids(satellite), ['background', 'satellite', 'label_city']);
+  assert.equal(satellite.sources[SATELLITE_SOURCE_ID].tiles[0], 'https://tiles.test/{z}/{x}/{y}.jpg');
+
+  const terrain = buildMapStyle(original, 'terrain');
+  assert.ok(ids(terrain).includes('terrain-hillshade'));
+  assert.equal(terrain.terrain, undefined);
+
+  assert.equal(original.layers.length, 6);
+  assert.equal(original.layers[1].type, 'raster');
 });
 
 test('relative style resources resolve against the tile gateway rather than the app origin', () => {

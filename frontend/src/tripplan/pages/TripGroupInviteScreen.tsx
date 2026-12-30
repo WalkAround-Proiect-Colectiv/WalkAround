@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, UsersRound } from 'lucide-react-native';
 import { useSession } from '../../login/components/SessionProvider';
 import { acceptGroupInvite, previewGroupInvite, type TripGroupInvitePreview } from '../api/tripGroups';
 import { clearPendingGroupInvite, readPendingGroupInvite, savePendingGroupInvite } from '../api/pendingGroupInvite';
 import GroupPicture from '../components/GroupPicture';
+import RoomPage from '../../theme/RoomPage';
+import { Button } from '../../theme/ui';
+import { colors, radii, shadows } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
-const BLUE = '#0065EB';
+const BLUE = colors.primary;
 
 function tokenFromUrl(url: string | null): string | null {
   return /#token=([A-Za-z0-9_-]{43})(?:&|$)/.exec(url ?? '')?.[1] ?? null;
@@ -18,7 +21,6 @@ function tokenFromUrl(url: string | null): string | null {
 export default function TripGroupInviteScreen() {
   const { session, ready } = useSession();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const url = Linking.useURL();
   const [token, setToken] = useState<string | null>(null);
   const [preview, setPreview] = useState<TripGroupInvitePreview | null>(null);
@@ -91,45 +93,33 @@ export default function TripGroupInviteScreen() {
     router.replace('/trip-plan');
   }
 
-  return <View style={styles.screen}>
-    <ScrollView contentContainerStyle={[styles.content, {
-      paddingTop: Math.max(insets.top, 18), paddingBottom: Math.max(insets.bottom, 24) + 24,
-    }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back to trip planner"
-        onPress={() => { void leave(); }} style={styles.back}>
-        <ArrowLeft size={20} color="#202632" />
-      </Pressable>
+  return <RoomPage room="trips" title="Group invitation" subtitle="Join a trip group and plan together.">
+    <View style={styles.content}>
+      <Button kind="soft" size="sm" icon={ArrowLeft} label="Back to trip planner"
+        onPress={() => { void leave(); }} style={styles.back} />
       <View style={styles.card}>
-        {preview?.pictureAvailable && token ? <GroupPicture inviteToken={token} size={70} />
+        {preview?.pictureAvailable && token ? <GroupPicture inviteToken={token} size={72} />
           : <View style={styles.icon}><UsersRound size={27} color={BLUE} /></View>}
-        <Text accessibilityRole="header" style={styles.title}>Group invitation</Text>
         {loading ? <ActivityIndicator color={BLUE} /> : preview ? <>
           <Text style={styles.body}>You have been invited to join</Text>
           <Text style={styles.groupName}>{preview.groupName}</Text>
           <Text style={styles.hint}>This invitation expires {new Date(preview.expiresAt).toLocaleString()}.</Text>
-          <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void join(); }}
-            style={[styles.button, busy && styles.disabled]}>
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Join group</Text>}
-          </Pressable>
+          <Button label={busy ? 'Joining…' : 'Join group'} size="lg" fullWidth disabled={busy}
+            onPress={() => { void join(); }} />
         </> : <Text style={styles.body}>This invitation is unavailable.</Text>}
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       </View>
-    </ScrollView>
-  </View>;
+    </View>
+  </RoomPage>;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F4F7FB' },
-  content: { paddingHorizontal: 16, width: '100%', maxWidth: 560, alignSelf: 'center', gap: 20 },
-  back: { width: 44, height: 44, borderRadius: 15, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  card: { backgroundColor: '#fff', borderRadius: 24, padding: 24, alignItems: 'center', gap: 14 },
-  icon: { width: 58, height: 58, borderRadius: 20, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
-  title: { color: '#202632', fontSize: 25, fontWeight: '800', textAlign: 'center' },
-  body: { color: '#596679', fontSize: 15, textAlign: 'center' },
-  groupName: { color: '#202632', fontSize: 21, fontWeight: '800', textAlign: 'center' },
-  hint: { color: '#798494', fontSize: 12, textAlign: 'center' },
-  button: { backgroundColor: BLUE, minHeight: 52, alignSelf: 'stretch', borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { color: '#fff', fontWeight: '800', fontSize: 15 },
-  disabled: { opacity: 0.5 },
-  error: { color: '#C51B2D', fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  content: { width: '100%', maxWidth: 560, alignSelf: 'center', gap: 20 },
+  back: { alignSelf: 'flex-start' },
+  card: { backgroundColor: colors.surface, borderRadius: radii.card, borderCurve: 'continuous', padding: 28, alignItems: 'center', gap: 14, boxShadow: shadows.s1 },
+  icon: { width: 58, height: 58, borderRadius: 20, borderCurve: 'continuous', backgroundColor: colors.tint4, alignItems: 'center', justifyContent: 'center' },
+  body: { color: colors.ink2, fontSize: 15, textAlign: 'center' },
+  groupName: { color: colors.ink, fontSize: 24, fontWeight: '800', textAlign: 'center' },
+  hint: { color: colors.ink3, fontSize: 12.5, textAlign: 'center' },
+  error: { color: colors.danger, fontSize: 13, lineHeight: 19, textAlign: 'center' },
 });

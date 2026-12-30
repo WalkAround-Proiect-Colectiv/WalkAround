@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
-import { ActivityIndicator, Animated, Keyboard, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, Keyboard, PanResponder, Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSession } from '../login/components/SessionProvider';
-import { CloudSun, CalendarDays, Compass, LocateFixed, Menu, Minus, Plus, RotateCcw, Route, ShieldAlert, UserRound, MapPin, Search, Volume1, Volume2, VolumeX, X, Map as MapIcon, type LucideIcon, Pause } from 'lucide-react-native';
+import { Check, Compass, Layers, LocateFixed, Menu, Minus, Mountain, Play, Plus, RotateCcw, Route, ShieldAlert, MapPin, Search, Volume1, Volume2, VolumeX, X, Map as MapIcon, type LucideIcon, Pause } from 'lucide-react-native';
 import type { StyleSpecification } from 'maplibre-gl';
+import { Text, TextInput } from '../theme/typography';
+import { colors, MIN_TOUCH, radii, shadows } from '../theme/tokens';
+import { useShell } from '../theme/ui';
 import MapCanvas from './MapCanvas';
 import PoiFilters from './PoiFilters';
 import PoiPhotos from '../poiimages/components/PoiPhotos';
@@ -13,7 +17,7 @@ import type { PoiFilter, EventTypeFilter } from './filters';
 import { MessageSquare, SlidersHorizontal } from 'lucide-react-native';
 import type { MapHandle, ScreenPoint } from './MapCanvas.types';
 import { isInCoverage, MAP_STYLE_URL, PLACES } from './config';
-import { resolveStyleResources, styleMap } from './style';
+import { BASEMAPS, buildMapStyle, DEFAULT_BASEMAP, resolveStyleResources, type Basemap } from './style';
 import { commentablePoiId, type MapPoi } from './poi';
 import PoiCommentsSheet from '../poi-comments/PoiCommentsSheet';
 import { useUserLocalization } from './userLocalization';
@@ -43,6 +47,13 @@ type PoiSearchResult = {
 };
 
 const SEARCH_HANDLE_HEIGHT = 34;
+const BASEMAP_KEY = 'walkaround.basemap.v1';
+const BASEMAP_SWATCH: Record<Basemap, string> = {
+  walkaround: '#A9D8EE',
+  roads: '#E9E5DC',
+  satellite: '#2F5B3A',
+  terrain: '#8A6A43',
+};
 
 async function lookupPlaces(query: string, camera: { center: [number, number]; zoom: number }, signal: AbortSignal) {
   const params = new URLSearchParams({
@@ -71,7 +82,7 @@ function Tool({ label, icon: Icon, onPress, disabled = false }: { label: string;
   return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
                     onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)}
                     onPress={onPress} style={({ pressed }) => [styles.tool, (disabled || pressed) && styles.dim]}>
-    <Icon size={21} color={disabled ? '#9aa3ae' : '#0065EB'} />
+    <Icon size={21} color={disabled ? colors.placeholder : colors.primary} />
     {hovered && <Text style={styles.tooltip}>{label}</Text>}
   </Pressable>;
 }
@@ -190,7 +201,24 @@ export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const map = useRef<MapHandle>(null);
   const { session } = useSession();
-  const [style, setStyle] = useState<StyleSpecification | null>(null);
+  const shell = useShell();
+  const params = useLocalSearchParams<{ safety?: string; report?: string }>();
+  const [baseStyle, setBaseStyle] = useState<StyleSpecification | null>(null);
+  const [basemap, setBasemap] = useState<Basemap>(DEFAULT_BASEMAP);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [tilt3d, setTilt3d] = useState(false);
+  const [routeProgress, setRouteProgress] = useState<number | null>(null);
+  const style = useMemo(() => baseStyle ? buildMapStyle(baseStyle, basemap) : null, [baseStyle, basemap]);
+  useEffect(() => {
+    void AsyncStorage.getItem(BASEMAP_KEY).then(saved => {
+      if (BASEMAPS.some(option => option.id === saved)) setBasemap(saved as Basemap);
+    }).catch(() => undefined);
+  }, []);
+  const chooseBasemap = useCallback((next: Basemap) => {
+    setBasemap(next);
+    setLayersOpen(false);
+    void AsyncStorage.setItem(BASEMAP_KEY, next).catch(() => undefined);
+  }, []);
   const [camera, setCamera] = useState({ center: PLACES[0].center, zoom: PLACES[0].zoom });
   const [coordinateQuery, setCoordinateQuery] = useState('');
   const showPlanTripLink = coordinateQuery.trim().length > 0;
@@ -646,7 +674,7 @@ export default function MapScreen() {
       if (!response.ok) throw new Error('Style unavailable');
       const result = await response.json();
       if (result.version !== 8 || !result.sources || !Array.isArray(result.layers)) throw new Error('Invalid map style');
-      if (!controller.signal.aborted) setStyle(styleMap(resolveStyleResources(result, response.url || MAP_STYLE_URL)));
+      if (!controller.signal.aborted) setBaseStyle(resolveStyleResources(result, response.url || MAP_STYLE_URL));
     }).catch(() => {
       if (!controller.signal.aborted) { setError('Could not load the map. Check your connection and retry.'); setLoading(false); }
       else if (controller.signal.reason?.name === 'TimeoutError') { setError('Map request timed out. Please retry.'); setLoading(false); }
@@ -878,7 +906,7 @@ export default function MapScreen() {
     setLoading(true);
     setMapReady(false);
     setError(null);
-    setStyle(null);
+    setBaseStyle(null);
     setSelectedPoi(null);
     setSelectedZoneInfo(null);
     mapEvents.clearSelection();
@@ -903,12 +931,71 @@ export default function MapScreen() {
     setZoneModalVisible(true);
   }
 
+  const previewFrame = useRef<number | null>(null);
+  const stopPreview = useCallback(() => {
+    if (previewFrame.current !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(previewFrame.current);
+    previewFrame.current = null;
+  }, []);
+  const playPreview = useCallback(() => {
+    stopPreview();
+    if (process.env.EXPO_OS !== 'web' || typeof requestAnimationFrame !== 'function') return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setRouteProgress(null);
+      return;
+    }
+    const duration = 3200;
+    const startedAt = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - startedAt) / duration);
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      if (t >= 1) {
+        previewFrame.current = null;
+        setRouteProgress(null);
+        return;
+      }
+      setRouteProgress(eased);
+      previewFrame.current = requestAnimationFrame(tick);
+    };
+    setRouteProgress(0);
+    previewFrame.current = requestAnimationFrame(tick);
+  }, [stopPreview]);
+  useEffect(() => {
+    // The preview animation is driven from here; progress must reset when the route changes.
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (routeGeoJSON && !isNavigating) playPreview();
+    else { stopPreview(); setRouteProgress(null); }
+    /* eslint-enable react-hooks/set-state-in-effect */
+    return stopPreview;
+  }, [routeGeoJSON, isNavigating, playPreview, stopPreview]);
+
+  const safetyParam = params.safety;
+  const reportParam = params.report;
+  useEffect(() => {
+    if (safetyParam !== 'police' && reportParam !== '1') return;
+    /* eslint-disable react-hooks/set-state-in-effect */
+    router.setParams({ safety: undefined, report: undefined });
+    if (safetyParam === 'police') {
+      setMobileSearchExpanded(false);
+      handlePoiSelect(null);
+      mapEvents.clearSelection();
+      setPoliceResults(null);
+      setPoliceOpen(true);
+    } else {
+      handleReportPress();
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+    // Handlers are recreated every render; the param change is the only trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [safetyParam, reportParam]);
+
   const selectedPoliceDistance = policeResults?.stations
     .find(station => `nearby-police:${station.id}` === selectedPoi?.id)?.distanceMeters;
 
-  const searchPanelOffset = compactSearchLayout && mobileSearchExpanded
-    ? mobileSearchHeight + 12
-    : Math.max(insets.bottom, 12) + 64;
+  const topBase = shell.desktop ? shell.topOffset + 20 : Math.max(insets.top, 12) + 4;
+  const sideInset = shell.desktop ? 28 : 12;
+  const searchPanelOffset = shell.bottomOffset + (compactSearchLayout
+    ? (mobileSearchExpanded ? mobileSearchHeight + 12 : SEARCH_HANDLE_HEIGHT + 12)
+    : 24);
 
   const screenBottomOffset = (selectedPoi ? poiDetailsHeight : 0) + searchPanelOffset;
 
@@ -929,6 +1016,8 @@ export default function MapScreen() {
               key={attempt}
               ref={map}
               style={style}
+              tilt3d={tilt3d}
+              routeProgress={routeProgress}
               poiFilter={poiFilter}
               userLocation={userLocation}
               searchedLocation={searchedLocation}
@@ -978,20 +1067,20 @@ export default function MapScreen() {
               }}
           />
       )}
-      {loading && <View pointerEvents="none" style={styles.loading}><ActivityIndicator color="#0065EB" accessibilityLabel="Loading map" /></View>}
+      {loading && <View pointerEvents="none" style={styles.loading}><ActivityIndicator color={colors.primary} accessibilityLabel="Loading map" /></View>}
 
       {isSelectingLocation && (
           <View style={styles.centerPin} pointerEvents="none">
-            <MapPin size={42} color="#d93838" />
+            <MapPin size={42} color={colors.danger} />
           </View>
       )}
 
       {routeMode && !isNavigating && !policeOpen && (
-          <View style={[styles.routeOverlay, { top: Math.max(insets.top, 12) + 64 }]}>
+          <View style={[styles.routeOverlay, { top: topBase + 60, left: sideInset }]}>
             <Text style={styles.routeOverlayTitle}>Plan your route</Text>
 
             <Pressable onPress={() => setActiveRouteField('start')} style={[styles.routeInput, activeRouteField === 'start' && styles.routeInputActive]}>
-              <View style={[styles.routeDot, { backgroundColor: '#0065EB' }]} />
+              <View style={[styles.routeDot, { backgroundColor: colors.primary }]} />
               <Text style={styles.routeInputText}>{routeStart ? `Start: ${routeStart.name || 'Selected starting location'}` : 'Tap map to select start point'}</Text>
             </Pressable>
 
@@ -1000,7 +1089,7 @@ export default function MapScreen() {
                   <Pressable
                       onPress={() => setActiveRouteField(stop.id)}
                       style={[styles.routeInput, styles.routeStopInput, activeRouteField === stop.id && styles.routeInputActive]}>
-                    <View style={[styles.routeDot, { backgroundColor: '#9157a2' }]} />
+                    <View style={[styles.routeDot, { backgroundColor: '#B87A0A' }]} />
                     <Text style={styles.routeInputText}>
                       {`Stop ${index + 1}: ${stop.point.name || 'Selected stop location'}`}
                     </Text>
@@ -1010,29 +1099,29 @@ export default function MapScreen() {
                       accessibilityLabel={`Remove stop ${index + 1}`}
                       onPress={() => removeStop(stop.id)}
                       style={styles.removeStopBtn}>
-                    <X size={18} color="#758091" />
+                    <X size={18} color={colors.ink2} />
                   </Pressable>
                 </View>
             ))}
 
             <Pressable accessibilityRole="button" accessibilityLabel="Add stop" onPress={addStop} style={styles.addStopBtn}>
-              <Plus size={16} color="#0065EB" />
+              <Plus size={16} color={colors.primary} />
               <Text style={styles.addStopText}>Add stop</Text>
             </Pressable>
 
             <Pressable onPress={() => setActiveRouteField('end')} style={[styles.routeInput, activeRouteField === 'end' && styles.routeInputActive]}>
-              <View style={[styles.routeDot, { backgroundColor: '#d93838' }]} />
+              <View style={[styles.routeDot, { backgroundColor: colors.routeStrong }]} />
               <Text style={styles.routeInputText}>{routeEnd ? `Dest: ${routeEnd.name || 'Selected destination'}` : 'Tap map to select destination'}</Text>
             </Pressable>
 
             <View style={styles.avoidDangerRow}>
-              <ShieldAlert size={18} color="#d93838" />
+              <ShieldAlert size={18} color={colors.danger} />
               <Text style={styles.avoidDangerText}>Avoid dangerous zones</Text>
               <Switch
                 accessibilityLabel="Avoid dangerous zones"
                 value={avoidDanger}
                 onValueChange={setAvoidDanger}
-                trackColor={{ false: '#dce2e9', true: '#9b59b6' }}
+                trackColor={{ false: '#D9D2C2', true: colors.primary }}
                 thumbColor="#ffffff"
               />
             </View>
@@ -1094,14 +1183,14 @@ export default function MapScreen() {
           <Pressable
               accessibilityRole="button"
               accessibilityLabel="Sign in to hear audio directions"
-              style={[styles.audioSignInHint, { top: Math.max(insets.top, 12) + 68 }]}
+              style={[styles.audioSignInHint, { top: topBase + 64 }]}
               onPress={() => router.push('/login')}>
-            <VolumeX size={15} color="#0065EB" />
+            <VolumeX size={15} color={colors.primary} />
             <Text style={styles.audioSignInHintText}>Sign in to hear audio directions</Text>
           </Pressable>
       )}
 
-        <View style={[styles.leftControlsOverlay, { bottom: searchPanelOffset }]}>
+        <View style={[styles.leftControlsOverlay, { bottom: searchPanelOffset, left: sideInset }]}>
             {isNavigating && session && (
                 <Pressable
                     accessibilityRole="button"
@@ -1112,14 +1201,15 @@ export default function MapScreen() {
                     }
                     style={styles.recenterNavBtn}
                     onPress={cycleAudioMode}>
-                    {audioMode === 'full' ? <Volume2 size={22} color="#0065EB" />
-                      : audioMode === 'danger' ? <Volume1 size={22} color="#0065EB" />
-                      : <VolumeX size={22} color="#0065EB" />}
+                    {audioMode === 'full' ? <Volume2 size={22} color={colors.primary} />
+                      : audioMode === 'danger' ? <Volume1 size={22} color={colors.primary} />
+                      : <VolumeX size={22} color={colors.primary} />}
                 </Pressable>
             )}
             {isNavigating && (
                 <Pressable
                     accessibilityRole="button"
+                    accessibilityLabel="Pause and save route"
                     style={styles.pauseRouteBtn}
                     onPress={handlePauseAndSaveRoute}>
                     <Pause size={20} color="#ffffff" />
@@ -1127,6 +1217,7 @@ export default function MapScreen() {
             )}
             <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={isNavigating ? 'Recenter on route' : 'Find my location'}
                 disabled={!style || loading || locating}
                 style={styles.recenterNavBtn}
                 onPress={() => {
@@ -1140,9 +1231,9 @@ export default function MapScreen() {
                     }
                 }}>
                 {locating ? (
-                    <ActivityIndicator size="small" color="#0065EB" />
+                    <ActivityIndicator size="small" color={colors.primary} />
                 ) : (
-                    <LocateFixed size={22} color="#0065EB" />
+                    <LocateFixed size={22} color={colors.primary} />
                 )}
             </Pressable>
         </View>
@@ -1151,17 +1242,14 @@ export default function MapScreen() {
         onClose={() => setFiltersOpen(false)} onChange={(poi, type) => {
           setPoiFilter(poi); setEventType(type); setSelectedPoi(null); mapEvents.clearSelection();
         }} />
-      <View style={[styles.mapMenu, { top: Math.max(insets.top, 12) + 4 }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={menuOpen ? 'Close features menu' : 'Open features menu'}
+      <View style={[styles.mapMenu, { top: topBase, left: sideInset }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={menuOpen ? 'Close map tools' : 'Open map tools'}
                    accessibilityState={{ expanded: menuOpen }} onPress={() => setMenuOpen(open => !open)} style={styles.menuButton}>
-          {menuOpen ? <X size={22} color="#0065EB" /> : <Menu size={22} color="#0065EB" />}
+          {menuOpen ? <X size={22} color={colors.primary} /> : <Menu size={22} color={colors.primary} />}
         </Pressable>
         {menuOpen && <View style={styles.menuPanel}>
           <Pressable accessibilityRole="button" onPress={() => { setMenuOpen(false); setFiltersOpen(true); }} style={styles.menuItem}>
-            <SlidersHorizontal size={20} color="#0065EB" /><Text style={styles.menuItemText}>Map filters{poiFilter !== 'all' || eventType !== 'all' ? ' • Active' : ''}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => { setMenuOpen(false); setPoliceOpen(false); }} style={styles.menuItem}>
-            <Compass size={20} color="#0065EB" /><Text style={styles.menuItemText}>Explore map</Text>
+            <SlidersHorizontal size={20} color={colors.primary} /><Text style={styles.menuItemText}>Map filters{poiFilter !== 'all' || eventType !== 'all' ? ' • Active' : ''}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={() => {
             setMenuOpen(false);
@@ -1171,13 +1259,7 @@ export default function MapScreen() {
             setPoliceResults(null);
             setPoliceOpen(true);
           }} style={styles.menuItem}>
-            <ShieldAlert size={20} color="#0065EB" /><Text style={styles.menuItemText}>Nearby police stations</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => { setMenuOpen(false); router.push('/trip-plan'); }} style={styles.menuItem}>
-            <Route size={20} color="#0065EB" /><Text style={styles.menuItemText}>Plan a trip</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => { setMenuOpen(false); router.push('/recommendations'); }} style={styles.menuItem}>
-            <CloudSun size={20} color="#0065EB" /><Text style={styles.menuItemText}>Weather activities</Text>
+            <ShieldAlert size={20} color={colors.primary} /><Text style={styles.menuItemText}>Nearby police stations</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={() => {
             setMenuOpen(false);
@@ -1195,32 +1277,20 @@ export default function MapScreen() {
 
             setActiveRouteField('end');
           }} style={styles.menuItem}>
-            <MapIcon size={20} color="#0065EB" /><Text style={styles.menuItemText}>Route Search</Text>
+            <MapIcon size={20} color={colors.primary} /><Text style={styles.menuItemText}>Route search</Text>
           </Pressable>
           {session && (
               <Pressable accessibilityRole="button" onPress={() => {
                 setMenuOpen(false);
                 setShowSavedRoutes(true);
               }} style={styles.menuItem}>
-                <Route size={20} color="#0065EB" /><Text style={styles.menuItemText}>My Routes</Text>
+                <Route size={20} color={colors.primary} /><Text style={styles.menuItemText}>My routes</Text>
               </Pressable>
           )}
-          <Pressable accessibilityRole="button" onPress={() => {
-            setMenuOpen(false);
-            // The map centre is the fallback position when location access is unavailable.
-            router.push({ pathname: '/events', params: { lat: String(camera.center[1]), lng: String(camera.center[0]) } });
-          }} style={styles.menuItem}>
-            <CalendarDays size={20} color="#0065EB" /><Text style={styles.menuItemText}>Upcoming events</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={session ? 'Account' : 'Sign in'}
-                     onPress={() => { setMenuOpen(false); router.push(session ? '/account' : '/login'); }} style={styles.menuItem}>
-            <UserRound size={20} color="#0065EB" />
-            <Text style={styles.menuItemText}>{session ? 'Account' : 'Sign in'}</Text>
-          </Pressable>
         </View>}
       </View>
 
-      {policeOpen && <View style={[styles.policePanel, { bottom: searchPanelOffset + 12, display: selectedPoi ? 'none' : 'flex' }]}>
+      {policeOpen && <View style={[styles.policePanel, { bottom: searchPanelOffset + 12, left: sideInset, display: selectedPoi ? 'none' : 'flex' }]}>
         <NearbyPolicePanel maxHeight={Math.max(240, Math.min(320, windowHeight * 0.4))}
           onResults={handlePoliceResults}
           onSelect={station => {
@@ -1231,12 +1301,42 @@ export default function MapScreen() {
           onClose={() => setPoliceOpen(false)} />
       </View>}
 
-      <View style={[styles.tools, { top: Math.max(insets.top, 12) + 4 }]}>
+      <View style={[styles.tools, { top: topBase + (shell.desktop ? 68 : 0), right: sideInset }]}>
         <Tool label="Zoom in" icon={Plus} disabled={!style || loading} onPress={() => map.current?.zoomBy(1)} />
         <Tool label="Zoom out" icon={Minus} disabled={!style || loading} onPress={() => map.current?.zoomBy(-1)} />
         <Tool label="Reset north" icon={Compass} disabled={!style || loading} onPress={() => map.current?.resetNorth()} />
+        <Tool label={layersOpen ? 'Close map styles' : 'Map styles'} icon={Layers} onPress={() => setLayersOpen(open => !open)} />
+        <Pressable accessibilityRole="button" accessibilityLabel={tilt3d ? 'Switch to flat view' : 'Switch to 3D view'}
+                   accessibilityState={{ selected: tilt3d }} disabled={!style || loading}
+                   onPress={() => setTilt3d(on => !on)}
+                   style={[styles.tool, tilt3d && styles.toolActive, (!style || loading) && styles.dim]}>
+          <Text style={[styles.toolBadge, tilt3d && styles.toolBadgeActive]}>3D</Text>
+        </Pressable>
+        {routeGeoJSON && !isNavigating && process.env.EXPO_OS === 'web' && (
+          <Tool label="Replay route preview" icon={Play} onPress={playPreview} />
+        )}
       </View>
-      {displayedError && <View style={styles.error}><Text accessibilityRole="alert" style={styles.errorText}>{displayedError}</Text>
+      {layersOpen && <View accessibilityRole="menu" style={[styles.layersPanel, { top: topBase + (shell.desktop ? 68 : 64), right: sideInset + 56 }]}>
+        <Text style={styles.layersTitle}>Map style</Text>
+        {BASEMAPS.map(option => {
+          const selected = option.id === basemap;
+          return <Pressable key={option.id} accessibilityRole="menuitem" accessibilityState={{ selected }}
+                            accessibilityLabel={`${option.label}. ${option.hint}`}
+                            onPress={() => chooseBasemap(option.id)}
+                            style={[styles.layerOption, selected && styles.layerOptionActive]}>
+            <View style={[styles.layerSwatch, { backgroundColor: BASEMAP_SWATCH[option.id] }]}>
+              {option.id === 'terrain' && <Mountain size={18} color="#ffffff" />}
+            </View>
+            <View style={styles.layerText}>
+              <Text style={styles.layerLabel}>{option.label}</Text>
+              <Text numberOfLines={1} style={styles.layerHint}>{option.hint}</Text>
+            </View>
+            {selected && <Check size={18} color={colors.primary} />}
+          </Pressable>;
+        })}
+        {process.env.EXPO_OS !== 'web' && <Text style={styles.layerNote}>3D tilts the map. Terrain relief is available on web.</Text>}
+      </View>}
+      {displayedError && <View style={[styles.error, { bottom: searchPanelOffset, left: sideInset + 64, right: sideInset + 64 }]}><Text accessibilityRole="alert" style={styles.errorText}>{displayedError}</Text>
         {error && <Tool label="Retry map" icon={RotateCcw} onPress={retryMap} />}
       </View>}
     </View>
@@ -1247,9 +1347,7 @@ export default function MapScreen() {
       }}
       style={[
         styles.poiDetails,
-        compactSearchLayout && !mobileSearchExpanded && {
-          paddingBottom: Math.max(insets.bottom, 4) + SEARCH_HANDLE_HEIGHT + 4,
-        },
+        { paddingBottom: shell.bottomOffset + (compactSearchLayout && !mobileSearchExpanded ? SEARCH_HANDLE_HEIGHT + 4 : 12) },
       ]}>
       <View style={styles.poiHeading}>
         <Text accessibilityRole="header" style={styles.poiName}>{selectedPoi.name}</Text>
@@ -1350,10 +1448,10 @@ export default function MapScreen() {
 
     <View style={[styles.searchArea, compactSearchLayout ? styles.searchAreaCompact : null,
       compactSearchLayout && mobileSearchExpanded ? styles.searchAreaExpanded : null, compactSearchLayout ? {
-        bottom: mobileSearchExpanded ? 0 : Math.max(insets.bottom, 4),
-        maxHeight: Math.max(180, Math.min(440, windowHeight - Math.max(insets.top, 12) - 30)),
-        paddingBottom: mobileSearchExpanded ? Math.max(insets.bottom, 8) : undefined,
-      } : { top: Math.max(insets.top, 12) + 1 }]}
+        bottom: shell.bottomOffset,
+        maxHeight: Math.max(180, Math.min(440, windowHeight - Math.max(insets.top, 12) - 30 - shell.bottomOffset)),
+        paddingBottom: mobileSearchExpanded ? 8 : undefined,
+      } : { top: topBase, left: shell.desktop ? 96 : 70, right: shell.desktop ? 112 : 70, alignSelf: 'center', maxWidth: 560 }]}
           onLayout={event => setMobileSearchHeight(height => height === event.nativeEvent.layout.height ? height : event.nativeEvent.layout.height)}>
       {compactSearchLayout && <View style={[styles.mobileSearchHandle, mobileSearchExpanded && styles.mobileSearchHandleExpanded]}>
         <Pressable
@@ -1376,7 +1474,7 @@ export default function MapScreen() {
       } : undefined}>
         <View style={!compactSearchLayout && showPlanTripLink ? styles.desktopSearchGroup : undefined}>
           <View style={[styles.searchRow, !compactSearchLayout && showPlanTripLink && styles.searchRowJoinedTop]}>
-            <Search size={19} color="#0065EB" style={styles.searchIcon} />
+            <Search size={19} color={colors.primary} style={styles.searchIcon} />
             <TextInput
                 accessibilityLabel="Search coordinates or places"
                 accessibilityHint="Enter latitude and longitude, or a place name, then press Enter"
@@ -1384,19 +1482,19 @@ export default function MapScreen() {
                 onChangeText={value => { setCoordinateQuery(value); setCoordinateError(null); setPoiResults([]); }}
                 onSubmitEditing={searchCoordinates}
                 placeholder="Search places or coordinates"
-                placeholderTextColor="#8491a2"
+                placeholderTextColor={colors.placeholder}
                 returnKeyType="search"
                 editable
                 autoCapitalize="none"
                 autoCorrect={false}
                 style={styles.searchInput}
             />
-            {searchingPoi ? <ActivityIndicator size="small" color="#0065EB" style={styles.searchSpinner} /> : (searchedLocation || coordinateQuery.length > 0) && <Pressable
+            {searchingPoi ? <ActivityIndicator size="small" color={colors.primary} style={styles.searchSpinner} /> : (searchedLocation || coordinateQuery.length > 0) && <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={searchedLocation ? 'Clear search and remove map marker' : 'Clear search'}
                 onPress={() => { setSearchedLocation(null); setCoordinateQuery(''); setPoiResults([]); setCoordinateError(null); }}
                 style={styles.clearMarkerButton}
-            ><X size={20} color="#0065EB" /></Pressable>}
+            ><X size={20} color={colors.primary} /></Pressable>}
           </View>
           {showPlanTripLink && <Pressable
               accessibilityRole="button"
@@ -1404,9 +1502,9 @@ export default function MapScreen() {
               onPress={() => { if (compactSearchLayout) setMobileSearchExpanded(false); router.push('/trip-plan'); }}
               style={[styles.planTripSearchLink, !compactSearchLayout && styles.planTripSearchLinkJoined]}
           >
-            <View style={styles.planTripSearchIcon}><Route size={20} color="#0065EB" /></View>
+            <View style={styles.planTripSearchIcon}><Route size={20} color={colors.primary} /></View>
             <Text style={styles.planTripSearchText}>Plan a trip</Text>
-            <Plus size={23} color="#0065EB" />
+            <Plus size={23} color={colors.primary} />
           </Pressable>}
           {poiResults.length > 0 && <View style={[styles.poiResults, !compactSearchLayout && showPlanTripLink && styles.poiResultsJoined]}>
             <ScrollView
@@ -1424,7 +1522,7 @@ export default function MapScreen() {
                   }}
                   style={[styles.poiResult, index > 0 && styles.poiResultBorder]}
               >
-                <MapPin size={17} color="#0065EB" />
+                <MapPin size={17} color={colors.primary} />
                 <View style={styles.poiResultText}>
                   <Text numberOfLines={1} style={styles.poiResultName}>{result.name}</Text>
                   {!!result.detail && <Text numberOfLines={1} style={styles.poiResultDetail}>{result.detail}</Text>}
@@ -1474,11 +1572,11 @@ export default function MapScreen() {
             }}
         />
     )}
-    {!selectedPoi && (
-      <View pointerEvents="none" style={[styles.coordinateBadge, { bottom: Math.max(insets.bottom, 12) + 10 }]}>
-        <MapPin size={13} color="#0065EB" />
+    {!selectedPoi && !compactSearchLayout && (
+      <View pointerEvents="none" style={[styles.coordinateBadge, { bottom: 20 }]}>
+        <MapPin size={13} color={colors.primary} />
         <Text style={styles.coordinates}>{camera.center[1].toFixed(4)}, {camera.center[0].toFixed(4)} · z{camera.zoom.toFixed(1)}</Text>
-        {locating && <ActivityIndicator size="small" color="#0065EB" accessibilityLabel="Finding your location" />}
+        {locating && <ActivityIndicator size="small" color={colors.primary} accessibilityLabel="Finding your location" />}
       </View>
     )}
     {session && (
@@ -1492,122 +1590,131 @@ export default function MapScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#ffffff' },
-  mapMenu: { position: 'absolute', left: 12, top: 16, zIndex: 5, alignItems: 'flex-start' },
-  menuButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: '#dce2e9', elevation: 4, shadowColor: '#14243f', shadowOpacity: 0.14, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } },
-  menuPanel: { width: 242, marginTop: 8, padding: 7, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: '#dce2e9', gap: 2, elevation: 5, shadowColor: '#14243f', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
-  menuItem: { minHeight: 46, borderRadius: 13, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 13 },
-  menuItemText: { color: '#263241', fontSize: 15, fontWeight: '700' },
-  map: { flex: 1, position: 'relative', backgroundColor: '#edf0f3', overflow: 'hidden' },
-  policePanel: { position: 'absolute', left: 12, right: 64, maxWidth: 400, zIndex: 4 },
-  tools: { position: 'absolute', right: 12, top: 16, gap: 8 },
-  tool: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 6, borderWidth: 1, borderColor: '#dce2e9', backgroundColor: '#ffffff' },
+  screen: { flex: 1, backgroundColor: colors.bg },
+  mapMenu: { position: 'absolute', left: 12, top: 16, zIndex: 25, alignItems: 'flex-start' },
+  menuButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, backgroundColor: colors.white, boxShadow: shadows.float },
+  menuPanel: { width: 252, marginTop: 8, padding: 8, borderRadius: 24, borderCurve: 'continuous', backgroundColor: colors.white, gap: 2, boxShadow: shadows.s2 },
+  menuItem: { minHeight: MIN_TOUCH + 2, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 13 },
+  menuItemText: { color: colors.ink, fontSize: 15, fontWeight: '700' },
+  map: { flex: 1, position: 'relative', backgroundColor: '#E6EEF0', overflow: 'hidden' },
+  policePanel: { position: 'absolute', left: 12, right: 64, maxWidth: 400, zIndex: 24 },
+  tools: { position: 'absolute', right: 12, top: 16, gap: 8, zIndex: 22 },
+  tool: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, backgroundColor: colors.white, boxShadow: shadows.s1 },
+  toolActive: { backgroundColor: colors.primary },
+  toolBadge: { color: colors.primary, fontSize: 14, fontWeight: '800' },
+  toolBadgeActive: { color: colors.white },
   dim: { opacity: 0.55 },
-  tooltip: { position: 'absolute', right: 52, backgroundColor: '#ffffff', color: '#363d47', padding: 8, borderRadius: 4, width: 110, fontSize: 12, borderWidth: 1, borderColor: '#dce2e9' },
-  loading: { position: 'absolute', top: 18, left: 76, backgroundColor: '#ffffff', padding: 12, borderRadius: 6 },
-  error: { position: 'absolute', left: 12, right: 12, bottom: 44, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#ff0000', borderRadius: 6 },
-  errorText: { flex: 1, color: '#a60000', fontSize: 14 },
-  poiDetails: { paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderColor: '#dce2e9', backgroundColor: '#ffffff' },
+  tooltip: { position: 'absolute', right: 56, backgroundColor: colors.ink, color: colors.white, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radii.small, width: 130, fontSize: 12, fontWeight: '600' },
+  layersPanel: { position: 'absolute', width: 276, padding: 10, borderRadius: 26, borderCurve: 'continuous', backgroundColor: colors.white, gap: 4, boxShadow: shadows.s3, zIndex: 30 },
+  layersTitle: { color: colors.ink2, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', paddingHorizontal: 8, paddingTop: 4, paddingBottom: 4 },
+  layerOption: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 6, paddingRight: 12, borderRadius: 20, borderCurve: 'continuous' },
+  layerOptionActive: { backgroundColor: colors.primarySoft },
+  layerSwatch: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  layerText: { flex: 1, minWidth: 0 },
+  layerLabel: { color: colors.ink, fontSize: 15, fontWeight: '700' },
+  layerHint: { color: colors.ink2, fontSize: 12, marginTop: 1 },
+  layerNote: { color: colors.ink2, fontSize: 12, lineHeight: 17, paddingHorizontal: 8, paddingTop: 6 },
+  loading: { position: 'absolute', top: 18, alignSelf: 'center', backgroundColor: colors.white, padding: 12, borderRadius: radii.pill, boxShadow: shadows.s1 },
+  error: { position: 'absolute', left: 12, right: 12, bottom: 44, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, backgroundColor: colors.dangerBg, borderRadius: radii.input, borderCurve: 'continuous', boxShadow: shadows.s1 },
+  errorText: { flex: 1, color: colors.danger, fontSize: 14, fontWeight: '600' },
+  poiDetails: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, backgroundColor: colors.bg, boxShadow: shadows.s3 },
   poiHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  poiName: { flex: 1, fontSize: 18, fontWeight: '600', color: '#363d47' },
+  poiName: { flex: 1, fontSize: 20, fontWeight: '600', color: colors.ink, fontFamily: 'YoungSerif_400Regular' },
   poiPager: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  poiPagerButton: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: '#dce2e9', alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff' },
-  poiPagerArrow: { color: '#0065EB', fontSize: 24, lineHeight: 26, marginTop: -2 },
-  poiPagerCount: { minWidth: 38, textAlign: 'center', color: '#626b78', fontSize: 12, fontWeight: '600' },
+  poiPagerButton: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+  poiPagerArrow: { color: colors.primary, fontSize: 24, lineHeight: 26, marginTop: -2 },
+  poiPagerCount: { minWidth: 38, textAlign: 'center', color: colors.ink2, fontSize: 12, fontWeight: '600' },
   poiDescription: { maxHeight: 110 },
-  poiCategory: { color: '#0065EB', fontSize: 14, marginBottom: 6, textTransform: 'capitalize' },
-  poiMetadata: { color: '#626b78', fontSize: 12, lineHeight: 18 },
+  poiCategory: { color: colors.primary, fontSize: 14, fontWeight: '700', marginBottom: 6, textTransform: 'capitalize' },
+  poiMetadata: { color: colors.ink2, fontSize: 12, lineHeight: 18 },
   coordinateBadge: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center',
-    gap: 6, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 18, backgroundColor: '#fff',
-    borderWidth: 1, borderColor: '#dce2e9', elevation: 4, shadowColor: '#14243f', shadowOpacity: 0.14,
-    shadowRadius: 10, shadowOffset: { width: 0, height: 3 } },
-  coordinates: { color: '#263241', fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radii.pill, backgroundColor: colors.white,
+    boxShadow: shadows.s1 },
+  coordinates: { color: colors.ink, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   centerPin: { position: 'absolute', top: '50%', left: '50%', marginLeft: -21, marginTop: -42, zIndex: 10, alignItems: 'center', justifyContent: 'center' },
   bottomOverlayArea: { position: 'absolute', right: 20, zIndex: 100, alignItems: 'flex-end' },
   actionButtonsRow: { flexDirection: 'row', gap: 12 },
-  confirmButton: { backgroundColor: '#d93838', paddingHorizontal: 20, paddingVertical: 14, borderRadius: 30, elevation: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 4 },
-  confirmText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  cancelButton: { backgroundColor: '#fff', paddingHorizontal: 20, paddingVertical: 14, borderRadius: 30, elevation: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 4 },
-  cancelText: { color: '#363d47', fontWeight: '700', fontSize: 15 },
-  infoCard: { position: 'absolute', bottom: 150, left: 20, right: 20, backgroundColor: '#ffffff', padding: 16, borderRadius: 12, elevation: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 4, zIndex: 110 },
-  infoCardTitle: { fontWeight: '700', fontSize: 16, color: '#d93838', marginBottom: 8 },
-  infoCardText: { color: '#363d47', fontSize: 14 },
-  closeInfoButton: { marginTop: 12, paddingVertical: 8 },
-  closeInfoText: { color: '#0065EB', fontWeight: '600', fontSize: 14 },
+  confirmButton: { backgroundColor: colors.danger, paddingHorizontal: 22, minHeight: 50, justifyContent: 'center', borderRadius: radii.pill, boxShadow: shadows.float },
+  confirmText: { color: colors.white, fontWeight: '700', fontSize: 15 },
+  cancelButton: { backgroundColor: colors.white, paddingHorizontal: 22, minHeight: 50, justifyContent: 'center', borderRadius: radii.pill, boxShadow: shadows.float },
+  cancelText: { color: colors.ink, fontWeight: '700', fontSize: 15 },
+  infoCard: { position: 'absolute', bottom: 150, left: 20, right: 20, maxWidth: 420, backgroundColor: colors.white, padding: 18, borderRadius: radii.card, borderCurve: 'continuous', boxShadow: shadows.s2, zIndex: 110 },
+  infoCardTitle: { fontWeight: '700', fontSize: 16, color: colors.danger, marginBottom: 8 },
+  infoCardText: { color: colors.ink, fontSize: 14 },
+  closeInfoButton: { marginTop: 8, minHeight: MIN_TOUCH, justifyContent: 'center' },
+  closeInfoText: { color: colors.primary, fontWeight: '700', fontSize: 14 },
   searchArea: { position: 'absolute', left: 70, right: 70, zIndex: 20 },
   searchAreaCompact: { left: 12, right: 12 },
-  searchAreaExpanded: { left: 0, right: 0, paddingHorizontal: 16, paddingBottom: 8, borderTopLeftRadius: 20, borderTopRightRadius: 20, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#d8e0ea', elevation: 8, shadowColor: '#14243f', shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 5 } },
-  desktopSearchGroup: { borderRadius: 16, borderWidth: 1, borderColor: '#d8e0ea', backgroundColor: '#ffffff', overflow: 'hidden' },
+  searchAreaExpanded: { left: 0, right: 0, paddingHorizontal: 16, paddingBottom: 8, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, backgroundColor: colors.bg, boxShadow: shadows.s3 },
+  desktopSearchGroup: { borderRadius: 26, borderCurve: 'continuous', backgroundColor: colors.white, overflow: 'hidden', boxShadow: shadows.s2 },
   mobileSearchHandle: { height: SEARCH_HANDLE_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   mobileSearchHandleExpanded: { height: 20 },
   mobileSearchHandleTarget: { width: 90, height: SEARCH_HANDLE_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   mobileSearchHandleTargetExpanded: { height: 20 },
   mobileSearchHandleCollapsed: { justifyContent: 'flex-end', paddingBottom: 1 },
-  mobileSearchGrip: { width: 78, height: 5, borderRadius: 3, backgroundColor: '#aab5c2' },
-  searchRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#d8e0ea', paddingHorizontal: 15, minHeight: 54, elevation: 5, shadowColor: '#14243f', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
-  searchRowJoinedTop: { borderWidth: 0, borderBottomWidth: 1, borderBottomColor: '#d8e0ea', borderRadius: 0, elevation: 0, shadowOpacity: 0 },
-  planTripSearchLink: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, paddingHorizontal: 10, borderRadius: 16, borderWidth: 1, borderColor: '#d8e0ea', backgroundColor: '#ffffff' },
-  planTripSearchLinkJoined: { marginTop: 0, borderWidth: 0, borderBottomWidth: 1, borderBottomColor: '#d8e0ea', borderRadius: 0 },
-  planTripSearchIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: '#eaf2ff' },
-  planTripSearchText: { flex: 1, color: '#0065EB', fontSize: 15, fontWeight: '500' },
+  mobileSearchGrip: { width: 78, height: 5, borderRadius: 3, backgroundColor: colors.lineStrong },
+  searchRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, borderRadius: radii.pill, paddingHorizontal: 18, minHeight: 56, boxShadow: shadows.s2 },
+  searchRowJoinedTop: { borderBottomWidth: 1, borderBottomColor: colors.line, borderRadius: 0, boxShadow: 'none' },
+  planTripSearchLink: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, paddingHorizontal: 10, borderRadius: radii.pill, backgroundColor: colors.white, boxShadow: shadows.s1 },
+  planTripSearchLinkJoined: { marginTop: 0, borderBottomWidth: 1, borderBottomColor: colors.line, borderRadius: 0, boxShadow: 'none' },
+  planTripSearchIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: colors.primarySoft },
+  planTripSearchText: { flex: 1, color: colors.primary, fontSize: 15, fontWeight: '700' },
   searchIcon: { marginRight: 11, flexShrink: 0 },
-  searchInput: { flex: 1, flexShrink: 1, minWidth: 0, height: 52, color: '#263241', fontSize: 15 },
+  searchInput: { flex: 1, flexShrink: 1, minWidth: 0, height: 54, color: colors.ink, fontSize: 15 },
   searchSpinner: { marginLeft: 8 },
-  clearMarkerButton: { width: 32, height: 32, flexShrink: 0, marginLeft: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: '#f1f5f9' },
-  poiResults: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#d8e0ea', marginTop: 8, paddingTop: 5, maxHeight: 280, overflow: 'hidden', elevation: 8, shadowColor: '#14243f', shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 5 } },
-  poiResultsJoined: { marginTop: 0, borderWidth: 0, borderRadius: 0, elevation: 0, shadowOpacity: 0 },
+  clearMarkerButton: { width: MIN_TOUCH, height: MIN_TOUCH, flexShrink: 0, marginLeft: 4, marginRight: -8, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  poiResults: { backgroundColor: colors.white, borderRadius: radii.card, borderCurve: 'continuous', marginTop: 8, paddingTop: 5, maxHeight: 280, overflow: 'hidden', boxShadow: shadows.s2 },
+  poiResultsJoined: { marginTop: 0, borderRadius: 0, boxShadow: 'none' },
   poiResultsList: { flexShrink: 1, maxHeight: 230 },
-  poiResult: { minHeight: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10, gap: 11 },
-  poiResultBorder: { borderTopWidth: 1, borderTopColor: '#edf0f3' },
+  poiResult: { minHeight: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 11 },
+  poiResultBorder: { borderTopWidth: 1, borderTopColor: colors.line },
   poiResultText: { flex: 1, minWidth: 0 },
-  poiResultName: { fontSize: 15, fontWeight: '600', color: '#263241' },
-  poiResultDetail: { fontSize: 13, color: '#758091', marginTop: 2 },
-  poiAttribution: { fontSize: 10, color: '#8793a2', textAlign: 'center', paddingHorizontal: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#edf0f3' },
-  coordinateError: { backgroundColor: '#ffe5e5', color: '#a60000', padding: 10, borderRadius: 8, marginTop: 6, fontSize: 13, borderWidth: 1, borderColor: '#ff0000' },
+  poiResultName: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  poiResultDetail: { fontSize: 13, color: colors.ink2, marginTop: 2 },
+  poiAttribution: { fontSize: 11, color: colors.ink2, textAlign: 'center', paddingHorizontal: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.line },
+  coordinateError: { backgroundColor: colors.dangerBg, color: colors.danger, padding: 12, borderRadius: radii.input, marginTop: 6, fontSize: 13, fontWeight: '600', overflow: 'hidden' },
   routeOverlay: {
     position: 'absolute',
     left: 12,
-    width: 300,
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 16,
-    elevation: 6,
-    shadowColor: '#14243f',
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
+    width: 308,
+    maxWidth: '92%',
+    backgroundColor: colors.white,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: 18,
+    boxShadow: shadows.s3,
     zIndex: 100
   },
 
-  routeError: { backgroundColor: '#ffe5e5', borderWidth: 1, borderColor: '#ff0000', borderRadius: 10, padding: 10, marginBottom: 6, gap: 2 },
-  routeErrorTitle: { fontSize: 13, fontWeight: '700', color: '#a60000' },
-  routeErrorText: { fontSize: 13, color: '#a60000' },
-  routeErrorHint: { fontSize: 12, color: '#626b78', marginTop: 4 },
+  routeError: { backgroundColor: colors.dangerBg, borderRadius: radii.input, padding: 12, marginBottom: 6, gap: 2 },
+  routeErrorTitle: { fontSize: 13, fontWeight: '700', color: colors.danger },
+  routeErrorText: { fontSize: 13, color: colors.danger },
+  routeErrorHint: { fontSize: 12, color: colors.ink2, marginTop: 4 },
 
   avoidDangerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4, marginBottom: 6 },
-  avoidDangerText: { flex: 1, fontSize: 14, color: '#363d47' },
-  routeOverlayTitle: { fontSize: 16, fontWeight: '700', color: '#263241', marginBottom: 12 },
-  routeInput: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1, borderColor: '#dce2e9', borderRadius: 10, marginBottom: 10, backgroundColor: '#f9f9fb' },
+  avoidDangerText: { flex: 1, fontSize: 14, color: colors.ink },
+  routeOverlayTitle: { fontSize: 20, color: colors.ink, marginBottom: 12, fontFamily: 'YoungSerif_400Regular' },
+  routeInput: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 50, borderWidth: 1.5, borderColor: 'transparent', borderRadius: radii.input, borderCurve: 'continuous', marginBottom: 10, backgroundColor: colors.surface2 },
   routeStopRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   routeStopInput: { flex: 1, marginBottom: 0 },
-  removeStopBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
-  addStopBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 4, marginBottom: 10 },
-  addStopText: { color: '#0065EB', fontWeight: '600', fontSize: 14 },
-  routeInputActive: { borderColor: '#9b59b6', backgroundColor: '#fdfaee' },
-  routeDot: { width: 10, height: 10, borderRadius: 5 },
-  routeInputText: { fontSize: 14, color: '#363d47', flex: 1 },
+  removeStopBtn: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  addStopBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: MIN_TOUCH, paddingHorizontal: 4, marginBottom: 6 },
+  addStopText: { color: colors.primary, fontWeight: '700', fontSize: 14 },
+  routeInputActive: { borderColor: colors.primary, backgroundColor: colors.white },
+  routeDot: { width: 12, height: 12, borderRadius: 6 },
+  routeInputText: { fontSize: 14, color: colors.ink, flex: 1 },
   routeActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
-  routeCloseBtn: { paddingVertical: 10, paddingHorizontal: 12 },
-  routeCloseText: { color: '#758091', fontWeight: '600', fontSize: 15 },
-  routeStartBtn: { backgroundColor: '#9b59b6', paddingVertical: 10, paddingHorizontal: 24, borderRadius: 20, elevation: 2 },
-  routeStartText: { color: '#ffffff', fontWeight: '700', fontSize: 15 },
+  routeCloseBtn: { minHeight: MIN_TOUCH, justifyContent: 'center', paddingHorizontal: 12 },
+  routeCloseText: { color: colors.ink2, fontWeight: '700', fontSize: 15 },
+  routeStartBtn: { backgroundColor: colors.routeStrong, minHeight: 50, justifyContent: 'center', paddingHorizontal: 28, borderRadius: radii.pill, boxShadow: shadows.float },
+  routeStartText: { color: colors.white, fontWeight: '700', fontSize: 15 },
   leftControlsOverlay: { position: 'absolute', left: 20, alignItems: 'center', zIndex: 100, gap: 12 },
-  recenterNavBtn: { backgroundColor: '#ffffff', width: 48, height: 48, borderRadius: 6, borderWidth: 1, borderColor: '#dce2e9', alignItems: 'center', justifyContent: 'center', elevation: 6},
-  pauseRouteBtn: { backgroundColor: '#9b59b6', width: 48, height: 48, borderRadius: 6, borderWidth: 1, borderColor: '#dce2e9', alignItems: 'center', justifyContent: 'center', elevation: 6},
-  audioSignInHint: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#ffffff', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: '#dce2e9', elevation: 4, shadowColor: '#14243f', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 6, zIndex: 100 },
-  audioSignInHintText: { color: '#0065EB', fontWeight: '600', fontSize: 13 },
-  arrivalAlertContainer: { position: 'absolute', top: 120, alignSelf: 'center', backgroundColor: '#4C9F54', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 24, elevation: 6, shadowColor: '#14243f', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 8, zIndex: 101 },
-  arrivalAlertText: { color: '#ffffff', fontWeight: '700', fontSize: 16 },
-  calculateRouteBtn: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#0065EB', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, marginTop: 12,},
-  calculateRouteBtnText: {color: '#ffffff', fontWeight: '600', fontSize: 15,},
+  recenterNavBtn: { backgroundColor: colors.white, width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', boxShadow: shadows.float },
+  pauseRouteBtn: { backgroundColor: colors.routeStrong, width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', boxShadow: shadows.float },
+  audioSignInHint: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.white, paddingHorizontal: 16, minHeight: MIN_TOUCH, borderRadius: radii.pill, boxShadow: shadows.s1, zIndex: 100 },
+  audioSignInHintText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
+  arrivalAlertContainer: { position: 'absolute', top: 120, alignSelf: 'center', backgroundColor: colors.safeInk, paddingHorizontal: 24, paddingVertical: 12, borderRadius: radii.pill, boxShadow: shadows.float, zIndex: 101 },
+  arrivalAlertText: { color: colors.white, fontWeight: '700', fontSize: 16 },
+  calculateRouteBtn: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.primary, paddingVertical: 12, paddingHorizontal: 20, borderRadius: radii.pill, marginTop: 12,},
+  calculateRouteBtnText: {color: colors.white, fontWeight: '700', fontSize: 15,},
 });

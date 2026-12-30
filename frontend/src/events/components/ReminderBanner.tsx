@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, X } from 'lucide-react-native';
@@ -9,6 +9,9 @@ import { getUnseenReminders, markReminderSeen } from '../api/events';
 import { formatEventDate } from '../format';
 import { publishGroupPlanSaved } from '../../tripplan/api/groupPlanNotifications';
 import { environment } from '../../config/environment';
+import { Text } from '../../theme/typography';
+import { useShell } from '../../theme/ui';
+import { colors, DESKTOP_BREAKPOINT, MIN_TOUCH, NAV_HEIGHT_DESKTOP, radii, shadows } from '../../theme/tokens';
 
 type Reminder = {
   type: 'EVENT_REMINDER';
@@ -79,6 +82,10 @@ function parseNotification(data: unknown): Notification | null {
 export default function ReminderBanner() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const { topOffset } = useShell();
+  // The banner is mounted outside AppShell, so the shell context may be empty; fall back to the nav height.
+  const navClearance = Math.max(topOffset, width >= DESKTOP_BREAKPOINT ? NAV_HEIGHT_DESKTOP : 0);
   const { session } = useSession();
   const accessToken = session?.accessToken ?? null;
   const expiresAt = session?.expiresAt ?? null;
@@ -165,9 +172,9 @@ export default function ReminderBanner() {
   }
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrapper, { top: insets.top + 8 }]}>
+    <View pointerEvents="box-none" style={[styles.wrapper, { top: Math.max(insets.top, navClearance) + 8 }]}>
       <View accessibilityRole="alert" style={styles.banner}>
-        <Bell size={20} color="#0065EB" />
+        <View style={styles.iconWrap}><Bell size={20} color={colors.primary} /></View>
         <View style={styles.body}>
           <Text style={styles.title} numberOfLines={2}>
             {current.type === 'GROUP_PLAN_SAVED' ? `New plan saved: ${current.title}` : current.title}
@@ -177,12 +184,12 @@ export default function ReminderBanner() {
             {formatEventDate(current.startsAt, current.allDay)}{current.venueName ? ` · ${current.venueName}` : ''}
             </>}
           </Text>
-          <Pressable accessibilityRole="button" onPress={() => dismiss(true)}>
+          <Pressable accessibilityRole="button" onPress={() => dismiss(true)} style={styles.actionButton}>
             <Text style={styles.action}>{current.type === 'GROUP_PLAN_SAVED' ? 'View plan' : 'View event'}</Text>
           </Pressable>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Dismiss notification" onPress={() => dismiss(false)} hitSlop={8}>
-          <X size={18} color="#5f6b7a" />
+        <Pressable accessibilityRole="button" accessibilityLabel="Dismiss notification" onPress={() => dismiss(false)} hitSlop={8} style={styles.close}>
+          <X size={18} color={colors.ink2} />
         </Pressable>
       </View>
     </View>
@@ -192,12 +199,21 @@ export default function ReminderBanner() {
 const styles = StyleSheet.create({
   wrapper: { position: 'absolute', left: 12, right: 12, alignItems: 'center', zIndex: 1000 },
   banner: {
-    width: '100%', maxWidth: 520, flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 12,
-    borderRadius: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: '#0065EB',
-    shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 6,
+    width: '100%', maxWidth: 520, flexDirection: 'row', gap: 12, alignItems: 'flex-start', padding: 14,
+    borderRadius: radii.card, borderCurve: 'continuous', backgroundColor: colors.surface,
+    borderWidth: 1.5, borderColor: colors.primarySoft, boxShadow: shadows.s2,
   },
-  body: { flex: 1, gap: 2 },
-  title: { color: '#202632', fontWeight: '700', fontSize: 15 },
-  meta: { color: '#5f6b7a', fontSize: 13 },
-  action: { color: '#0065EB', fontWeight: '700', marginTop: 4 },
+  iconWrap: {
+    width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: radii.pill, backgroundColor: colors.primarySoft,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  body: { flex: 1, gap: 2, minWidth: 0 },
+  title: { color: colors.ink, fontWeight: '700', fontSize: 15.5 },
+  meta: { color: colors.ink2, fontSize: 13.5 },
+  actionButton: { minHeight: MIN_TOUCH, justifyContent: 'center', alignSelf: 'flex-start' },
+  action: { color: colors.primary, fontWeight: '700', fontSize: 15 },
+  close: {
+    width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: radii.pill, backgroundColor: colors.surface2,
+    alignItems: 'center', justifyContent: 'center',
+  },
 });

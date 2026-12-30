@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Flag, Pencil, Send, Trash2, X, type LucideIcon } from 'lucide-react-native';
@@ -7,6 +7,8 @@ import { authenticatedRequest } from '../login/api/session';
 import { request } from '../login/api/http';
 import { useSession } from '../login/components/SessionProvider';
 import type { MapPoi } from '../map/poi';
+import { colors, fonts, MIN_TOUCH, radii } from '../theme/tokens';
+import { Text, TextInput } from '../theme/typography';
 import { commentError, createCommentsApi, mergeComments, type PoiComment } from './api';
 
 const api = createCommentsApi(request, authenticatedRequest);
@@ -16,7 +18,7 @@ function Action({ label, icon: Icon, onPress, disabled = false }: { label: strin
   return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
     onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} onPress={onPress}
     style={[styles.iconButton, disabled && styles.disabled]}>
-    <Icon size={18} color="#0065EB" />
+    <Icon size={18} color={colors.primary} strokeWidth={2.2} />
     {hovered && <Text style={styles.tooltip}>{label}</Text>}
   </Pressable>;
 }
@@ -121,7 +123,7 @@ function CommentsBody({ poi, onClose }: { poi: MapPoi; onClose(): void }) {
         <TextInput accessibilityLabel="Edit comment" value={editText} onChangeText={setEditText} multiline
           maxLength={2000} editable={!pending} style={styles.input} />
         <View style={styles.row}>
-          <Pressable accessibilityRole="button" disabled={pending} onPress={() => setEditing(null)} style={styles.secondary}><Text>Cancel</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={pending} onPress={() => setEditing(null)} style={styles.secondary}><Text style={styles.secondaryText}>Cancel</Text></Pressable>
           <Pressable accessibilityRole="button" disabled={pending || !editText.trim()} style={styles.primary} onPress={() => {
             const active = generation.current;
             void perform(async () => {
@@ -136,7 +138,7 @@ function CommentsBody({ poi, onClose }: { poi: MapPoi; onClose(): void }) {
       {deleting === item.id && <View style={styles.form}>
         <Text style={styles.body}>Delete this comment?</Text>
         <View style={styles.row}>
-          <Pressable accessibilityRole="button" disabled={pending} style={styles.secondary} onPress={() => setDeleting(null)}><Text>Cancel</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={pending} style={styles.secondary} onPress={() => setDeleting(null)}><Text style={styles.secondaryText}>Cancel</Text></Pressable>
           <Pressable accessibilityRole="button" disabled={pending} style={styles.danger} onPress={() => {
             const active = generation.current;
             void perform(async () => {
@@ -151,7 +153,7 @@ function CommentsBody({ poi, onClose }: { poi: MapPoi; onClose(): void }) {
         <TextInput accessibilityLabel="Report reason" placeholder="Reason for reporting" value={reason} onChangeText={setReason}
           maxLength={500} multiline editable={!pending} style={styles.input} />
         <View style={styles.row}>
-          <Pressable accessibilityRole="button" disabled={pending} style={styles.secondary} onPress={() => setReporting(null)}><Text>Cancel</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={pending} style={styles.secondary} onPress={() => setReporting(null)}><Text style={styles.secondaryText}>Cancel</Text></Pressable>
           <Pressable accessibilityRole="button" disabled={pending || !reason.trim()} style={styles.primary} onPress={() => {
             const active = generation.current;
             void perform(async () => {
@@ -168,25 +170,26 @@ function CommentsBody({ poi, onClose }: { poi: MapPoi; onClose(): void }) {
   return <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <Pressable accessibilityLabel="Close comments" onPress={onClose} style={styles.backdrop} />
     <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+      <View style={styles.grabber} />
       <View style={styles.header}>
-        <View style={styles.heading}><Text style={styles.title} numberOfLines={2}>{poi.name}</Text><Text style={styles.subtitle}>Comments</Text></View>
+        <View style={styles.heading}><Text accessibilityRole="header" style={styles.title} numberOfLines={2}>{poi.name}</Text><Text style={styles.subtitle}>Comments</Text></View>
         <Action label="Close comments" icon={X} onPress={onClose} />
       </View>
-      {loading ? <View style={styles.status}><ActivityIndicator color="#0065EB" accessibilityLabel="Loading comments" /></View>
+      {loading ? <View style={styles.status}><ActivityIndicator color={colors.primary} accessibilityLabel="Loading comments" /></View>
         : loadError ? <View style={styles.status}>
           <Text accessibilityRole="alert" style={styles.error}>{loadError}</Text>
           <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => {
             setLoading(true); setLoadError(null); setAttempt(value => value + 1);
-          }}><Text>Try again</Text></Pressable>
+          }}><Text style={styles.secondaryText}>Try again</Text></Pressable>
         </View> : <FlatList style={styles.list} data={items} keyExtractor={item => item.id} renderItem={renderComment}
           keyboardShouldPersistTaps="handled" contentContainerStyle={styles.listContent}
           ListEmptyComponent={<Text style={styles.empty}>No comments yet.</Text>}
           ListFooterComponent={cursor ? <Pressable accessibilityRole="button" disabled={pending} style={styles.secondary} onPress={loadMore}>
-            <Text>Load more</Text>
+            <Text style={styles.secondaryText}>Load more</Text>
           </Pressable> : undefined} />}
-      {!!error && <Text accessibilityRole="alert" style={styles.feedback}>{error}</Text>}
+      {!!error && <Text accessibilityRole="alert" style={[styles.feedback, styles.feedbackError]}>{error}</Text>}
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.feedback}>{notice}</Text>}
-      {pending && <ActivityIndicator size="small" color="#0065EB" accessibilityLabel="Updating comments" />}
+      {pending && <ActivityIndicator size="small" color={colors.primary} accessibilityLabel="Updating comments" />}
       {session ? <View style={styles.composer}>
         <TextInput accessibilityLabel="Add a comment" placeholder="Share a tip about this place" value={draft} onChangeText={setDraft}
           multiline maxLength={2000} editable={!pending && !loading && !loadError} style={styles.input} />
@@ -194,7 +197,7 @@ function CommentsBody({ poi, onClose }: { poi: MapPoi; onClose(): void }) {
           <Text style={styles.meta}>{draft.length}/2000</Text>
           <Pressable accessibilityRole="button" disabled={pending || loading || !!loadError || !draft.trim()}
             onPress={addComment} style={[styles.primary, (pending || loading || !!loadError || !draft.trim()) && styles.disabled]}>
-            <Send size={16} color="#fff" /><Text style={styles.primaryText}>Post</Text>
+            <Send size={16} color={colors.onPrimary} /><Text style={styles.primaryText}>Post</Text>
           </Pressable>
         </View>
       </View> : <Pressable accessibilityRole="button" onPress={signIn} style={styles.signIn}><Text style={styles.link}>Sign in to comment</Text></Pressable>}
@@ -204,35 +207,38 @@ function CommentsBody({ poi, onClose }: { poi: MapPoi; onClose(): void }) {
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
-  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { width: '100%', maxWidth: 640, height: '82%', backgroundColor: '#fff', borderTopLeftRadius: 8, borderTopRightRadius: 8 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderBottomWidth: 1, borderColor: '#dce2e9' },
+  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.scrim },
+  sheet: { width: '100%', maxWidth: 640, height: '82%', backgroundColor: colors.bg, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, borderCurve: 'continuous', overflow: 'hidden' } as ViewStyle,
+  grabber: { alignSelf: 'center', width: 44, height: 5, borderRadius: radii.pill, backgroundColor: colors.lineStrong, marginTop: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 14 },
   heading: { flex: 1, minWidth: 0, gap: 4 },
-  title: { fontSize: 18, fontWeight: '700', color: '#202632' },
-  subtitle: { fontSize: 14, color: '#5d6875' },
-  iconButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  tooltip: { position: 'absolute', top: 36, right: 0, backgroundColor: '#202632', color: '#fff', padding: 6, fontSize: 12, zIndex: 5, minWidth: 110 },
+  title: { fontFamily: fonts.display, fontSize: 24, lineHeight: 28, color: colors.ink },
+  subtitle: { fontSize: 14, color: colors.ink2 },
+  iconButton: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+  tooltip: { position: 'absolute', top: MIN_TOUCH, right: 0, backgroundColor: colors.hud, color: colors.white, paddingVertical: 6, paddingHorizontal: 10, borderRadius: radii.small, overflow: 'hidden', fontSize: 12, zIndex: 5, minWidth: 110 },
   list: { flex: 1 },
-  listContent: { paddingHorizontal: 16 },
-  comment: { paddingVertical: 16, borderBottomWidth: 1, borderColor: '#e5e8ed', gap: 8 },
+  listContent: { paddingHorizontal: 16, paddingBottom: 8, gap: 10 },
+  comment: { padding: 16, backgroundColor: colors.surface, borderRadius: radii.input, borderCurve: 'continuous', gap: 8 } as ViewStyle,
   commentHeader: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   authorDetails: { flex: 1, minWidth: 0, gap: 4 },
-  author: { fontSize: 14, fontWeight: '700', color: '#202632' },
-  meta: { fontSize: 12, color: '#5d6875' },
-  body: { fontSize: 15, lineHeight: 22, color: '#263241', flexShrink: 1 },
-  composer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderColor: '#dce2e9', gap: 8 },
-  input: { borderWidth: 1, borderColor: '#b8c2ce', borderRadius: 6, minHeight: 64, maxHeight: 112, padding: 10, fontSize: 15, color: '#202632', textAlignVertical: 'top' },
+  author: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  meta: { fontSize: 12, color: colors.ink2 },
+  body: { fontSize: 15, lineHeight: 22, color: colors.ink, flexShrink: 1 },
+  composer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderColor: colors.line, gap: 8 },
+  input: { borderWidth: 1, borderColor: colors.lineStrong, borderRadius: radii.input, borderCurve: 'continuous', backgroundColor: colors.surface, minHeight: 64, maxHeight: 112, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: colors.ink, textAlignVertical: 'top' } as ViewStyle,
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 12 },
   form: { gap: 8 },
-  primary: { backgroundColor: '#0065EB', borderRadius: 6, minHeight: 40, paddingHorizontal: 16, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  secondary: { paddingHorizontal: 12, minHeight: 40, justifyContent: 'center', alignItems: 'center' },
-  danger: { backgroundColor: '#c52d37', borderRadius: 6, paddingHorizontal: 16, minHeight: 40, justifyContent: 'center' },
+  primary: { backgroundColor: colors.primary, borderRadius: radii.pill, minHeight: MIN_TOUCH, paddingHorizontal: 20, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  primaryText: { color: colors.onPrimary, fontSize: 14, fontWeight: '700' },
+  secondary: { paddingHorizontal: 16, minHeight: MIN_TOUCH, justifyContent: 'center', alignItems: 'center' },
+  secondaryText: { color: colors.primary, fontSize: 14, fontWeight: '700' },
+  danger: { backgroundColor: colors.danger, borderRadius: radii.pill, paddingHorizontal: 20, minHeight: MIN_TOUCH, justifyContent: 'center' },
   disabled: { opacity: 0.45 },
   status: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
-  empty: { paddingVertical: 28, color: '#5d6875', textAlign: 'center' },
-  error: { color: '#ae2633', textAlign: 'center' },
-  feedback: { paddingHorizontal: 16, paddingVertical: 8, color: '#394655', fontSize: 14 },
-  signIn: { padding: 18, borderTopWidth: 1, borderColor: '#dce2e9', alignItems: 'center' },
-  link: { color: '#0065EB', fontWeight: '600', fontSize: 15 },
+  empty: { paddingVertical: 28, color: colors.ink2, textAlign: 'center' },
+  error: { color: colors.danger, textAlign: 'center' },
+  feedback: { marginHorizontal: 16, marginTop: 8, paddingHorizontal: 14, paddingVertical: 10, color: colors.safeInk, backgroundColor: colors.safeBg, borderRadius: radii.small, overflow: 'hidden', fontSize: 14 },
+  feedbackError: { color: colors.danger, backgroundColor: colors.dangerBg },
+  signIn: { minHeight: MIN_TOUCH, padding: 18, borderTopWidth: 1, borderColor: colors.line, alignItems: 'center' },
+  link: { color: colors.primary, fontWeight: '700', fontSize: 15 },
 });

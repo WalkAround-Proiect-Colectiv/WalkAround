@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MapPin, Route, Trash2, X } from 'lucide-react-native';
 import { authenticatedRequest } from '../../login/api/session';
 import { reversePlaceName } from '../../map/placeName';
+import { colors, fonts, MIN_TOUCH, radii, shadows } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
 type SavedRoute = {
     id: number;
@@ -24,7 +27,7 @@ export default function SavedRoutesModal({ visible, onClose, onSelectRoute }: Pr
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [destinationNames, setDestinationNames] = useState<Record<number, string>>({});
-
+    const insets = useSafeAreaInsets();
     useEffect(() => {
         if (!visible) return;
         let active = true;
@@ -77,20 +80,20 @@ export default function SavedRoutesModal({ visible, onClose, onSelectRoute }: Pr
     return (
         <Modal visible={visible} animationType="slide" transparent>
             <View style={styles.overlay}>
-                <View style={styles.container}>
+                <View style={[styles.container, { paddingBottom: 20 + insets.bottom }]}>
                     <View style={styles.header}>
                         <View style={styles.titleRow}>
-                            <Route size={24} color="#0065EB" />
-                            <Text style={styles.title}>My Routes</Text>
+                            <Route size={24} color={colors.routeStrong} strokeWidth={2.2} />
+                            <Text accessibilityRole="header" style={styles.title}>My Routes</Text>
                         </View>
-                        <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeBtn}>
-                            <X size={24} color="#363d47" />
+                        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
+                            <X size={22} color={colors.ink} strokeWidth={2.2} />
                         </Pressable>
                     </View>
 
                     {loading ? (
                         <View style={styles.centerContent}>
-                            <ActivityIndicator size="large" color="#0065EB" />
+                            <ActivityIndicator size="large" color={colors.primary} />
                         </View>
                     ) : error ? (
                         <View style={styles.centerContent}>
@@ -108,7 +111,7 @@ export default function SavedRoutesModal({ visible, onClose, onSelectRoute }: Pr
                                         style={styles.cardContent}
                                         onPress={() => onSelectRoute({ lat: route.endLat, lng: route.endLng }, route.id)}
                                     >
-                                        <MapPin size={20} color="#d93838" style={styles.icon} />
+                                        <MapPin size={20} color={colors.danger} style={styles.icon} />
                                         <View style={styles.textContainer}>
                                             <Text style={styles.destText}>
                                                 Destination: {destinationNames[route.id] || 'Looking up location...'}
@@ -120,10 +123,11 @@ export default function SavedRoutesModal({ visible, onClose, onSelectRoute }: Pr
                                     </Pressable>
                                     <Pressable
                                         accessibilityRole="button"
+                                        accessibilityLabel="Delete saved route"
                                         style={styles.deleteBtn}
                                         onPress={() => handleDelete(route.id)}
                                     >
-                                        <Trash2 size={20} color="#758091" />
+                                        <Trash2 size={20} color={colors.danger} />
                                     </Pressable>
                                 </View>
                             ))}
@@ -136,22 +140,22 @@ export default function SavedRoutesModal({ visible, onClose, onSelectRoute }: Pr
 }
 
 const styles = StyleSheet.create({
-    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-    container: { backgroundColor: '#ffffff', borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '80%', minHeight: '50%', paddingBottom: 20, elevation: 20, shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.1, shadowRadius: 10 },
-    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e5e8ed' },
+    overlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
+    container: { backgroundColor: colors.bg, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, borderCurve: 'continuous', maxHeight: '80%', minHeight: '50%', boxShadow: shadows.s3 } as ViewStyle,
+    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingVertical: 20 },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    title: { fontSize: 20, fontWeight: '700', color: '#263241' },
-    closeBtn: { padding: 4 },
+    title: { fontFamily: fonts.display, fontSize: 26, color: colors.ink },
+    closeBtn: { width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: radii.pill, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
     centerContent: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 200 },
-    errorText: { color: '#a60000', fontSize: 15, fontWeight: '600' },
-    emptyText: { color: '#758091', fontSize: 15, fontWeight: '500' },
+    errorText: { color: colors.danger, fontSize: 15, fontWeight: '600' },
+    emptyText: { color: colors.ink2, fontSize: 15, fontWeight: '500' },
     list: { flexShrink: 1 },
-    listContent: { padding: 16, gap: 12 },
-    card: { flexDirection: 'row', backgroundColor: '#f9f9fb', borderRadius: 16, borderWidth: 1, borderColor: '#dce2e9', overflow: 'hidden' },
-    cardContent: { flex: 1, flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 },
+    listContent: { paddingHorizontal: 16, paddingBottom: 8, gap: 12 },
+    card: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radii.input, borderCurve: 'continuous', overflow: 'hidden', boxShadow: shadows.s1 } as ViewStyle,
+    cardContent: { flex: 1, minHeight: 64, flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 },
     icon: { flexShrink: 0 },
     textContainer: { flex: 1 },
-    destText: { fontSize: 15, fontWeight: '600', color: '#263241', marginBottom: 4 },
-    dateText: { fontSize: 13, color: '#758091' },
-    deleteBtn: { padding: 16, justifyContent: 'center', alignItems: 'center', borderLeftWidth: 1, borderLeftColor: '#dce2e9', backgroundColor: '#fff' }
+    destText: { fontSize: 15, fontWeight: '700', color: colors.ink, marginBottom: 4 },
+    dateText: { fontSize: 13, color: colors.ink2 },
+    deleteBtn: { minWidth: 56, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.dangerBg }
 });

@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { ArrowRight, ChevronDown, ExternalLink, Newspaper, RefreshCw } from 'lucide-react-native';
 import type { CitySuggestion, NewsArticle } from '../api/tripPlanning';
+import { colors, radii, shadows } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
-const BLUE = '#0065EB';
-const PURPLE = '#23012C';
-const INK = '#202632';
+const BLUE = colors.primary;
+const PURPLE = colors.ink;
+const INK = colors.ink;
 
 function Article({ article }: { article: NewsArticle }) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -77,7 +79,7 @@ export default function DestinationNewsCard({ city, articles, busy, error, onLoa
 
     {city && <Pressable accessibilityRole="button" disabled={busy} onPress={onLoad}
       style={[styles.loadButton, busy && styles.disabled]}>
-      {busy ? <ActivityIndicator color="#fff" /> : articles ? <RefreshCw size={17} color="#fff" /> : <ArrowRight size={17} color="#fff" />}
+      {busy ? <ActivityIndicator color={colors.onPrimary} /> : articles ? <RefreshCw size={17} color={colors.onPrimary} /> : <ArrowRight size={17} color={colors.onPrimary} />}
       <Text style={styles.loadText}>{busy ? 'Loading news…' : articles ? 'Refresh news' : 'See destination news'}</Text>
     </Pressable>}
     {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -96,29 +98,29 @@ export default function DestinationNewsCard({ city, articles, busy, error, onLoa
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderRadius: 26, borderWidth: 1, borderColor: '#E5E7F0', padding: 20, gap: 14 },
+  card: { backgroundColor: colors.surface, borderRadius: radii.card, borderCurve: 'continuous', padding: 22, gap: 14, boxShadow: shadows.s1 },
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  icon: { width: 43, height: 43, borderRadius: 15, backgroundColor: '#F3ECF6', alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 46, height: 46, borderRadius: 16, borderCurve: 'continuous', backgroundColor: colors.tint2, alignItems: 'center', justifyContent: 'center' },
   headingCopy: { flex: 1, gap: 3 },
-  eyebrow: { color: PURPLE, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  eyebrow: { color: PURPLE, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   title: { color: INK, fontSize: 19, fontWeight: '800' },
-  helper: { color: '#7A8595', fontSize: 13, lineHeight: 19 },
-  loadButton: { minHeight: 46, borderRadius: 14, backgroundColor: BLUE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  loadText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  helper: { color: colors.ink2, fontSize: 13, lineHeight: 19 },
+  loadButton: { minHeight: 48, borderRadius: radii.pill, backgroundColor: BLUE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  loadText: { color: colors.onPrimary, fontSize: 14, fontWeight: '800' },
   disabled: { opacity: 0.55 },
-  error: { color: '#C51B2D', fontSize: 13, lineHeight: 19 },
+  error: { color: colors.danger, fontSize: 13, lineHeight: 19 },
   list: { gap: 10 },
-  article: { borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 15, padding: 13, gap: 7 },
+  article: { backgroundColor: colors.surface2, borderRadius: radii.input, borderCurve: 'continuous', padding: 16, gap: 7 },
   articleRow: { flexDirection: 'row', gap: 10 },
   articleCopy: { flex: 1, gap: 5 },
   publisher: { color: PURPLE, fontSize: 11, fontWeight: '800' },
   articleTitle: { color: INK, fontSize: 15, fontWeight: '800', lineHeight: 21 },
-  image: { width: 76, height: 76, borderRadius: 11, backgroundColor: '#F5F7FC' },
-  description: { color: '#455267', fontSize: 13, lineHeight: 19 },
-  meta: { color: '#7A8595', fontSize: 11, lineHeight: 17 },
-  articleLink: { alignSelf: 'flex-start', minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  image: { width: 76, height: 76, borderRadius: radii.small, borderCurve: 'continuous', backgroundColor: colors.tint3 },
+  description: { color: colors.ink2, fontSize: 13, lineHeight: 19 },
+  meta: { color: colors.ink3, fontSize: 11.5, lineHeight: 17 },
+  articleLink: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5 },
   linkText: { color: BLUE, fontSize: 13, fontWeight: '800' },
-  moreButton: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  moreButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   chevronOpen: { transform: [{ rotate: '180deg' }] },
-  note: { color: '#7A8595', fontSize: 11, lineHeight: 17 },
+  note: { color: colors.ink3, fontSize: 11.5, lineHeight: 17 },
 });

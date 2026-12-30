@@ -1,10 +1,12 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { CalendarDays, MapPin } from 'lucide-react-native';
 import { formatEventDate } from '../../format';
+import { Text } from '../../../theme/typography';
+import { colors, radii, shadows } from '../../../theme/tokens';
 
-const BLUE = '#0065EB';
-const INK = '#202632';
-const MUTED = '#5f6b7a';
+const BLUE = colors.primary;
+const INK = colors.ink;
+const MUTED = colors.ink2;
 
 export interface EventMetaProps {
   startsAt: string;
@@ -57,15 +59,15 @@ export default function EventMeta({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#e3e8ef',
-    padding: 14,
-    gap: 12,
+    backgroundColor: colors.tint3,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: 20,
+    gap: 16,
+    boxShadow: shadows.s1,
   },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   textBlock: { flex: 1, gap: 4 },
-  primaryText: { color: INK, fontSize: 14, fontWeight: '600', lineHeight: 20 },
-  secondaryText: { color: MUTED, fontSize: 13 },
+  primaryText: { color: INK, fontSize: 15.5, fontWeight: '600', lineHeight: 22 },
+  secondaryText: { color: MUTED, fontSize: 14 },
 });

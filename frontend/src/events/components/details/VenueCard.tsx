@@ -1,12 +1,14 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Building2, ExternalLink } from 'lucide-react-native';
 import type { Venue } from '../../api/events';
 import { formatRating } from '../../details';
 import { isSafeLink } from '../../format';
+import { Text } from '../../../theme/typography';
+import { colors, MIN_TOUCH, radii, shadows } from '../../../theme/tokens';
 
-const BLUE = '#0065EB';
-const INK = '#202632';
-const MUTED = '#5f6b7a';
+const BLUE = colors.primary;
+const INK = colors.ink;
+const MUTED = colors.ink2;
 
 export interface VenueCardProps {
   venue: Venue | null;
@@ -51,24 +53,24 @@ export default function VenueCard({ venue, onOpenLink }: VenueCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#e3e8ef',
-    padding: 14,
+    backgroundColor: colors.tint5,
+    borderRadius: radii.card,
+    borderCurve: 'continuous',
+    padding: 20,
     gap: 10,
+    boxShadow: shadows.s1,
   },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   infoBlock: { flex: 1, gap: 2 },
-  venueName: { color: INK, fontSize: 15, fontWeight: '700' },
-  ratingText: { color: MUTED, fontSize: 13, fontWeight: '600' },
+  venueName: { color: INK, fontSize: 16, fontWeight: '700' },
+  ratingText: { color: MUTED, fontSize: 14, fontWeight: '600' },
   venueLink: {
-    minHeight: 44,
+    minHeight: MIN_TOUCH,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     alignSelf: 'flex-start',
     paddingVertical: 6,
   },
-  venueLinkText: { color: BLUE, fontSize: 14, fontWeight: '700' },
+  venueLinkText: { color: BLUE, fontSize: 14.5, fontWeight: '700' },
 });

@@ -1,4 +1,6 @@
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { Text } from '../../../theme/typography';
+import { colors } from '../../../theme/tokens';
 
 export interface AttributionFooterProps {
   attribution: string | null;
@@ -13,8 +15,8 @@ export default function AttributionFooter({ attribution }: AttributionFooterProp
 
 const styles = StyleSheet.create({
   attribution: {
-    color: '#8c96a4',
-    fontSize: 11,
+    color: colors.ink3,
+    fontSize: 12,
     textAlign: 'center',
     marginTop: 8,
   },

@@ -41,4 +41,8 @@ export type MapCanvasProps = {
   ): void;
   onPress?(zone: MapZone | null, coordinates?: [number, number]): void;
   onCoordinateSelect?(coordinates: [longitude: number, latitude: number]): void;
+  /** Pitches the camera and, on web, enables terrain relief and sky. */
+  tilt3d?: boolean;
+  /** 0..1 reveals the route progressively on web; null shows the whole route. */
+  routeProgress?: number | null;
 };

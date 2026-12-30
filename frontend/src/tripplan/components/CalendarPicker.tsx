@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react-native';
+import { colors, radii, shadows } from '../../theme/tokens';
+import { Text } from '../../theme/typography';
 
-const BLUE = '#0065EB';
+const BLUE = colors.primary;
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 function dateKey(year: number, month: number, day: number): string {
@@ -57,18 +59,18 @@ function CalendarBody({ label, value, visible, description, onSelect, onClose, e
             </View>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Close calendar" onPress={onClose} style={styles.close}>
-            <X size={19} color="#667285" />
+            <X size={19} color={colors.ink2} />
           </Pressable>
         </View>
 
         <View style={styles.monthRow}>
           <Pressable accessibilityRole="button" accessibilityLabel="Previous month" accessibilityState={{ disabled: previousDisabled }}
             disabled={previousDisabled} onPress={() => changeMonth(-1)} style={[styles.monthButton, previousDisabled && styles.disabled]}>
-            <ChevronLeft size={20} color="#202632" />
+            <ChevronLeft size={20} color={colors.ink} />
           </Pressable>
           <Text style={styles.monthTitle}>{displayedMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => changeMonth(1)} style={styles.monthButton}>
-            <ChevronRight size={20} color="#202632" />
+            <ChevronRight size={20} color={colors.ink} />
           </Pressable>
         </View>
 
@@ -98,24 +100,24 @@ function CalendarBody({ label, value, visible, description, onSelect, onClose, e
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(25, 33, 50, 0.45)' },
-  card: { width: '100%', maxWidth: 380, backgroundColor: '#fff', borderRadius: 24, padding: 20, gap: 22 },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.scrim },
+  card: { width: '100%', maxWidth: 380, backgroundColor: colors.bg, borderRadius: radii.sheet, borderCurve: 'continuous', padding: 22, gap: 22, boxShadow: shadows.s3 },
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
-  icon: { width: 40, height: 40, borderRadius: 13, backgroundColor: '#EAF3FF', alignItems: 'center', justifyContent: 'center' },
-  title: { color: '#202632', fontSize: 17, fontWeight: '800' },
-  subtitle: { color: '#7A8595', fontSize: 12, marginTop: 2 },
-  close: { padding: 6 },
+  icon: { width: 44, height: 44, borderRadius: 16, borderCurve: 'continuous', backgroundColor: colors.tint4, alignItems: 'center', justifyContent: 'center' },
+  title: { color: colors.ink, fontSize: 17, fontWeight: '800' },
+  subtitle: { color: colors.ink3, fontSize: 12.5, marginTop: 2 },
+  close: { width: 44, height: 44, borderRadius: radii.pill, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  monthButton: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#F4F7FB', alignItems: 'center', justifyContent: 'center' },
+  monthButton: { width: 44, height: 44, borderRadius: radii.pill, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.35 },
-  monthTitle: { color: '#202632', fontSize: 17, fontWeight: '800' },
+  monthTitle: { color: colors.ink, fontSize: 17, fontWeight: '800' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   dayCell: { width: '14.2857%', height: 44, alignItems: 'center', justifyContent: 'center' },
-  weekday: { color: '#7A8595', fontSize: 12, fontWeight: '800' },
-  dayButton: { width: 38, height: 38, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  weekday: { color: colors.ink3, fontSize: 12, fontWeight: '800' },
+  dayButton: { width: 40, height: 40, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
   selectedDay: { backgroundColor: BLUE },
-  dayText: { color: '#202632', fontSize: 14, fontWeight: '700' },
-  disabledDay: { color: '#C7CFD9' },
-  selectedDayText: { color: '#fff' },
+  dayText: { color: colors.ink, fontSize: 14, fontWeight: '700' },
+  disabledDay: { color: colors.ink3, opacity: 0.45 },
+  selectedDayText: { color: colors.onPrimary },
 });
