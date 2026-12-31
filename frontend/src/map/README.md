@@ -53,7 +53,7 @@ Selecting any place filter (every option except **Events**) hides the zoom 10–
 
 ## Shared location redirect
 
-When a user taps a shared location card in the group chat, the app stores the coordinates, title, and description in an exported in-memory `mapRedirectState` and navigates to `/map` with a clean URL. This approach prevents infinite recentering loops if the user reloads the page. Upon mounting, `MapScreen` consumes and clears this state, automatically zooming to the shared coordinates. It suppresses the initial device auto-localization to prevent pulling the user away from the shared point. If the shared location has a valid name, the map triggers a background POI lookup to open the rich details panel (with photos and routing); otherwise, it falls back to a simplified pinned location panel.
+When a user taps a shared location card in the group chat, the app stores the coordinates, title, and description in an exported in-memory `mapRedirectState` and navigates to `/map` with a clean URL. This approach prevents infinite recentering loops if the user reloads the page. Upon mounting, `MapScreen` consumes and clears this state, automatically zooming to the shared coordinates. It suppresses the initial device auto-localization to prevent pulling the user away from the shared point. If the shared location has a valid name, the map triggers a background POI lookup to open the rich details panel (with photos and routing); otherwise, it falls back to a simplified pinned location panel. Journal places also set `poiId`: the map then opens that exact place directly, without a name lookup.
 
 ## Route location names
 

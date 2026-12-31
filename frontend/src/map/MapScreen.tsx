@@ -57,12 +57,15 @@ export const mapRedirectState = {
   lng: null as number | null,
   title: null as string | null,
   desc: null as string | null,
+  /** Set when the target is a known map place, so its own panel opens instead of a name lookup. */
+  poiId: null as string | null,
   consume() {
-    const state = { lat: this.lat, lng: this.lng, title: this.title, desc: this.desc };
+    const state = { lat: this.lat, lng: this.lng, title: this.title, desc: this.desc, poiId: this.poiId };
     this.lat = null;
     this.lng = null;
     this.title = null;
     this.desc = null;
+    this.poiId = null;
     return state;
   }
 };
@@ -225,17 +228,20 @@ export default function MapScreen() {
     lat: mapRedirectState.lat,
     lng: mapRedirectState.lng,
     title: mapRedirectState.title,
-    desc: mapRedirectState.desc
+    desc: mapRedirectState.desc,
+    poiId: mapRedirectState.poiId
   }));
   const initialLat = redirectData.lat ?? NaN;
   const initialLng = redirectData.lng ?? NaN;
   const title = redirectData.title;
   const desc = redirectData.desc;
+  const redirectPoiId = redirectData.poiId;
   useEffect(() => {
     mapRedirectState.lat = null;
     mapRedirectState.lng = null;
     mapRedirectState.title = null;
     mapRedirectState.desc = null;
+    mapRedirectState.poiId = null;
   }, []);
   const hasSharedLocation = !Number.isNaN(initialLat) && !Number.isNaN(initialLng) && !pickingForGroup;
   const [camera, setCamera] = useState({
@@ -386,6 +392,16 @@ export default function MapScreen() {
       map.current?.goTo({ center: [initialLng, initialLat], zoom: 16 });
       if (!title || title === 'Pinned Location') {
         setSelectedPoi(null);
+      } else if (redirectPoiId) {
+        setSelectedPoi({
+          id: redirectPoiId,
+          name: title,
+          category: desc || 'Place',
+          coordinates: [initialLng, initialLat],
+          sources: 'OpenStreetMap',
+          attribution: 'OpenStreetMap contributors',
+          licenses: 'ODbL-1.0'
+        });
       } else {
         const controller = new AbortController();
         lookupPlaces(title, { center: [initialLng, initialLat], zoom: 16 }, controller.signal)
@@ -425,7 +441,7 @@ export default function MapScreen() {
             });
       }
     }
-  }, [mapReady, hasSharedLocation, initialLng, initialLat, title, desc]);
+  }, [mapReady, hasSharedLocation, initialLng, initialLat, title, desc, redirectPoiId]);
 
   const displayedError = error ?? locationError;
 
