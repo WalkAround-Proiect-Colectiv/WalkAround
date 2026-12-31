@@ -12,6 +12,7 @@ import JournalDayForm from './JournalDayForm';
 import JournalTimeline from './JournalTimeline';
 import { Command, JournalPage, styles } from './ui';
 import JournalNotesSection from './JournalNotesSection';
+import JournalPlacesSection from '../journalplaces/JournalPlacesSection';
 
 export function JournalScreen() {
   return <JournalPage title="Private journal" root><TripList /></JournalPage>;
@@ -373,6 +374,7 @@ function TripDetail({ id }: { id: string }) {
           await journalApi.removeDay(id, day.id);
           setDays(current => current.filter(item => item.id !== day.id));
         }} />
+      <JournalPlacesSection tripId={trip.id} countryCode={trip.countryCode} />
       <JournalNotesSection tripId={trip.id} notes={notes} onNotesChange={setNotes} />
       <View style={detail.management}>
         <Text style={styles.label}>Trip settings</Text>
