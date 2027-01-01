@@ -24,7 +24,11 @@ class EventRecommendationTaskTest {
     @Test
     void loadsSystemPromptFromClasspathAndFormatsUserPrompt() {
         assertThat(task.name()).isEqualTo("event-recommendations");
-        assertThat(task.systemPrompt()).contains("getCandidateEvents").contains("eventKey");
+        assertThat(task.systemPrompt())
+                .contains("getCandidateEvents")
+                .contains("eventKey")
+                .contains("second person")
+                .contains("Never use third person");
 
         EventRecommendationContext context = new EventRecommendationContext(
                 "RO/cluj/cluj-napoca",
@@ -65,6 +69,32 @@ class EventRecommendationTaskTest {
         assertThat(validated.items().get(1).eventKey()).isEqualTo("k3");
         assertThat(validated.items().get(1).reason()).hasSize(120);
         assertThat(validated.items().get(2)).isEqualTo(new RecommendedItem("k1", "Rule reason 1"));
+    }
+
+    @Test
+    void validateReplacesRoboticOrInternalIdReasonsWithRuleFallback() {
+        ScoredCandidate c1 = candidate("k1", "Matches your interest in theatre");
+        ScoredCandidate c2 = candidate("k2", "Matches your interest in concerts");
+        ScoredCandidate c3 = candidate("k3", "Upcoming in Cluj-Napoca");
+
+        EventRecommendationContext context = new EventRecommendationContext(
+                "RO/cluj/cluj-napoca", "Cluj-Napoca", null, null, 3, List.of(c1, c2, c3)
+        );
+
+        EventRecommendationResult raw = new EventRecommendationResult(List.of(
+                new RecommendedItem("c1",
+                        "User has explicit preference for cultural_events.theatre events and this event matches their interests."),
+                new RecommendedItem("c2", "Matches cultural_events.concerts (ruleScore 5.0)"),
+                new RecommendedItem("c3", "A cozy theatre evening tailored to your tastes")
+        ));
+
+        EventRecommendationResult validated = task.validate(raw, context);
+
+        assertThat(validated.items()).containsExactly(
+                new RecommendedItem("k1", "Matches your interest in theatre"),
+                new RecommendedItem("k2", "Matches your interest in concerts"),
+                new RecommendedItem("k3", "A cozy theatre evening tailored to your tastes")
+        );
     }
 
     @Test
