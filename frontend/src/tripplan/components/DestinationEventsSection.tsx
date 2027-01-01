@@ -22,6 +22,7 @@ export { computeTripEventDateRange, formatStrategyLabel, resolveDestinationCoord
 const BLUE = '#0065EB';
 const INK = '#202632';
 const MUTED = '#5f6b7a';
+const DEBOUNCE_MS = 500;
 
 interface FetchState {
   signature: string;
@@ -62,10 +63,6 @@ export default function DestinationEventsSection({
     destinationCity.countryCode,
     destinationCity.latitude ?? '',
     destinationCity.longitude ?? '',
-    fromDate,
-    untilDate,
-    checkInDate ?? '',
-    nights ?? '',
     dateRange.from ?? '',
     dateRange.until ?? '',
     attempt,
@@ -80,46 +77,58 @@ export default function DestinationEventsSection({
     }
 
     let cancelled = false;
+    const controller = new AbortController();
 
-    resolveDestinationCoordinates(destinationCity, searchCities)
-      .then(async (coords) => {
-        if (cancelled) return;
-        if (!coords) {
+    const timer = setTimeout(() => {
+      resolveDestinationCoordinates(destinationCity, searchCities)
+        .then(async (coords) => {
+          if (cancelled || controller.signal.aborted) return;
+          if (!coords) {
+            setActionError(null);
+            setFetchState({
+              signature: requestSignature,
+              response: null,
+              locationUnavailable: true,
+              error: null,
+            });
+            return;
+          }
+          const result = await getEventRecommendations(coords.latitude, coords.longitude, {
+            from: dateRange.from,
+            until: dateRange.until,
+            limit: 10,
+            signal: controller.signal,
+          });
+          if (cancelled || controller.signal.aborted) return;
           setActionError(null);
           setFetchState({
             signature: requestSignature,
-            response: null,
-            locationUnavailable: true,
+            response: result,
+            locationUnavailable: false,
             error: null,
           });
-          return;
-        }
-        const result = await getEventRecommendations(coords.latitude, coords.longitude, {
-          from: dateRange.from,
-          until: dateRange.until,
-          limit: 10,
+        })
+        .catch((err) => {
+          if (
+            cancelled ||
+            controller.signal.aborted ||
+            (err instanceof Error && err.name === 'AbortError')
+          ) {
+            return;
+          }
+          setFetchState({
+            signature: requestSignature,
+            response: null,
+            locationUnavailable: false,
+            error: errorMessage(err),
+          });
         });
-        if (cancelled) return;
-        setActionError(null);
-        setFetchState({
-          signature: requestSignature,
-          response: result,
-          locationUnavailable: false,
-          error: null,
-        });
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setFetchState({
-          signature: requestSignature,
-          response: null,
-          locationUnavailable: false,
-          error: errorMessage(err),
-        });
-      });
+    }, DEBOUNCE_MS);
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
     };
   }, [active, destinationCity, dateRange.from, dateRange.until, requestSignature, fetchState?.signature]);
 

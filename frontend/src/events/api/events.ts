@@ -53,6 +53,7 @@ export interface EventRecommendationsOptions {
   from?: string;
   until?: string;
   limit?: number;
+  signal?: AbortSignal;
 }
 
 export interface Locality {
@@ -133,13 +134,33 @@ export class EventsApiError extends Error {
 const TIMEOUT_MS = 60_000;
 const RECOMMENDATIONS_TIMEOUT_MS = 120_000;
 
+function createAbortError(): Error {
+  const error = new Error('The request was aborted.');
+  error.name = 'AbortError';
+  return error;
+}
+
 async function send<T>(path: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<T> {
   if (!environment.apiBaseUrl) throw new Error('Events are not configured yet.');
 
+  const { signal: callerSignal, ...restInit } = init;
+  if (callerSignal?.aborted) {
+    throw createAbortError();
+  }
+
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const onCallerAbort = () => controller.abort();
+  callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
   try {
-    const response = await authenticatedFetch(`${environment.apiBaseUrl}${path}`, { ...init, signal: controller.signal });
+    const response = await authenticatedFetch(`${environment.apiBaseUrl}${path}`, {
+      ...restInit,
+      signal: controller.signal,
+    });
     if (response.status === 401) {
       throw new EventsApiError('Your session has expired. Please sign in again.', 401);
     }
@@ -155,11 +176,17 @@ async function send<T>(path: string, init: RequestInit = {}, timeoutMs = TIMEOUT
     if (error instanceof ApiError && error.status === 401) {
       throw new EventsApiError('Your session has expired. Please sign in again.', 401);
     }
-    if (controller.signal.aborted) throw new Error('The request took too long. Please try again.');
+    if (controller.signal.aborted) {
+      if (callerSignal?.aborted && !timedOut) {
+        throw createAbortError();
+      }
+      throw new Error('The request took too long. Please try again.');
+    }
     if (error instanceof TypeError) throw new Error('Could not reach WalkAround. Check your connection.');
     throw error;
   } finally {
     clearTimeout(timeout);
+    callerSignal?.removeEventListener('abort', onCallerAbort);
   }
 }
 
@@ -183,7 +210,7 @@ export function getEventRecommendations(
   if (options.limit !== undefined) query.set('limit', String(options.limit));
   return send<EventRecommendationsResponse>(
     `/api/events/recommendations?${query}`,
-    {},
+    options.signal ? { signal: options.signal } : {},
     RECOMMENDATIONS_TIMEOUT_MS,
   );
 }
