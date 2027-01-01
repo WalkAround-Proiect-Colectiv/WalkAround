@@ -12,6 +12,7 @@ import java.util.Set;
 import org.springframework.core.io.ClassPathResource;
 import services.applicationapi.ai.core.AiToolProvider;
 import services.applicationapi.ai.core.RecommendationTask;
+import services.applicationapi.ai.exceptions.AiValidationException;
 import services.applicationapi.events.recommendation.EventRecommendationResult.RecommendedItem;
 import services.applicationapi.events.recommendation.EventRuleScorer.ScoredCandidate;
 import services.applicationapi.events.service.EventInterestService;
@@ -104,6 +105,10 @@ public class EventRecommendationTask
                 String reason = sanitizeReason(item.reason(), candidate.ruleReason());
                 validated.add(new RecommendedItem(canonicalKey, reason));
             }
+        }
+
+        if (validated.isEmpty()) {
+            throw new AiValidationException("Model returned no valid candidate event keys");
         }
 
         if (validated.size() < targetCount) {

@@ -1,12 +1,14 @@
 package services.applicationapi.events.recommendation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import services.applicationapi.ai.exceptions.AiValidationException;
 import services.applicationapi.events.model.CachedEvent;
 import services.applicationapi.events.recommendation.EventCategoryClassifier.IndoorOutdoorHint;
 import services.applicationapi.events.recommendation.EventRecommendationResult.RecommendedItem;
@@ -63,6 +65,23 @@ class EventRecommendationTaskTest {
         assertThat(validated.items().get(1).eventKey()).isEqualTo("k3");
         assertThat(validated.items().get(1).reason()).hasSize(120);
         assertThat(validated.items().get(2)).isEqualTo(new RecommendedItem("k1", "Rule reason 1"));
+    }
+
+    @Test
+    void validateThrowsAiValidationExceptionWhenNoAiItemsSurvive() {
+        ScoredCandidate c1 = candidate("k1", "Rule reason 1");
+        EventRecommendationContext context = new EventRecommendationContext(
+                "RO/cluj/cluj-napoca", "Cluj-Napoca", null, null, 2, List.of(c1)
+        );
+
+        assertThatThrownBy(() -> task.validate(new EventRecommendationResult(List.of()), context))
+                .isInstanceOf(AiValidationException.class);
+        assertThatThrownBy(() -> task.validate(
+                new EventRecommendationResult(List.of(new RecommendedItem("invented-key", "Fake"))),
+                context
+        )).isInstanceOf(AiValidationException.class);
+        assertThatThrownBy(() -> task.validate(null, context))
+                .isInstanceOf(AiValidationException.class);
     }
 
     @Test
