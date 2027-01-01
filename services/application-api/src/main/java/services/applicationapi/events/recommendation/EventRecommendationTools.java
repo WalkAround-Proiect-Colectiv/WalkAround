@@ -109,6 +109,10 @@ public class EventRecommendationTools implements AiToolProvider {
 
         List<SavedEventHistoryItem> items = new ArrayList<>();
         Set<String> activeKeys = new LinkedHashSet<>();
+        Set<String> candidateKeys = new LinkedHashSet<>();
+        for (ScoredCandidate candidate : candidates) {
+            candidateKeys.add(candidate.event().key());
+        }
 
         for (EventInterest interest : activeSaves) {
             String key = interest.getEventKey();
@@ -124,8 +128,7 @@ public class EventRecommendationTools implements AiToolProvider {
                         interest.getVenueName()
                 ));
             }
-            boolean inDestination = destinationLocalityKey != null
-                    && destinationLocalityKey.equals(interest.getLocalityKey());
+            boolean inDestination = isInDestination(key, interest.getLocalityKey(), candidateKeys);
             items.add(new SavedEventHistoryItem(
                     sanitize(interest.getTitle(), MAX_TITLE_LENGTH),
                     categories,
@@ -150,8 +153,7 @@ public class EventRecommendationTools implements AiToolProvider {
             if (items.size() >= MAX_SAVED_HISTORY_ITEMS) {
                 break;
             }
-            boolean inDestination = destinationLocalityKey != null
-                    && destinationLocalityKey.equals(past.getLocalityKey());
+            boolean inDestination = isInDestination(past.getEventKey(), past.getLocalityKey(), candidateKeys);
             items.add(new SavedEventHistoryItem(
                     sanitize(past.getTitle(), MAX_TITLE_LENGTH),
                     List.copyOf(EventCategoryClassifier.parseCategories(past.getCategories())),
@@ -216,6 +218,11 @@ public class EventRecommendationTools implements AiToolProvider {
             ));
         }
         return List.copyOf(result);
+    }
+
+    private boolean isInDestination(String eventKey, String localityKey, Set<String> candidateKeys) {
+        return candidateKeys.contains(eventKey)
+                || (destinationLocalityKey != null && destinationLocalityKey.equals(localityKey));
     }
 
     private String formatDate(Instant startsAt) {

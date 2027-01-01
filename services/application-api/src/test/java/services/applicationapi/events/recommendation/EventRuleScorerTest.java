@@ -170,6 +170,38 @@ class EventRuleScorerTest {
     }
 
     @Test
+    void marksEventSavedUnderNearbyLocalityAsAlreadySavedWithoutSelfDoubleCounting() {
+        CachedEvent sharedEvent = event("e-shared-key", "Jazz Concert", NOW.plusSeconds(86400 * 5L), "Club");
+        CachedEvent otherConcert = event("e-other-concert", "Rock Concert", NOW.plusSeconds(86400 * 5L), "Club");
+
+        User user = mock(User.class);
+        EventInterest florestiSave = new EventInterest(
+                user, "e-shared-key", "RO/cluj/floresti",
+                new EventSnapshot("Jazz Concert", NOW.plusSeconds(86400 * 5L), false, null, "Club", null, null, null, null, null),
+                NOW
+        );
+        EventInterest sibiuSave = new EventInterest(
+                user, "e-other-town", OTHER_KEY,
+                new EventSnapshot("Indie Concert", NOW.plusSeconds(86400 * 5L), false, null, "Club", null, null, null, null, null),
+                NOW
+        );
+
+        List<ScoredCandidate> ranked = scorer.filterAndRank(
+                List.of(otherConcert, sharedEvent),
+                DEST_KEY, "Cluj-Napoca", null, null,
+                new UserSignals(Set.of(), List.of(florestiSave, sibiuSave), List.of()),
+                NOW, ZONE, 10
+        );
+
+        assertThat(ranked).hasSize(2);
+        assertThat(ranked.get(0).event().key()).isEqualTo("e-shared-key");
+        assertThat(ranked.get(0).alreadySaved()).isTrue();
+        assertThat(ranked.get(0).ruleReason()).isEqualTo("You saved this event");
+        assertThat(ranked.get(0).ruleScore() - ranked.get(1).ruleScore()).isCloseTo(1.0, org.assertj.core.data.Offset.offset(0.01));
+        assertThat(ranked).extracting(c -> c.event().key()).doesNotContain("e-other-town");
+    }
+
+    @Test
     void appliesIndoorOutdoorTieBreakerAndCapsMaxCandidates() {
         CachedEvent outdoor = event("e-outdoor", "Evening Meetup", NOW.plusSeconds(86400 * 5L), "Parcul Central");
         CachedEvent indoor = event("e-indoor", "Evening Meetup", NOW.plusSeconds(86400 * 5L), "Sala Polivalentă");

@@ -118,7 +118,7 @@ public class EventRuleScorer {
         String venueName = resolveVenueName(event);
         Set<String> categories = classifier.classifyCategories(event.title(), event.description(), venueName);
         IndoorOutdoorHint hint = classifier.classifyIndoorOutdoor(event.title(), event.description(), venueName);
-        boolean alreadySaved = prepared.destinationSavedKeys().contains(event.key());
+        boolean alreadySaved = prepared.activeSavedKeys().contains(event.key());
 
         List<String> matchedPrefs = categories.stream()
                 .filter(prepared.culturalPreferences()::contains)
@@ -189,16 +189,12 @@ public class EventRuleScorer {
             }
         }
 
-        Set<String> destinationSavedKeys = new LinkedHashSet<>();
         Set<String> allActiveSavedKeys = new LinkedHashSet<>();
         Map<String, Set<String>> activeSaveCategoriesByKey = new LinkedHashMap<>();
 
         for (EventInterest interest : signals.activeSaves()) {
             String key = interest.getEventKey();
             allActiveSavedKeys.add(key);
-            if (destinationLocalityKey != null && destinationLocalityKey.equals(interest.getLocalityKey())) {
-                destinationSavedKeys.add(key);
-            }
             Set<String> cats = interactionSavedCategoriesByKey.get(key);
             if (cats == null || cats.isEmpty()) {
                 cats = classifier.classifyCategories(
@@ -239,7 +235,7 @@ public class EventRuleScorer {
                 Set.copyOf(culturalPrefs),
                 prefersIndoor,
                 prefersOutdoor,
-                Set.copyOf(destinationSavedKeys),
+                Set.copyOf(allActiveSavedKeys),
                 activeSaveCategoriesByKey,
                 pastSaveCounts,
                 viewCounts
@@ -345,7 +341,7 @@ public class EventRuleScorer {
             Set<String> culturalPreferences,
             boolean prefersIndoor,
             boolean prefersOutdoor,
-            Set<String> destinationSavedKeys,
+            Set<String> activeSavedKeys,
             Map<String, Set<String>> activeSaveCategoriesByKey,
             Map<String, Integer> pastSaveCounts,
             Map<String, Integer> viewCounts

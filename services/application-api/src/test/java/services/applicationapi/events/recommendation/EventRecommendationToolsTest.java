@@ -94,6 +94,51 @@ class EventRecommendationToolsTest {
     }
 
     @Test
+    void marksNearbyLocalitySaveAsInDestinationWhenPresentInCandidates() {
+        User owner = mock(User.class);
+        EventInterest florestiSave = new EventInterest(
+                owner, "e-shared-key", "RO/cluj/floresti",
+                new EventSnapshot("Jazz Concert", NOW, false, null, "Club", null, null, null, null, null),
+                NOW
+        );
+        EventInterest sibiuSave = new EventInterest(
+                owner, "e-other-town", OTHER_KEY,
+                new EventSnapshot("Indie Concert", NOW, false, null, "Club", null, null, null, null, null),
+                NOW
+        );
+
+        CachedEvent sharedCandidate = new CachedEvent(
+                "e-shared-key", "Jazz Concert", NOW, false, null, "Club", null, null,
+                List.of(), null, null, null, null, null, 46.77, 23.59
+        );
+        ScoredCandidate scored = new ScoredCandidate(
+                sharedCandidate,
+                Set.of("cultural_events.concerts"),
+                IndoorOutdoorHint.INDOOR,
+                true,
+                3.0,
+                "You saved this event"
+        );
+
+        EventRecommendationTools tools = new EventRecommendationTools(
+                USER_ID,
+                DEST_KEY,
+                List.of(florestiSave, sibiuSave),
+                List.of(),
+                List.of(scored),
+                classifier,
+                ZONE
+        );
+
+        List<SavedEventHistoryItem> history = tools.getSavedEventHistory(contextWithUser(USER_ID));
+        assertThat(history).hasSize(2);
+        assertThat(history.get(0).title()).isEqualTo("Jazz Concert");
+        assertThat(history.get(0).inDestination()).isTrue();
+        assertThat(history.get(1).title()).isEqualTo("Indie Concert");
+        assertThat(history.get(1).inDestination()).isFalse();
+    }
+
+    @Test
     void getEventViewHistoryAggregatesOnlyViewedRowsForOwner() {
         List<EventInteraction> interactions = List.of(
                 new EventInteraction(USER_ID, "v1", DEST_KEY, EventInteractionType.VIEWED,
