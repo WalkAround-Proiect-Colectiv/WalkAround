@@ -3,11 +3,13 @@ package services.applicationapi.preferences.service;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.slf4j.*;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import services.applicationapi.preferences.dto.*;
+import services.applicationapi.preferences.events.UserPreferencesUpdatedEvent;
 import services.applicationapi.preferences.model.PreferenceCategory;
 import services.applicationapi.preferences.model.PreferenceOption;
 import services.applicationapi.preferences.model.PreferenceQuestion;
@@ -24,17 +26,20 @@ public class PreferencesServiceImpl implements PreferencesService {
     private final PreferenceOptionRepository options;
     private final UserPreferenceChoiceRepository choices;
     private final UserRepository users;
+    private final ApplicationEventPublisher eventPublisher;
 
     public PreferencesServiceImpl(PreferenceCategoryRepository categories,
                                   PreferenceQuestionRepository questions,
                                   PreferenceOptionRepository options,
                                   UserPreferenceChoiceRepository choices,
-                                  UserRepository users) {
+                                  UserRepository users,
+                                  ApplicationEventPublisher eventPublisher) {
         this.categories = categories;
         this.questions = questions;
         this.options = options;
         this.choices = choices;
         this.users = users;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -72,6 +77,7 @@ public class PreferencesServiceImpl implements PreferencesService {
         }
         choices.deleteChoicesForUser(userId);
         choices.saveAllAndFlush(selected.stream().map(optionId -> new UserPreferenceChoice(userId, optionId)).toList());
+        eventPublisher.publishEvent(new UserPreferencesUpdatedEvent(userId));
         log.info("Preferences saved: userId={}, selectedOptions={}", userId, selected.size());
         return response(userId, questionList, catalog);
     }
