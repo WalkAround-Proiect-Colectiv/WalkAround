@@ -28,7 +28,7 @@ public class EventCategoryClassifier {
     private static final Map<String, Pattern> CATEGORY_PATTERNS = buildCategoryPatterns();
 
     private static final Pattern OUTDOOR_PATTERN = Pattern.compile(
-            "\\b(park|parc\\w*|square|piata|stadium|stadion\\w*|open[- ]air|aer liber|outdoor|garden|gradin\\w*|amphitheat\\w*|amfiteatru|beach|plaj\\w*|marathon|maraton\\w*|street food)\\b"
+            "\\b(park|parc(?:ul|ului|uri|urile|urilor)?|square|piata|stadium|stadion\\w*|open[- ]air|aer liber|outdoor|garden|gradin\\w*|amphitheat\\w*|amfiteatru|beach|plaj\\w*|marathon|maraton\\w*|street food)\\b"
     );
 
     private static final Pattern INDOOR_PATTERN = Pattern.compile(
@@ -137,7 +137,7 @@ public class EventCategoryClassifier {
                 "\\b(film\\w*|cinema|movie\\w*|screening\\w*|proiecti\\w*|documentar\\w*)\\b"
         ));
         patterns.put("cultural_events.festivals", Pattern.compile(
-                "\\b(festival\\w*|fair|targ\\w*|carnival|carnaval|zilele orasului)\\b"
+                "\\b(festival\\w*|fair|targ(?:ul|ului|uri|urile|urilor)?|carnival|carnaval|zilele orasului)\\b"
         ));
         patterns.put("cultural_events.food", Pattern.compile(
                 "\\b(food|gastronomi\\w*|wine|vin|vinuri|beer|bere|culinar\\w*|street food|tasting|degustar\\w*)\\b"
@@ -146,7 +146,7 @@ public class EventCategoryClassifier {
                 "\\b(dance|dans\\w*|ballet|balet|tango|salsa)\\b"
         ));
         patterns.put("cultural_events.literature", Pattern.compile(
-                "\\b(literature|literar\\w*|book\\w*|carte|carti|poetry|poezie|reading|lectur\\w*|lansare)\\b"
+                "\\b(literature|literar\\w*|books|book\\s+(?:fair|club|launch|reading|signing|festival|presentation)|carte|carti|poetry|poezie|reading|lectur\\w*|lansare)\\b"
         ));
         patterns.put("cultural_events.sports", Pattern.compile(
                 "\\b(sport\\w*|football|fotbal|basketball|baschet|tennis|tenis|marathon|maraton\\w*|cycling|ciclism|running|alergare|handball|handbal|volleyball|volei|rugby|triathlon|triatlon)\\b"

@@ -77,6 +77,32 @@ class EventCategoryClassifierTest {
     }
 
     @Test
+    void avoidsFalsePositivesForTarguBookingAndParcare() {
+        assertThat(classifier.classifyCategories("Piesă de teatru", null, "Teatrul Național Târgu Mureș"))
+                .containsExactly("cultural_events.theatre");
+        assertThat(classifier.classifyCategories("Community Meetup", "Târgoviște", null))
+                .isEmpty();
+        assertThat(classifier.classifyCategories("Evening Meetup", "Online booking available", "Hub"))
+                .isEmpty();
+        assertThat(classifier.classifyCategories("Evening Meetup", "Book tickets now", "Hub"))
+                .isEmpty();
+
+        assertThat(classifier.classifyIndoorOutdoor("Evening Show", "Parcare gratuită", "Sala Polivalentă"))
+                .isEqualTo(IndoorOutdoorHint.INDOOR);
+        assertThat(classifier.classifyIndoorOutdoor("Community Meetup", "Parcare disponibilă", "Office Hub"))
+                .isEqualTo(IndoorOutdoorHint.UNKNOWN);
+
+        assertThat(classifier.classifyCategories("Târgul de Crăciun", null, null))
+                .containsExactly("cultural_events.festivals");
+        assertThat(classifier.classifyCategories("Book Fair", null, null))
+                .containsExactlyInAnyOrder("cultural_events.festivals", "cultural_events.literature");
+        assertThat(classifier.classifyCategories("Used Books Exchange", null, null))
+                .containsExactly("cultural_events.literature");
+        assertThat(classifier.classifyIndoorOutdoor("Picnic", null, "Parcul Central"))
+                .isEqualTo(IndoorOutdoorHint.OUTDOOR);
+    }
+
+    @Test
     void formatsAndParsesCategoriesRoundTrip() {
         Set<String> categories = new LinkedHashSet<>(List.of("cultural_events.concerts", "cultural_events.food"));
         String formatted = EventCategoryClassifier.formatCategories(categories);
