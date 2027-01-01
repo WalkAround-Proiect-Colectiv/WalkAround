@@ -119,6 +119,27 @@ class EventsRecommendationIntegrationTest {
     }
 
     @Test
+    void persistsLocalitySnapshotWhenRecommendationsHitsColdCache() throws Exception {
+        Locality brasov = new Locality("RO/brasov/brasov", "Brașov", "Brașov", "RO");
+        jdbc.update("DELETE FROM event_locality_snapshots WHERE locality_key = ?", brasov.key());
+        when(localityResolver.resolve(anyDouble(), anyDouble())).thenReturn(Optional.of(brasov));
+
+        mvc.perform(get("/api/events/recommendations")
+                        .param("lat", "45.65")
+                        .param("lng", "25.61")
+                        .header("Authorization", bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isNotEmpty());
+
+        Integer count = jdbc.queryForObject(
+                "SELECT count(*) FROM event_locality_snapshots WHERE locality_key = ?",
+                Integer.class,
+                brasov.key()
+        );
+        assertThat(count).isEqualTo(1);
+    }
+
+    @Test
     void recommendsWithRulesRecordsInteractionsAndRespectsLocalityScope() throws Exception {
         JsonNode nearby = json(mvc.perform(get("/api/events/nearby")
                         .param("lat", "46.77")

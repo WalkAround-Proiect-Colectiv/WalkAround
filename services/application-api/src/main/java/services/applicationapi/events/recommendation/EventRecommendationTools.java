@@ -55,6 +55,7 @@ public class EventRecommendationTools implements AiToolProvider {
     ) {
     }
 
+    private final UUID ownerUserId;
     private final String destinationLocalityKey;
     private final List<EventInterest> activeSaves;
     private final List<EventInteraction> interactions;
@@ -63,6 +64,7 @@ public class EventRecommendationTools implements AiToolProvider {
     private final ZoneId zone;
 
     public EventRecommendationTools(
+            UUID ownerUserId,
             String destinationLocalityKey,
             List<EventInterest> activeSaves,
             List<EventInteraction> interactions,
@@ -70,6 +72,7 @@ public class EventRecommendationTools implements AiToolProvider {
             EventCategoryClassifier classifier,
             ZoneId zone
     ) {
+        this.ownerUserId = Objects.requireNonNull(ownerUserId, "ownerUserId must not be null");
         this.destinationLocalityKey = destinationLocalityKey;
         this.activeSaves = activeSaves == null ? List.of() : List.copyOf(activeSaves);
         this.interactions = interactions == null ? List.of() : List.copyOf(interactions);
@@ -85,6 +88,9 @@ public class EventRecommendationTools implements AiToolProvider {
     )
     public List<SavedEventHistoryItem> getSavedEventHistory(ToolContext toolContext) {
         UUID userId = AiToolProvider.requireUserId(toolContext);
+        if (!ownerUserId.equals(userId)) {
+            return List.of();
+        }
 
         Map<String, List<String>> savedInteractionCategories = new HashMap<>();
         for (EventInteraction interaction : interactions) {
@@ -105,11 +111,6 @@ public class EventRecommendationTools implements AiToolProvider {
         Set<String> activeKeys = new LinkedHashSet<>();
 
         for (EventInterest interest : activeSaves) {
-            if (interest.getUser() != null
-                    && interest.getUser().getId() != null
-                    && !userId.equals(interest.getUser().getId())) {
-                continue;
-            }
             String key = interest.getEventKey();
             activeKeys.add(key);
             if (items.size() >= MAX_SAVED_HISTORY_ITEMS) {
@@ -169,6 +170,9 @@ public class EventRecommendationTools implements AiToolProvider {
     )
     public List<CategoryViewCount> getEventViewHistory(ToolContext toolContext) {
         UUID userId = AiToolProvider.requireUserId(toolContext);
+        if (!ownerUserId.equals(userId)) {
+            return List.of();
+        }
         Map<String, Integer> counts = new HashMap<>();
         for (EventInteraction interaction : interactions) {
             if (!userId.equals(interaction.getUserId())

@@ -14,7 +14,6 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import services.applicationapi.ai.config.AiProperties;
 import services.applicationapi.ai.core.RecommendationEngine;
 import services.applicationapi.ai.core.RecommendationOutcome;
@@ -76,7 +75,6 @@ public class EventRecommendationServiceImpl implements EventRecommendationServic
     }
 
     @Override
-    @Transactional(readOnly = true)
     public EventRecommendations recommend(
             UUID userId,
             double latitude,
@@ -142,6 +140,7 @@ public class EventRecommendationServiceImpl implements EventRecommendationServic
                 scored
         );
         EventRecommendationTools eventTools = new EventRecommendationTools(
+                userId,
                 locality.key(),
                 activeSaves,
                 interactions,

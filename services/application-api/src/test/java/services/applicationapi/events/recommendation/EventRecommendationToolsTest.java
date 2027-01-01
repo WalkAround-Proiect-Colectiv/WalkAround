@@ -3,7 +3,7 @@ package services.applicationapi.events.recommendation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -38,9 +38,6 @@ class EventRecommendationToolsTest {
     @Test
     void getSavedEventHistoryReturnsCurrentAndPastItemsScopedToUser() {
         User owner = mock(User.class);
-        when(owner.getId()).thenReturn(USER_ID);
-        User otherUser = mock(User.class);
-        when(otherUser.getId()).thenReturn(OTHER_USER_ID);
 
         EventInterest currentDest = new EventInterest(
                 owner, "e-cur-dest", DEST_KEY,
@@ -50,11 +47,6 @@ class EventRecommendationToolsTest {
         EventInterest currentOtherTown = new EventInterest(
                 owner, "e-cur-other", OTHER_KEY,
                 new EventSnapshot("Theatre Play", NOW, false, null, "Teatru", null, null, null, null, null),
-                NOW
-        );
-        EventInterest foreignSave = new EventInterest(
-                otherUser, "e-foreign", DEST_KEY,
-                new EventSnapshot("Should Not Appear", NOW, false, null, "Club", null, null, null, null, null),
                 NOW
         );
 
@@ -70,8 +62,9 @@ class EventRecommendationToolsTest {
         );
 
         EventRecommendationTools tools = new EventRecommendationTools(
+                USER_ID,
                 DEST_KEY,
-                List.of(currentDest, currentOtherTown, foreignSave),
+                List.of(currentDest, currentOtherTown),
                 interactions,
                 List.of(),
                 classifier,
@@ -79,6 +72,7 @@ class EventRecommendationToolsTest {
         );
 
         List<SavedEventHistoryItem> history = tools.getSavedEventHistory(contextWithUser(USER_ID));
+        verifyNoInteractions(owner);
 
         assertThat(history).hasSize(3);
         assertThat(history.get(0).status()).isEqualTo("CURRENT");
@@ -94,6 +88,9 @@ class EventRecommendationToolsTest {
         assertThat(history.get(2).inDestination()).isFalse();
         assertThat(history.get(2).title()).isEqualTo("Indie Film");
         assertThat(history.get(2).categories()).containsExactly("cultural_events.film");
+
+        assertThat(tools.getSavedEventHistory(contextWithUser(OTHER_USER_ID))).isEmpty();
+        assertThat(tools.getEventViewHistory(contextWithUser(OTHER_USER_ID))).isEmpty();
     }
 
     @Test
@@ -110,7 +107,7 @@ class EventRecommendationToolsTest {
         );
 
         EventRecommendationTools tools = new EventRecommendationTools(
-                DEST_KEY, List.of(), interactions, List.of(), classifier, ZONE
+                USER_ID, DEST_KEY, List.of(), interactions, List.of(), classifier, ZONE
         );
 
         List<CategoryViewCount> views = tools.getEventViewHistory(contextWithUser(USER_ID));
@@ -151,7 +148,7 @@ class EventRecommendationToolsTest {
         );
 
         EventRecommendationTools tools = new EventRecommendationTools(
-                DEST_KEY, List.of(), List.of(), List.of(scored), classifier, ZONE
+                USER_ID, DEST_KEY, List.of(), List.of(), List.of(scored), classifier, ZONE
         );
 
         List<SanitizedCandidate> candidates = tools.getCandidateEvents(contextWithUser(USER_ID));
@@ -171,7 +168,7 @@ class EventRecommendationToolsTest {
     @Test
     void failsSafelyWhenUserIdMissingFromToolContext() {
         EventRecommendationTools tools = new EventRecommendationTools(
-                DEST_KEY, List.of(), List.of(), List.of(), classifier, ZONE
+                USER_ID, DEST_KEY, List.of(), List.of(), List.of(), classifier, ZONE
         );
         ToolContext empty = new ToolContext(Map.of());
 
