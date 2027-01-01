@@ -34,6 +34,7 @@ flowchart TD
 | Spring wiring | [`config/AiConfiguration`](config/AiConfiguration.java) | Registers `aiConcurrencySemaphore` and `AiRecommendationCache`; creates `OllamaApi`, `OllamaChatModel` (with `RetryPolicy.withMaxRetries(0)`), and `ChatClient` only when `app.ai.enabled=true`. |
 | In-memory cache | [`config/AiRecommendationCache`](config/AiRecommendationCache.java) | Thread-safe bounded LRU + TTL cache keyed by `(userId, taskName, contextKey)` with per-user eviction. |
 | Engine API & impl | [`core/RecommendationEngine`](core/RecommendationEngine.java), [`core/RecommendationEngineImpl`](core/RecommendationEngineImpl.java) | Orchestrates caching, cooldown, concurrency `Semaphore`, virtual-thread timeout, tool-round cap, validation, and `RULES` fallback. |
+| Cache invalidation | [`core/AiCacheInvalidationListener`](core/AiCacheInvalidationListener.java) | `@TransactionalEventListener(AFTER_COMMIT)` listener for `UserPreferencesUpdatedEvent` that evicts all cached AI recommendation tasks for that user. |
 | Task contract | [`core/RecommendationTask`](core/RecommendationTask.java), [`core/RecommendationOutcome`](core/RecommendationOutcome.java), [`core/Strategy`](core/Strategy.java) | Typed task interface, outcome record, and `AI` / `RULES` enum. |
 | Tool contract | [`core/AiToolProvider`](core/AiToolProvider.java) | Marker interface with `requireUserId(ToolContext)` for owner-scoped `@Tool` beans. |
 | Shared tools | [`tools/UserContextTools`](tools/UserContextTools.java) | Exposes `@Tool getUserPreferences(categoryId?)` backed by `PreferencesService`. |
@@ -72,6 +73,7 @@ By default (`AI_ENABLED=false`), the backend runs without Ollama. To enable loca
    Compose variables (`OLLAMA_HOST_PORT`, `OLLAMA_CONTAINER_PORT`, `OLLAMA_MEMORY_LIMIT`, `OLLAMA_CPU_LIMIT`, `AI_MODEL`) are documented in root `.env.example`. Ollama binds to `127.0.0.1` only.
    For hosts with an NVIDIA GPU, combine `docker-compose.gpu.yaml` via `COMPOSE_PATH_SEPARATOR=:` and `COMPOSE_FILE=docker-compose.yaml:docker-compose.gpu.yaml` in root `.env`; this attaches the GPU, sets `OLLAMA_KEEP_ALIVE=30m` with an 8 GiB memory limit (`OLLAMA_GPU_MEMORY_LIMIT`), and pre-warms the model into VRAM during `ollama-pull`.
 2. Set `AI_ENABLED=true` in `services/application-api/.env` and start `application-api`.
+   On CPU-only hosts (without an NVIDIA GPU), `qwen2.5:3b` may exceed the default 20-second timeout during tool-calling rounds; raise `AI_TIMEOUT` (e.g., `PT90S`) or switch `AI_MODEL` to a smaller model such as `qwen2.5:1.5b`.
 
 ## Security & Prompt-Injection Rules
 

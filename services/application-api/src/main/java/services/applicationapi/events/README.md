@@ -83,18 +83,19 @@ Provider event data has a start instant but no end instant. An all-day event end
 
 ## Event recommendations & interaction history (SCRUM-64)
 
-`GET /api/events/recommendations` personalizes upcoming events for a destination town using the reusable `ai/` engine (`RecommendationEngine`) and deterministic rules (`EventRuleScorer`), without making extra SerpApi searches on already-cached towns.
+`GET /api/events/recommendations` personalizes upcoming events for a destination town using the reusable `ai/` engine (`RecommendationEngine`) and deterministic rules (`EventRuleScorer`), without making extra SerpApi searches on already-cached towns. `EventRecommendationServiceImpl.recommend` runs without an outer `@Transactional` so `EventsService.nearby(...)` persists cold town snapshots to `event_locality_snapshots` and DB connections are not held across Nominatim, SerpApi, and Ollama calls.
 
 - **Interaction history (`event_interactions`, Flyway `V57`):**
-  - `SAVED` is recorded in `EventInterestService.mark` only for new saves (idempotent re-marks do not duplicate `SAVED`), and `UNSAVED` is recorded in `EventInterestService.unmark` when an existing row is removed. Both evict the user's `"event-recommendations"` cache after transaction commit.
+  - `SAVED` is recorded in `EventInterestService.mark` only for new saves (idempotent re-marks do not duplicate `SAVED`), and `UNSAVED` is recorded in `EventInterestService.unmark` when an existing row is removed. Both evict the user's `"event-recommendations"` cache after transaction commit. Preference updates also evict cached user recommendations after commit (`UserPreferencesUpdatedEvent` → `AiCacheInvalidationListener`).
   - `VIEWED` is recorded server-side inside `EventDetailsServiceImpl.getDetails` in a separate `REQUIRES_NEW` transaction, deduplicated to at most one row per `(user_id, event_key, UTC day)`, and isolated in `try/catch` so tracking failures never break details lookups.
 - **Categorization & rule scoring (`EventCategoryClassifier`, `EventRuleScorer`):**
-  - Maps EN/RO accented and plain event metadata to `cultural_events.*` preference IDs and a conservative `OUTDOOR` / `INDOOR` / `UNKNOWN` hint.
+  - Maps EN/RO accented and plain event metadata to `cultural_events.*` preference IDs (using tightened word forms to avoid false positives such as `"Târgu"`, `"booking"`, `"book tickets"`, and `"parcare"`) and a conservative `OUTDOOR` / `INDOOR` / `UNKNOWN` hint.
   - Ranks candidates by explicit preferences (`+3.0`), normalized active saves (`+2.0`, excluding self-double-counting), normalized past unsaved history (`+1.0`), destination save bonus (`+1.0`), normalized views (`+0.5`, hard-capped at `+1.0` per event), `indoor_outdoor` match (`+0.5`), and 30-day soonness (`0.0`–`0.2`).
-  - Saved destination events are returned as candidates with `interested: true`; saved events from other towns are never returned as candidates and feed category affinity only.
+  - Saved status is matched by `eventKey` alone (consistent with `/api/events/nearby`), so an event saved from a nearby town's list (e.g., Florești) still appears with `interested: true` and `inDestination = true` when viewing Cluj-Napoca. Saves from unrelated towns are never returned as candidates and feed category affinity only.
 - **AI tools & validation (`EventRecommendationTools`, `EventRecommendationTask`):**
-  - Tools read `userId` strictly from `ToolContext` and cap payloads for fast local inference (up to 8 saved history items, 5 view categories, and 12 candidates using short `c1`..`cN` aliases).
-  - `EventRecommendationResult` deserializes both `{"items":[...]}` and bare JSON arrays `[...]`, while `EventRecommendationTask.validate(...)` resolves aliases back to canonical event keys, drops unknown/duplicate keys, truncates reasons to 120 chars, and fills any remaining slots from rule ordering.
+  - Tools read `userId` strictly from `ToolContext`, enforce `ownerUserId` scoping directly without traversing detached lazy `EventInterest.user` proxies, and cap payloads for fast local inference (up to 8 saved history items, 5 view categories, and 12 candidates using short `c1`..`cN` aliases).
+  - `EventRecommendationResult` deserializes both `{"items":[...]}` and bare JSON arrays `[...]`, while `EventRecommendationTask.validate(...)` resolves aliases back to canonical event keys, drops unknown/duplicate keys, truncates reasons to 120 chars, and throws `AiValidationException` (triggering an uncached `Strategy.RULES` fallback) if zero valid AI items survive validation; partial AI results (≥ 1 valid item) still backfill remaining slots from rule ordering.
+  - The prompt instructs the model to write friendly second-person reasons (`"you"`/`"your"`), and `validate(...)` filters out leaked internal IDs, field/tool names, or third-person `"the user"` / `"user has..."` phrasing by falling back to the event's rule reason.
   - When AI is disabled (`AI_ENABLED=false`), unreachable, times out, or fails validation, the endpoint falls back cleanly to `strategy: "RULES"`.
 
 ## Reminders
@@ -153,6 +154,6 @@ To use live data, set `EVENTS_PROVIDER=serpapi` and `EVENTS_SERP_API_KEY` to you
 | `RecordedEventSourceTest` | The recorded responses load and clean up as expected. |
 | `EventsFlowIntegrationTest` | The HTTP flow against a real Postgres (Testcontainers): nearby list, marking, unmarking, sign-in required. Needs Docker; skipped without it. |
 | `EventCategoryClassifierTest`, `EventInteractionRecorderTest`, `EventSignalCaptureHooksTest`, `EventRuleScorerTest`, `EventRecommendationToolsTest`, `EventRecommendationTaskTest`, `EventRecommendationServiceTest`, `EventRecommendationsControllerTest` | Unit tests for event categorization, daily `VIEWED` dedup, `SAVED`/`UNSAVED` capture & cache eviction, rule weights & `+1.0` view cap, short-alias tools, JSON/validation handling, orchestration, and HTTP validation. |
-| `EventsRecommendationIntegrationTest` | Integration test against Testcontainers Postgres (`EVENTS_PROVIDER=recorded`, `AI_ENABLED=false`): `RULES` recommendations, locality scoping, `event_interactions` persistence, and auth/date validation. |
+| `EventsRecommendationIntegrationTest` | Integration test against Testcontainers Postgres (`EVENTS_PROVIDER=recorded`, `AI_ENABLED=false`): cold-cache `event_locality_snapshots` persistence, `RULES` recommendations, locality scoping, `event_interactions` persistence, and auth/date validation. |
 
 The unit tests need no Docker, and no test makes real SerpApi or Nominatim calls.
