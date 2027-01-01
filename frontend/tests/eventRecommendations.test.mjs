@@ -60,6 +60,68 @@ test('resolveDestinationCoordinates resolves null coordinates via city lookup ma
   assert.deepEqual(coords, { latitude: 46.7712, longitude: 23.5899 });
 });
 
+test('resolveDestinationCoordinates prefers exact city name match over prefix collision in same country', async () => {
+  const romaCoords = await resolveDestinationCoordinates(
+    {
+      name: 'Roma',
+      country: 'Italy',
+      countryCode: 'IT',
+      lookupName: 'Roma',
+      latitude: null,
+      longitude: null,
+    },
+    async () => [
+      {
+        name: 'Romano di Lombardia',
+        country: 'Italy',
+        countryCode: 'IT',
+        lookupName: 'Romano di Lombardia',
+        latitude: 45.521,
+        longitude: 9.754,
+      },
+      {
+        name: 'Roma',
+        country: 'Italy',
+        countryCode: 'IT',
+        lookupName: 'Roma',
+        latitude: 41.9028,
+        longitude: 12.4964,
+      },
+    ],
+  );
+  assert.deepEqual(romaCoords, { latitude: 41.9028, longitude: 12.4964 });
+
+  const brasovCoords = await resolveDestinationCoordinates(
+    {
+      name: 'Brasov',
+      country: 'Romania',
+      countryCode: 'RO',
+      lookupName: 'Brasov',
+      latitude: null,
+      longitude: null,
+    },
+    async () => [
+      {
+        name: 'Brașovechi',
+        country: 'Romania',
+        countryCode: 'RO',
+        lookupName: 'Brașovechi',
+        latitude: 45.7,
+        longitude: 25.5,
+      },
+      {
+        name: 'Brașov',
+        country: 'Romania',
+        countryCode: 'RO',
+        lookupName: 'Brașov',
+        latitude: 45.6579,
+        longitude: 25.6012,
+      },
+    ],
+  );
+  assert.deepEqual(brasovCoords, { latitude: 45.6579, longitude: 25.6012 });
+});
+
 test('resolveDestinationCoordinates returns null when lookup finds no coordinates', async () => {
   const coords = await resolveDestinationCoordinates(
     {

@@ -46,6 +46,14 @@ export function computeTripEventDateRange(
   return validUntil ? { until: validUntil } : {};
 }
 
+function normalizeCityName(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
 export async function resolveDestinationCoordinates(
   city: CitySuggestion,
   lookupCities: (query: string) => Promise<CitySuggestion[]>,
@@ -59,12 +67,21 @@ export async function resolveDestinationCoordinates(
   }
   const suggestions = await lookupCities(query);
   const country = city.countryCode.trim().toLowerCase();
-  const match = suggestions.find(
+  const targets = new Set(
+    [city.name, city.lookupName].map(normalizeCityName).filter(Boolean),
+  );
+  const sameCountry = suggestions.filter(
     (item) =>
       item.latitude != null &&
       item.longitude != null &&
       item.countryCode.trim().toLowerCase() === country,
   );
+  const match =
+    sameCountry.find(
+      (item) =>
+        targets.has(normalizeCityName(item.name)) ||
+        targets.has(normalizeCityName(item.lookupName)),
+    ) ?? sameCountry[0];
   if (!match || match.latitude == null || match.longitude == null) {
     return null;
   }
