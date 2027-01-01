@@ -88,7 +88,15 @@ test('computeTripEventDateRange handles departure window, nights, checkInDate, a
   );
   assert.deepEqual(
     computeTripEventDateRange('2026-12-28', '2026-12-29', '2026-12-20', '5'),
-    { from: '2026-12-28', until: '2027-01-02' },
+    { from: '2026-12-28', until: '2027-01-03' },
+  );
+  assert.deepEqual(
+    computeTripEventDateRange('2026-06-01', '2026-06-07', undefined, '3'),
+    { from: '2026-06-01', until: '2026-06-10' },
+  );
+  assert.deepEqual(
+    computeTripEventDateRange('2026-12-30', '2026-12-28', undefined, '3'),
+    { from: '2026-12-30', until: '2027-01-02' },
   );
   assert.deepEqual(
     computeTripEventDateRange('', '', '2026-12-30', '4'),

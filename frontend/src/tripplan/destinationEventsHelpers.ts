@@ -24,11 +24,11 @@ export function computeTripEventDateRange(
   const validUntil = ISO_DATE_RE.test(untilDate) ? untilDate : undefined;
 
   if (validFrom) {
-    const extendedFrom = stayNights > 0 ? addDaysIso(validFrom, stayNights) : undefined;
-    let until = validUntil && validUntil >= validFrom ? validUntil : undefined;
-    if (extendedFrom && (!until || extendedFrom > until)) {
-      until = extendedFrom;
-    }
+    const lastDeparture = validUntil && validUntil >= validFrom ? validUntil : undefined;
+    const until =
+      stayNights > 0
+        ? addDaysIso(lastDeparture ?? validFrom, stayNights)
+        : lastDeparture;
     return { from: validFrom, until };
   }
 
