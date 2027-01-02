@@ -13,6 +13,7 @@ flowchart LR
 	App --> API["Application API<br/>Spring Boot"]
 	API --> DB[("PostgreSQL")]
 	API --> Piper["Piper TTS<br/>Docker"]
+	API -. optional ai profile .-> Ollama["Ollama<br/>Docker"]
 	App -. future realtime .-> Realtime["Realtime service<br/>Spring Boot"]
 	API -. dependency present .-> Kafka
 	Realtime -. dependency present .-> Kafka
@@ -22,10 +23,8 @@ flowchart LR
 - `services/application-api/` owns registration, login, JWT validation, user lookup, and refresh-session persistence.
 - `services/realtime-service/` is a separate Spring Boot service with WebSocket and Kafka dependencies. It currently has no message handlers or Kafka producers/consumers.
 - `services/map-data/` owns the independent OSM import/update jobs, map PostGIS database, Flyway tile function, Martin tile/font serving, and map gateway. Its services are included in the root Compose project and do not share the Application API database.
-- `docker-compose.yaml` starts the local databases, Kafka, Valhalla, and the map stack. The frontend and Java services are run separately.
-- `services/map-data/` owns the independent OSM import/update jobs, map PostGIS database, Flyway tile function, Martin tile/font serving, and map gateway. Its separate Compose project does not share the Application API database.
 - `services/tts/` defines the local Piper neural text-to-speech image used by the Application API for turn-by-turn audio directions.
-- `docker-compose.yaml` starts PostgreSQL, Valhalla, Piper TTS, and Kafka. The frontend and Java services are run separately.
+- `docker-compose.yaml` starts the local PostgreSQL databases, Valhalla, Piper TTS, Kafka, and the map stack, plus optional `ollama` and `ollama-pull` services under the `ai` profile (with an optional NVIDIA GPU override in `docker-compose.gpu.yaml`) used by the Application API's local AI recommendation engine. The frontend and Java services are run separately.
 
 The frontend talks directly to the Application API. PostgreSQL stores user profiles, Google identities, and refresh-session hashes. Kafka and the Realtime service are infrastructure for future functionality; they are not currently part of the registration/login request path. Public place search and reverse geocoding also go through the Application API, which currently uses Photon and the configured Romania coverage rectangle.
 
@@ -72,6 +71,8 @@ Prerequisites: Node.js/npm, Java 25, and Docker Compose 2.20.3 or newer for `inc
 
 For local routing and audio directions, the root `.env` maps Valhalla to `8022:8002` and Piper TTS to `5000:5000`. The Application API uses these host-facing URLs by default: `VALHALLA_URL=http://localhost:8022/route` and `TTS_BASE_URL=http://localhost:5000`. Keep environment files limited to `KEY=value` entries; shell commands such as `cd frontend` do not belong in `.env` files.
 
+For the optional local AI recommendation engine, `AI_ENABLED=false` by default, so the Application API runs without Ollama and falls back to deterministic rule-based recommendations. To enable it, start the optional `ai` profile with `docker compose --profile ai up -d` (which binds Ollama to `127.0.0.1:11434` and pulls `AI_MODEL`, default `qwen2.5:3b`) and set `AI_ENABLED=true` and `OLLAMA_BASE_URL=http://localhost:11434` in `services/application-api/.env`. On hosts with an NVIDIA GPU, enable `docker-compose.gpu.yaml` via `COMPOSE_PATH_SEPARATOR=:` and `COMPOSE_FILE=docker-compose.yaml:docker-compose.gpu.yaml` in the root `.env`; on CPU-only hosts, raise `AI_TIMEOUT` (e.g. `PT90S`) or switch `AI_MODEL` to a smaller model such as `qwen2.5:1.5b`.
+
 The root `.env.example` contains placeholders rather than ready-to-run values. Frontend configuration is separate and uses `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, and `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`.
 
 ## Container Resource Limits
@@ -84,6 +85,7 @@ The central Compose project sets per-container memory and CPU ceilings. Defaults
 | Routing API database | 1 GiB | 1 |
 | Valhalla | 5 GiB | 4 |
 | Piper TTS | 1 GiB | 2 |
+| Ollama (optional, `ai` profile) | 4 GiB (8 GiB GPU override) | 4 |
 | Kafka | 1.5 GiB | 2 |
 | Map database | 3 GiB | 3 |
 | Map import/update job | 3 GiB | 2 |
@@ -92,13 +94,14 @@ The central Compose project sets per-container memory and CPU ceilings. Defaults
 | Martin | 512 MiB | 1 |
 | Map gateway | 128 MiB | 0.5 |
 
-The map import and schema/migration jobs run only when needed. Valhalla tile building and a full map import can both use substantial memory; run them at separate times if Docker approaches its available memory. Check actual usage with `docker stats` and raise a service's limit in its `.env` if it is killed at its cap. The Spring Boot applications and frontend run outside these containers and are not covered by these limits.
+The map import and schema/migration jobs run only when needed. The `ollama` container (and its one-shot `ollama-pull` helper) only runs when the `ai` profile is enabled; tune its limits with `OLLAMA_MEMORY_LIMIT`, `OLLAMA_CPU_LIMIT`, and `OLLAMA_GPU_MEMORY_LIMIT` in the root `.env`. Valhalla tile building and a full map import can both use substantial memory; run them at separate times if Docker approaches its available memory. Check actual usage with `docker stats` and raise a service's limit in its `.env` if it is killed at its cap. The Spring Boot applications and frontend run outside these containers and are not covered by these limits.
 
 ## Documentation
 
 - [Frontend](frontend/README.md)
 - [Application API](services/application-api/README.md)
 - [Realtime service](services/realtime-service/README.md)
+- [Local AI recommendation engine](services/application-api/src/main/java/services/applicationapi/ai/README.md)
 - [Upcoming events: backend](services/application-api/src/main/java/services/applicationapi/events/README.md) and [frontend](frontend/src/events/README.md)
 - [POI photos: backend](services/application-api/src/main/java/services/applicationapi/poiimages/README.md) and [frontend](frontend/src/poiimages/README.md)
 - [Audio directions: Piper container](services/tts/README.md) and [Application API TTS](services/application-api/src/main/java/services/applicationapi/tts/README.md)
