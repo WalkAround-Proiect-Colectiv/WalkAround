@@ -1,0 +1,20 @@
+services:
+  ollama:
+    mem_limit: ${OLLAMA_GPU_MEMORY_LIMIT:-8g}
+    environment:
+      - OLLAMA_KEEP_ALIVE=30m
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  ollama-pull:
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        ollama pull "${AI_MODEL:-qwen2.5:3b}"
+        ollama run "${AI_MODEL:-qwen2.5:3b}" "OK" >/dev/null 2>&1 || true

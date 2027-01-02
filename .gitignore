@@ -3,3 +3,6 @@
 AGENTS.md
 frontend/public/maplibre/
 valhalla_custom_data/
+
+## VS Code
+.vscode/

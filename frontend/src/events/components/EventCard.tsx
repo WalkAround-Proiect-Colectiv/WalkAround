@@ -17,13 +17,15 @@ const BLUE = '#0065EB';
 const INK = '#202632';
 const MUTED = '#5f6b7a';
 
-export default function EventCard({ event, busy, onOpen, onToggleInterest }: {
+export default function EventCard({ event, reason, busy, onOpen, onToggleInterest }: {
   event: EventCardItem;
+  reason?: string;
   busy: boolean;
   onOpen(): void;
   onToggleInterest(): void;
 }) {
   const place = event.venueName ?? event.address;
+  const trimmedReason = reason?.trim();
   // The open and heart buttons are siblings: on web, a button inside a button is invalid HTML.
   return (
     <View style={styles.card}>
@@ -36,6 +38,7 @@ export default function EventCard({ event, busy, onOpen, onToggleInterest }: {
           <Text style={styles.title} numberOfLines={2}>{event.title}</Text>
           <Text style={styles.meta}>{formatEventDate(event.startsAt, event.allDay)}</Text>
           {place && <View style={styles.row}><MapPin size={13} color={MUTED} /><Text style={styles.meta} numberOfLines={1}>{place}</Text></View>}
+          {trimmedReason ? <Text style={styles.reason} numberOfLines={2}>{trimmedReason}</Text> : null}
         </View>
       </Pressable>
       <Pressable accessibilityRole="button" disabled={busy}
@@ -61,5 +64,6 @@ const styles = StyleSheet.create({
   title: { color: INK, fontSize: 15, fontWeight: '700' },
   meta: { color: MUTED, fontSize: 13, flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  reason: { color: BLUE, fontSize: 12, fontWeight: '500', marginTop: 2 },
   heart: { padding: 6 },
 });

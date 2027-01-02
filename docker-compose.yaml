@@ -85,8 +85,38 @@ services:
     volumes:
       - kafka-data:/var/lib/kafka/data
 
+  ollama:
+    image: ollama/ollama:latest
+    container_name: walkaround-ollama
+    profiles: [ai]
+    mem_limit: ${OLLAMA_MEMORY_LIMIT:-4g}
+    cpus: ${OLLAMA_CPU_LIMIT:-4.0}
+    ports:
+      - "127.0.0.1:${OLLAMA_HOST_PORT:-11434}:${OLLAMA_CONTAINER_PORT:-11434}"
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  ollama-pull:
+    image: ollama/ollama:latest
+    container_name: walkaround-ollama-pull
+    profiles: [ai]
+    environment:
+      - OLLAMA_HOST=http://ollama:${OLLAMA_CONTAINER_PORT:-11434}
+    entrypoint: ["ollama", "pull", "${AI_MODEL:-qwen2.5:3b}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
+
 volumes:
   application-api-db-data:
   kafka-data:
+  ollama-data:
   routing-api-db-data:
   valhalla-data:

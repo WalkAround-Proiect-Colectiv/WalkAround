@@ -15,7 +15,7 @@ Preferences are stored in a data-driven database catalog seeded by Flyway (`V9__
 
 - Every question is optional. An empty selection means "no preference" (for example, no dietary restrictions), except `place_rating`, which also includes an explicit `place_rating.any` ("Any rating") option.
 - `SINGLE` questions allow at most one selected option; sending two or more options for a `SINGLE` question returns `400 Bad Request` without modifying existing choices.
-- `PUT /api/users/me/preferences` locks the user row (`users.findForUpdate`), rejects duplicate or unknown option IDs with `400 Bad Request`, and replaces all stored choices for that user in one transaction.
+- `PUT /api/users/me/preferences` locks the user row (`users.findForUpdate`), rejects duplicate or unknown option IDs with `400 Bad Request`, replaces all stored choices for that user in one transaction, and publishes `UserPreferencesUpdatedEvent(userId)` so downstream caches (such as the `ai/` recommendation cache) evict stale per-user entries after commit.
 
 ## Extending the catalog
 

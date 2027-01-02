@@ -6,6 +6,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import services.applicationapi.calendar.model.CalendarSyncedActivity;
 import services.applicationapi.calendar.service.CalendarActivityLookup;
@@ -17,6 +19,7 @@ import services.applicationapi.events.model.EventDetails;
 import services.applicationapi.events.model.EventInterest;
 import services.applicationapi.events.model.EventVenue;
 import services.applicationapi.events.model.TicketLink;
+import services.applicationapi.events.recommendation.EventInteractionRecorder;
 import services.applicationapi.events.service.EventDetailsEnrichmentService.EnrichmentResult;
 import services.applicationapi.events.service.calendar.EventInterestCalendarSync;
 import services.applicationapi.events.service.exceptions.EventNotFoundException;
@@ -26,11 +29,14 @@ import services.applicationapi.events.service.source.RawEventDetails;
 @Service
 public class EventDetailsServiceImpl implements EventDetailsService {
 
+    private static final Logger log = LoggerFactory.getLogger(EventDetailsServiceImpl.class);
+
     private final EventsService eventsService;
     private final EventInterestService interestService;
     private final EventDetailsEnrichmentService enrichmentService;
     private final EventCoordinatesResolver coordinatesResolver;
     private final CalendarActivityLookup calendarActivities;
+    private final EventInteractionRecorder interactionRecorder;
     private final EventsProperties properties;
     private final Clock clock;
 
@@ -40,6 +46,7 @@ public class EventDetailsServiceImpl implements EventDetailsService {
             EventDetailsEnrichmentService enrichmentService,
             EventCoordinatesResolver coordinatesResolver,
             CalendarActivityLookup calendarActivities,
+            EventInteractionRecorder interactionRecorder,
             EventsProperties properties,
             Clock eventsClock
     ) {
@@ -48,6 +55,7 @@ public class EventDetailsServiceImpl implements EventDetailsService {
         this.enrichmentService = enrichmentService;
         this.coordinatesResolver = coordinatesResolver;
         this.calendarActivities = calendarActivities;
+        this.interactionRecorder = interactionRecorder;
         this.properties = properties;
         this.clock = eventsClock;
     }
@@ -183,6 +191,20 @@ public class EventDetailsServiceImpl implements EventDetailsService {
         EnrichmentStatus status = enrichmentResult.status();
         CalendarSyncedActivity calendarActivity = interest == null ? null : calendarActivities.find(
                 userId, EventInterestCalendarSync.SOURCE, interest.getId().toString()).orElse(null);
+
+        try {
+            interactionRecorder.recordViewed(
+                    userId,
+                    eventKey,
+                    resolvedLocalityKey,
+                    title,
+                    description,
+                    venue != null ? venue.name() : null
+            );
+        } catch (RuntimeException ex) {
+            log.warn("Failed to record event view for userId={} eventKey={}: {}",
+                    userId, eventKey, ex.getMessage());
+        }
 
         return new EventDetails(
                 eventKey,

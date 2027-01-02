@@ -2,6 +2,7 @@ package services.applicationapi.preferences;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -13,10 +14,12 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import services.applicationapi.preferences.dto.PreferencesResponse;
 import services.applicationapi.preferences.dto.UpdatePreferencesRequest;
+import services.applicationapi.preferences.events.UserPreferencesUpdatedEvent;
 import services.applicationapi.preferences.model.PreferenceCategory;
 import services.applicationapi.preferences.model.PreferenceOption;
 import services.applicationapi.preferences.model.PreferenceQuestion;
@@ -36,6 +39,7 @@ class PreferencesServiceTest {
     private PreferenceOptionRepository options;
     private UserPreferenceChoiceRepository choices;
     private UserRepository users;
+    private ApplicationEventPublisher eventPublisher;
     private PreferencesServiceImpl service;
 
     @BeforeEach
@@ -45,7 +49,8 @@ class PreferencesServiceTest {
         options = mock(PreferenceOptionRepository.class);
         choices = mock(UserPreferenceChoiceRepository.class);
         users = mock(UserRepository.class);
-        service = new PreferencesServiceImpl(categories, questions, options, choices, users);
+        eventPublisher = mock(ApplicationEventPublisher.class);
+        service = new PreferencesServiceImpl(categories, questions, options, choices, users, eventPublisher);
     }
 
     private static PreferenceCategory category(String id, String title, int displayOrder) {
@@ -136,10 +141,12 @@ class PreferencesServiceTest {
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
 
         verify(choices, never()).deleteChoicesForUser(user.getId());
+        verify(eventPublisher, never()).publishEvent(any());
 
         service.update(user.getId(), new UpdatePreferencesRequest(List.of("pace.relaxed", "pace.fast")));
         verify(choices).deleteChoicesForUser(user.getId());
         verify(choices).saveAllAndFlush(anyList());
+        verify(eventPublisher).publishEvent(new UserPreferencesUpdatedEvent(user.getId()));
     }
 
     @Test
@@ -160,9 +167,11 @@ class PreferencesServiceTest {
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
         verify(choices, never()).deleteChoicesForUser(user.getId());
+        verify(eventPublisher, never()).publishEvent(any());
 
         service.update(user.getId(), new UpdatePreferencesRequest(List.of("trip_budget.budget")));
         verify(choices).deleteChoicesForUser(user.getId());
         verify(choices).saveAllAndFlush(anyList());
+        verify(eventPublisher).publishEvent(new UserPreferencesUpdatedEvent(user.getId()));
     }
 }

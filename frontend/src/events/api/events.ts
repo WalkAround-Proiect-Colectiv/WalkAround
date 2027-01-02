@@ -34,6 +34,28 @@ export interface UpcomingEvent {
   interested: boolean;
 }
 
+export type RecommendationStrategy = 'AI' | 'RULES';
+
+export interface RecommendedEvent extends UpcomingEvent {
+  reason: string;
+}
+
+export interface EventRecommendationsResponse {
+  locality: Locality | null;
+  items: RecommendedEvent[];
+  strategy: RecommendationStrategy;
+  fetchedAt: string | null;
+  stale: boolean;
+  attribution: string;
+}
+
+export interface EventRecommendationsOptions {
+  from?: string;
+  until?: string;
+  limit?: number;
+  signal?: AbortSignal;
+}
+
 export interface Locality {
   key: string;
   name: string;
@@ -110,14 +132,35 @@ export class EventsApiError extends Error {
 
 // The first request for a town can wait on two provider searches, so allow more than the sign-in timeout.
 const TIMEOUT_MS = 60_000;
+const RECOMMENDATIONS_TIMEOUT_MS = 120_000;
 
-async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
+function createAbortError(): Error {
+  const error = new Error('The request was aborted.');
+  error.name = 'AbortError';
+  return error;
+}
+
+async function send<T>(path: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<T> {
   if (!environment.apiBaseUrl) throw new Error('Events are not configured yet.');
 
+  const { signal: callerSignal, ...restInit } = init;
+  if (callerSignal?.aborted) {
+    throw createAbortError();
+  }
+
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  let timedOut = false;
+  const onCallerAbort = () => controller.abort();
+  callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
   try {
-    const response = await authenticatedFetch(`${environment.apiBaseUrl}${path}`, { ...init, signal: controller.signal });
+    const response = await authenticatedFetch(`${environment.apiBaseUrl}${path}`, {
+      ...restInit,
+      signal: controller.signal,
+    });
     if (response.status === 401) {
       throw new EventsApiError('Your session has expired. Please sign in again.', 401);
     }
@@ -133,11 +176,17 @@ async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (error instanceof ApiError && error.status === 401) {
       throw new EventsApiError('Your session has expired. Please sign in again.', 401);
     }
-    if (controller.signal.aborted) throw new Error('The request took too long. Please try again.');
+    if (controller.signal.aborted) {
+      if (callerSignal?.aborted && !timedOut) {
+        throw createAbortError();
+      }
+      throw new Error('The request took too long. Please try again.');
+    }
     if (error instanceof TypeError) throw new Error('Could not reach WalkAround. Check your connection.');
     throw error;
   } finally {
     clearTimeout(timeout);
+    callerSignal?.removeEventListener('abort', onCallerAbort);
   }
 }
 
@@ -148,6 +197,22 @@ const json = (method: string, body: unknown): RequestInit => ({
 export function getNearbyEvents(latitude: number, longitude: number) {
   const query = new URLSearchParams({ lat: latitude.toFixed(5), lng: longitude.toFixed(5) });
   return send<NearbyEvents>(`/api/events/nearby?${query}`);
+}
+
+export function getEventRecommendations(
+  latitude: number,
+  longitude: number,
+  options: EventRecommendationsOptions = {},
+) {
+  const query = new URLSearchParams({ lat: latitude.toFixed(5), lng: longitude.toFixed(5) });
+  if (options.from) query.set('from', options.from);
+  if (options.until) query.set('until', options.until);
+  if (options.limit !== undefined) query.set('limit', String(options.limit));
+  return send<EventRecommendationsResponse>(
+    `/api/events/recommendations?${query}`,
+    options.signal ? { signal: options.signal } : {},
+    RECOMMENDATIONS_TIMEOUT_MS,
+  );
 }
 
 export function getEventDetails(localityKey: string, eventKey: string) {
